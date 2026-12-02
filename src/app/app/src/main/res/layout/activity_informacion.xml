@@ -112,6 +112,28 @@
 
             <TextView
                 style="@style/AERIS.InfoSeccion"
+                android:text="@string/info_seccion_contaminantes"
+                android:textColor="@color/info_naranja_icono" />
+
+            <TextView
+                android:id="@+id/notaContaminantes"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:layout_marginBottom="4dp"
+                android:lineSpacingMultiplier="1.2"
+                android:text="@string/info_contaminantes_nota"
+                android:textColor="@color/texto_secundario"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:id="@+id/temasContaminantes"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <TextView
+                style="@style/AERIS.InfoSeccion"
                 android:text="@string/info_seccion_sensor"
                 android:textColor="@color/violeta" />
 

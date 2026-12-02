@@ -27,6 +27,8 @@
     <color name="info_verde_icono">#3B8A70</color>
     <color name="info_azul">#E8EEFB</color>
     <color name="info_azul_icono">#4A6FC1</color>
+    <color name="info_naranja">#FBEDE3</color>
+    <color name="info_naranja_icono">#C2662D</color>
     <color name="linea_llamada">#B9A5D6</color>
     <color name="linea_suave">#F0ECF6</color>
 

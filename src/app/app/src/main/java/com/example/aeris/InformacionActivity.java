@@ -7,8 +7,10 @@
 //              tocándolas: el aire (ozono, niveles, sol y temperatura), el
 //              sensor del portador (imagen con sus partes señaladas, piezas que
 //              se separan al bajar, cómo llevarlo, cómo mide, Bluetooth, sus
-//              datos) y la normativa. Diseño en doc/app_design.md.
-//              Tarea T009.
+//              datos), los seis contaminantes del aire (T016: qué son, de
+//              dónde salen, sus efectos y sus valores recomendado y máximo) y
+//              la normativa. Diseño en doc/app_design.md.
+//              Tareas T009 y T016.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       11/11/2026
 // Copyright:   (c) 2026 Equipo 04 - Proyecto Biometría y Medio Ambiente, EPSG-UPV
@@ -146,6 +148,7 @@ public class InformacionActivity extends AppCompatActivity {
         contenido = findViewById(R.id.contenidoInformacion);
         prepararConsejo();
         anyadirTemas(findViewById(R.id.temasAire), TEMAS_AIRE, R.color.info_verde, R.color.info_verde_icono);
+        anyadirContaminantes(findViewById(R.id.temasContaminantes), ContaminantesLocales.todos());
         anyadirTemas(findViewById(R.id.temasSensor), TEMAS_SENSOR, R.color.info_lila_suave, R.color.violeta);
         anyadirTemas(findViewById(R.id.temasNormativa), TEMAS_NORMATIVA, R.color.info_azul, R.color.info_azul_icono);
         prepararSensor();
@@ -242,21 +245,108 @@ public class InformacionActivity extends AppCompatActivity {
             ((TextView) tarjeta.findViewById(R.id.tituloTema)).setText(tema[1]);
             ((TextView) tarjeta.findViewById(R.id.subtituloTema)).setText(tema[2]);
             rellenarCuerpo(tarjeta.findViewById(R.id.cuerpoTema), tema[3], tema[4]);
-
-            tarjeta.setOnClickListener(vista -> alternar(tarjeta));
-            // Al pulsar, la tarjeta se hunde un poco
-            tarjeta.setOnTouchListener((vista, evento) -> {
-                if (evento.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                    vista.animate().scaleX(0.98f).scaleY(0.98f).setDuration(100).start();
-                } else if (evento.getActionMasked() == MotionEvent.ACTION_UP
-                        || evento.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-                    vista.animate().scaleX(1f).scaleY(1f).setDuration(150).start();
-                }
-                return false;
-            });
-            seccion.addView(tarjeta);
-            tarjetas.add(tarjeta);
+            prepararTarjeta(seccion, tarjeta);
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // seccion: LinearLayout, tarjeta: View --> prepararTarjeta() -->
+    // What it does: touching the card opens or closes it, and while it is
+    //               pressed it sinks a little. Then it is added to the section.
+    // -----------------------------------------------------------------------
+    @SuppressLint("ClickableViewAccessibility")
+    private void prepararTarjeta(LinearLayout seccion, View tarjeta) {
+        tarjeta.setOnClickListener(vista -> alternar(tarjeta));
+        // Al pulsar, la tarjeta se hunde un poco
+        tarjeta.setOnTouchListener((vista, evento) -> {
+            if (evento.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                vista.animate().scaleX(0.98f).scaleY(0.98f).setDuration(100).start();
+            } else if (evento.getActionMasked() == MotionEvent.ACTION_UP
+                    || evento.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                vista.animate().scaleX(1f).scaleY(1f).setDuration(150).start();
+            }
+            return false;
+        });
+        seccion.addView(tarjeta);
+        tarjetas.add(tarjeta);
+    }
+
+    // -----------------------------------------------------------------------
+    // seccion: LinearLayout, contaminantes: [ Contaminante ] --> anyadirContaminantes() -->
+    // What it does: one closed card per pollutant (T016). The title is the
+    //               formula and the name («NO₂ · Dióxido de nitrógeno») and the
+    //               subtitle says who measures it: the AERIS sensor (only the
+    //               ozone) or the official stations. Opened, it shows what it
+    //               is, where it comes from, its effects on health and on the
+    //               environment and the recommended and legal maximum values.
+    // -----------------------------------------------------------------------
+    private void anyadirContaminantes(LinearLayout seccion, List<Contaminante> contaminantes) {
+        LayoutInflater inflador = LayoutInflater.from(this);
+        for (Contaminante contaminante : contaminantes) {
+            View tarjeta = inflador.inflate(R.layout.item_tema_informacion, seccion, false);
+            ImageView icono = tarjeta.findViewById(R.id.iconoTema);
+            icono.setImageResource(contaminante.loMideAeris ? R.drawable.ic_info_ozono : R.drawable.ic_info);
+            ImageViewCompat.setImageTintList(icono, ColorStateList.valueOf(color(
+                    contaminante.loMideAeris ? R.color.violeta : R.color.info_naranja_icono)));
+            tarjeta.findViewById(R.id.fondoIconoTema).setBackgroundTintList(ColorStateList.valueOf(color(
+                    contaminante.loMideAeris ? R.color.info_lila_suave : R.color.info_naranja)));
+            ((TextView) tarjeta.findViewById(R.id.tituloTema)).setText(
+                    getString(R.string.info_contaminante_titulo, contaminante.formula, contaminante.nombre));
+            ((TextView) tarjeta.findViewById(R.id.subtituloTema)).setText(contaminante.loMideAeris
+                    ? R.string.info_contaminante_lo_mide : R.string.info_contaminante_estaciones);
+            rellenarContaminante(inflador, tarjeta.findViewById(R.id.cuerpoTema), contaminante);
+            prepararTarjeta(seccion, tarjeta);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // inflador: LayoutInflater, cuerpo: LinearLayout,
+    // contaminante: Contaminante --> rellenarContaminante() -->
+    // What it does: the body of a pollutant card: four short paragraphs with
+    //               a small heading each and, at the end, the table with the
+    //               WHO recommended value and the legal maximum.
+    // -----------------------------------------------------------------------
+    private void rellenarContaminante(LayoutInflater inflador, LinearLayout cuerpo, Contaminante contaminante) {
+        int[] titulos = {R.string.info_contaminante_que_es, R.string.info_contaminante_fuentes,
+                R.string.info_contaminante_salud, R.string.info_contaminante_medioambiente};
+        String[] textos = {contaminante.descripcion, contaminante.fuentes,
+                contaminante.efectosSalud, contaminante.efectosMedioambiente};
+        for (int i = 0; i < titulos.length; i++) {
+            if (textos[i].isEmpty()) {
+                continue;
+            }
+            TextView titulo = new TextView(this);
+            titulo.setText(titulos[i]);
+            titulo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            titulo.setTextColor(color(R.color.texto_secundario));
+            titulo.setTypeface(Tipografia.inter(this, Tipografia.MEDIA));
+            LinearLayout.LayoutParams parametros = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            parametros.topMargin = cuerpo.getChildCount() == 0 ? 0 : dp(10);
+            cuerpo.addView(titulo, parametros);
+            cuerpo.addView(textoCuerpo(textos[i]));
+        }
+
+        LinearLayout tabla = new LinearLayout(this);
+        tabla.setOrientation(LinearLayout.VERTICAL);
+        tabla.setBackgroundResource(R.drawable.fondo_tabla_limites);
+        tabla.setClipToOutline(true);
+        String[][] filas = {
+                {getString(R.string.info_contaminante_recomendado), contaminante.textoRecomendado()},
+                {getString(R.string.info_contaminante_maximo), contaminante.textoMaximo()}};
+        for (int i = 0; i < filas.length; i++) {
+            View fila = inflador.inflate(R.layout.item_limite_legal, tabla, false);
+            if (i % 2 == 1) {
+                fila.setBackgroundColor(color(R.color.blanco));
+            }
+            ((TextView) fila.findViewById(R.id.nombreLimite)).setText(filas[i][0]);
+            ((TextView) fila.findViewById(R.id.valorLimite)).setText(filas[i][1]);
+            tabla.addView(fila);
+        }
+        LinearLayout.LayoutParams parametros = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        parametros.topMargin = dp(14);
+        cuerpo.addView(tabla, parametros);
     }
 
     // -----------------------------------------------------------------------

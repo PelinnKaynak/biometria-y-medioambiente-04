@@ -446,7 +446,7 @@ EditarDatosActivity (NUEVA): onCreate(), cargarDatos(), pulsarGuardar(), pulsarC
 InicioActivity (MODIFICADA): ya no tiene «Cerrar sesión»; tiene la barra de navegación
 ```
 
-## 3b. Información (T009 · H021)
+## 3b. Información (T009 y T016 · H021)
 
 Pantallas de Figma «informacion · rediseño» (todas las tarjetas cerradas) e «informacion · leer más abierto». Se abre con la pestaña «Info» de la barra de navegación (`BarraNavegacion.pantallaDe(INFO)`).
 
@@ -503,6 +503,7 @@ InformacionActivity (NUEVA): onCreate(), onResume(), onPause(), prepararConsejo(
     - **Por dentro:** tapa frontal, filtro de polvo, sensor de O₃ y carcasa con clip. Empiezan juntas en el centro (sensor cerrado) y se separan mientras la tarjeta sube por la pantalla (`colocarPiezas()` con un progreso de 0 a 1); a la vez aparecen sus nombres.
     - **Cómo llevarlo:** tres tarjetas con imagen: con el clip, con la anilla y con la rejilla al aire.
     - Tarjetas: Cómo mide tu sensor (SPEC Sensors ULPSM-O3 968-046, la sensibilidad en la etiqueta), Bluetooth y envío de datos (BLE tipo beacon; el móvil añade hora y ubicación) y Tus datos.
+  - «Los contaminantes del aire» (T016): una nota dice que el sensor AERIS solo mide el ozono y que el resto los miden las estaciones oficiales. Debajo, una tarjeta por contaminante (ozono, NO₂, SO₂, CO, PM10 y PM2,5) con el título «NO₂ · Dióxido de nitrógeno» y el subtítulo «Lo mide tu sensor AERIS» (solo el ozono, icono violeta) o «Lo miden las estaciones oficiales» (icono naranja). Al abrirla: qué es, de dónde sale, efectos en la salud, efectos en el medioambiente y una tabla con el valor recomendado (guía de la OMS 2021) y el máximo legal (Directiva 2008/50/CE y RD 102/2011). Los datos salen de `ContaminantesLocales` (copia local); cuando exista `GET /contaminantes` (T010), `Contaminante.listaDesdeJSON()` lee su respuesta con los mismos campos.
   - «Normativa»: Límites legales: umbral de información 180, umbral de alerta 240, valor objetivo 120 µg/m³ (8 h) y guía de la OMS 100 µg/m³.
 - **Tarjetas** (`item_tema_informacion.xml`): iconos de línea fina sobre un círculo del color de su sección (el aire en verde, el sensor en violeta y la normativa en azul; el título de la sección va del mismo color). Cerradas al abrir la pantalla. Al tocar la tarjeta se abre o se cierra: la altura cambia con una animación (`TransitionManager` + `AutoTransition`, 250 ms), la flecha gira 180° y se vuelve violeta y el borde pasa a violeta suave. No hay enlace «Leer más»: la flecha basta. Al pulsar, la tarjeta se hunde un poco (escala 0,98).
 - **Consejo de hoy:** cinco consejos (`info_consejos`). Cada día empieza por uno distinto (`ConsejosDelDia.deHoy()` con el día del año); cambia solo cada 7 s (solo mientras la pantalla se ve: `onResume()` / `onPause()`) o al tocarlo, con un fundido (`TextSwitcher`). Los puntos de abajo marcan cuál se ve.
