@@ -88,6 +88,20 @@ public class ContaminantesTest {
     }
 
     @Test
+    public void posicionEnBarra_elMaximoLegalQuedaAl80PorCientoYNuncaSePasa() {
+        Contaminante no2 = ContaminantesLocales.buscar("NO2");
+        assertEquals(0.8, no2.posicionEnBarra(no2.maximoLegal), 1e-9);       // 200 / (200 · 1,25)
+        assertEquals(0.1, no2.posicionEnBarra(no2.valorRecomendado), 1e-9);  // 25 / 250
+        assertEquals(1, no2.posicionEnBarra(1000), 0);
+        assertEquals(0, no2.posicionEnBarra(Double.NaN), 0);
+        assertEquals(0, no2.posicionEnBarra(-5), 0);
+        // La marca de la OMS siempre queda a la izquierda de la del máximo legal
+        for (Contaminante c : ContaminantesLocales.todos()) {
+            assertTrue(c.codigo, c.posicionEnBarra(c.valorRecomendado) <= c.posicionEnBarra(c.maximoLegal));
+        }
+    }
+
+    @Test
     public void listaDesdeJSON_leeLaRespuestaDelServidor() {
         String json = "[{\"codigo\":\"NO2\",\"nombre\":\"Dióxido de nitrógeno\",\"formula\":\"NO₂\","
                 + "\"descripcion\":\"Gas\",\"fuentes\":\"Tráfico\",\"efectosSalud\":\"Asma\","

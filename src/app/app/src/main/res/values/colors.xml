@@ -27,8 +27,14 @@
     <color name="info_verde_icono">#3B8A70</color>
     <color name="info_azul">#E8EEFB</color>
     <color name="info_azul_icono">#4A6FC1</color>
-    <color name="info_naranja">#FBEDE3</color>
     <color name="info_naranja_icono">#C2662D</color>
+    <!-- Un color por contaminante en «Los contaminantes del aire» (T016) -->
+    <color name="contaminante_o3">#7958A7</color>
+    <color name="contaminante_no2">#D9784A</color>
+    <color name="contaminante_so2">#C1922A</color>
+    <color name="contaminante_co">#5F7590</color>
+    <color name="contaminante_pm10">#9A7357</color>
+    <color name="contaminante_pm25">#B0567A</color>
     <color name="linea_llamada">#B9A5D6</color>
     <color name="linea_suave">#F0ECF6</color>
 

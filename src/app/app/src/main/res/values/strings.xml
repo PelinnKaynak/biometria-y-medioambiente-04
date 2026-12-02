@@ -267,15 +267,15 @@
     <string name="info_seccion_sensor">TU SENSOR AERIS</string>
     <string name="info_seccion_normativa">NORMATIVA</string>
     <string name="info_seccion_contaminantes">LOS CONTAMINANTES DEL AIRE</string>
-    <string name="info_contaminantes_nota">Tu sensor AERIS solo mide el ozono. Los demás contaminantes los miden las estaciones oficiales: aquí tienes qué son, de dónde salen y cuáles son sus límites.</string>
-    <string name="info_contaminante_titulo">%1$s · %2$s</string>
-    <string name="info_contaminante_lo_mide">Lo mide tu sensor AERIS</string>
-    <string name="info_contaminante_estaciones">Lo miden las estaciones oficiales</string>
-    <string name="info_contaminante_que_es">Qué es</string>
+    <string name="info_contaminantes_nota">Toca un contaminante para ver qué es y cuáles son sus límites. Tu sensor AERIS mide el ozono; los demás los miden las estaciones oficiales.</string>
+    <string name="info_contaminante_lo_mide">Tu sensor lo mide</string>
+    <string name="info_contaminante_estaciones">Estaciones oficiales</string>
     <string name="info_contaminante_fuentes">De dónde sale</string>
-    <string name="info_contaminante_salud">Efectos en la salud</string>
-    <string name="info_contaminante_medioambiente">Efectos en el medioambiente</string>
-    <string name="info_contaminante_recomendado">Valor recomendado (OMS)</string>
+    <string name="info_contaminante_salud">Salud</string>
+    <string name="info_contaminante_medioambiente">Medioambiente</string>
+    <string name="info_contaminante_oms">OMS</string>
+    <string name="info_contaminante_ley">Ley</string>
+    <string name="info_contaminante_recomendado">Recomendado (OMS)</string>
     <string name="info_contaminante_maximo">Máximo legal</string>
     <string name="info_unidad">µg/m³</string>
 

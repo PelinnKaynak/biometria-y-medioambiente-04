@@ -75,6 +75,23 @@ public class Contaminante {
         return periodo.isEmpty() ? numero + " " + unidad : numero + " " + unidad + " en " + periodo;
     }
 
+    // -----------------------------------------------------------------------
+    // valor: R --> posicionEnBarra() --> R (0..1)
+    // What it does: where the value goes on the limits bar of the screen,
+    //               from 0 (left) to 1 (right). The bar goes from 0 to a 25 %
+    //               more than the legal maximum, so the red end means «above
+    //               the law». Without a valid value or maximum it gives 0.
+    // -----------------------------------------------------------------------
+    public double posicionEnBarra(double valor) {
+        if (Double.isNaN(valor) || valor <= 0 || Double.isNaN(maximoLegal) || maximoLegal <= 0) {
+            return 0;
+        }
+        return Math.min(1, valor / (maximoLegal * FONDO_BARRA));
+    }
+
+    // La barra llega hasta el máximo legal más un 25 %
+    static final double FONDO_BARRA = 1.25;
+
     public String textoRecomendado() {
         return enTexto(valorRecomendado, periodoRecomendado);
     }

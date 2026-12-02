@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Los contaminantes del aire» (T016 · H021): una fila de círculos, uno por
+     contaminante, y debajo la ficha del elegido: nombre, quién lo mide, qué es,
+     la barra con el valor recomendado (OMS) y el máximo legal, y tres pestañas
+     (de dónde sale, salud y medioambiente). La rellena InformacionActivity. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/panelContaminantes"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="12dp"
+    android:background="@drawable/fondo_tarjeta_info"
+    android:orientation="vertical"
+    android:paddingStart="14dp"
+    android:paddingTop="16dp"
+    android:paddingEnd="14dp"
+    android:paddingBottom="16dp">
+
+    <!-- Un círculo por contaminante (los añade InformacionActivity) -->
+    <LinearLayout
+        android:id="@+id/chipsContaminantes"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal" />
+
+    <LinearLayout
+        android:id="@+id/detalleContaminante"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:orientation="vertical"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/nombreContaminante"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="@color/texto_principal"
+                android:textFontWeight="600"
+                android:textSize="18sp" />
+
+            <TextView
+                android:id="@+id/etiquetaContaminante"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/fondo_etiqueta_estado"
+                android:paddingStart="10dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="4dp"
+                android:textFontWeight="600"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/descripcionContaminante"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:lineSpacingMultiplier="1.25"
+            android:textColor="@color/texto_cuerpo"
+            android:textSize="14sp" />
+
+        <!-- Barra de límites: las marcas se colocan según el valor -->
+        <FrameLayout
+            android:id="@+id/barraLimites"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="16dp">
+
+            <TextView
+                android:id="@+id/etiquetaMarcaOms"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/info_contaminante_oms"
+                android:textColor="@color/texto_principal"
+                android:textFontWeight="600"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/etiquetaMarcaLey"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/info_contaminante_ley"
+                android:textColor="@color/texto_principal"
+                android:textFontWeight="600"
+                android:textSize="11sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="10dp"
+                android:layout_gravity="bottom"
+                android:layout_marginBottom="5dp"
+                android:background="@drawable/fondo_barra_limites" />
+
+            <View
+                android:id="@+id/marcaOms"
+                android:layout_width="7dp"
+                android:layout_height="20dp"
+                android:layout_gravity="bottom"
+                android:background="@drawable/fondo_marca_limite" />
+
+            <View
+                android:id="@+id/marcaLey"
+                android:layout_width="7dp"
+                android:layout_height="20dp"
+                android:layout_gravity="bottom"
+                android:background="@drawable/fondo_marca_limite" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/info_contaminante_recomendado"
+                    android:textColor="@color/texto_secundario"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/valorOms"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/nivel_bueno"
+                    android:textFontWeight="600"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="end"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/info_contaminante_maximo"
+                    android:textColor="@color/texto_secundario"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/valorLey"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:textColor="@color/nivel_malo"
+                    android:textFontWeight="600"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Pestañas: de dónde sale · salud · medioambiente -->
+        <LinearLayout
+            android:id="@+id/pestanasContaminante"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:background="@drawable/fondo_segmentos"
+            android:orientation="horizontal"
+            android:padding="4dp">
+
+            <TextView
+                android:id="@+id/pestanaFuentes"
+                style="@style/AERIS.PestanaContaminante"
+                android:text="@string/info_contaminante_fuentes" />
+
+            <TextView
+                android:id="@+id/pestanaSalud"
+                style="@style/AERIS.PestanaContaminante"
+                android:text="@string/info_contaminante_salud" />
+
+            <TextView
+                android:id="@+id/pestanaMedioambiente"
+                style="@style/AERIS.PestanaContaminante"
+                android:text="@string/info_contaminante_medioambiente" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/textoPestanaContaminante"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:lineSpacingMultiplier="1.25"
+            android:minLines="3"
+            android:textColor="@color/texto_cuerpo"
+            android:textSize="14sp" />
+    </LinearLayout>
+</LinearLayout>

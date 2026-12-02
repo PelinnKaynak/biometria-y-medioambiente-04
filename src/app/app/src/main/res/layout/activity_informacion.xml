@@ -126,11 +126,7 @@
                 android:textColor="@color/texto_secundario"
                 android:textSize="13sp" />
 
-            <LinearLayout
-                android:id="@+id/temasContaminantes"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
+            <include layout="@layout/vista_contaminantes" />
 
             <TextView
                 style="@style/AERIS.InfoSeccion"

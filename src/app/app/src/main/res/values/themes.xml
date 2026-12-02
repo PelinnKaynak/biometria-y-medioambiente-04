@@ -117,6 +117,23 @@
         <item name="android:textFontWeight">600</item>
     </style>
 
+    <!-- Pestaña de la ficha de un contaminante (Información), T016 -->
+    <style name="AERIS.PestanaContaminante" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:textColor">@color/texto_secundario</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textFontWeight">600</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
     <!-- Nombre de cada pieza del sensor (Información, «Por dentro»), T009 -->
     <style name="AERIS.InfoPieza" parent="">
         <item name="android:layout_width">0dp</item>

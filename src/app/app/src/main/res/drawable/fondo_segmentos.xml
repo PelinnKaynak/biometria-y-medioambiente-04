@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fondo de las pestañas «De dónde sale · Salud · Medioambiente». T016 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/info_icono_fondo" />
+    <corners android:radius="12dp" />
+</shape>

@@ -45,6 +45,7 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.ColorUtils;
 import androidx.core.widget.ImageViewCompat;
 
 import java.util.ArrayList;
@@ -124,6 +125,11 @@ public class InformacionActivity extends AppCompatActivity {
     private String[] consejos;
     private int consejoActual;
     private final List<View> tarjetas = new ArrayList<>();
+    // «Los contaminantes del aire» (T016)
+    private final List<TextView> chipsContaminantes = new ArrayList<>();
+    private List<Contaminante> contaminantes = new ArrayList<>();
+    private Contaminante contaminanteElegido;
+    private int pestanaElegida = 0;
     private final Handler hiloPrincipal = new Handler(Looper.getMainLooper());
     private final Runnable cambiarConsejoSolo = new Runnable() {
         @Override
@@ -148,7 +154,7 @@ public class InformacionActivity extends AppCompatActivity {
         contenido = findViewById(R.id.contenidoInformacion);
         prepararConsejo();
         anyadirTemas(findViewById(R.id.temasAire), TEMAS_AIRE, R.color.info_verde, R.color.info_verde_icono);
-        anyadirContaminantes(findViewById(R.id.temasContaminantes), ContaminantesLocales.todos());
+        prepararContaminantes(ContaminantesLocales.todos());
         anyadirTemas(findViewById(R.id.temasSensor), TEMAS_SENSOR, R.color.info_lila_suave, R.color.violeta);
         anyadirTemas(findViewById(R.id.temasNormativa), TEMAS_NORMATIVA, R.color.info_azul, R.color.info_azul_icono);
         prepararSensor();
@@ -272,81 +278,158 @@ public class InformacionActivity extends AppCompatActivity {
     }
 
     // -----------------------------------------------------------------------
-    // seccion: LinearLayout, contaminantes: [ Contaminante ] --> anyadirContaminantes() -->
-    // What it does: one closed card per pollutant (T016). The title is the
-    //               formula and the name («NO₂ · Dióxido de nitrógeno») and the
-    //               subtitle says who measures it: the AERIS sensor (only the
-    //               ozone) or the official stations. Opened, it shows what it
-    //               is, where it comes from, its effects on health and on the
-    //               environment and the recommended and legal maximum values.
+    // contaminantes: [ Contaminante ] --> prepararContaminantes() -->
+    // What it does: «Los contaminantes del aire» (T016): a row of circles, one
+    //               per pollutant with its own colour, and below the card of
+    //               the chosen one. The ozone is chosen at the start. Touching
+    //               a circle changes the card with a short animation.
     // -----------------------------------------------------------------------
-    private void anyadirContaminantes(LinearLayout seccion, List<Contaminante> contaminantes) {
-        LayoutInflater inflador = LayoutInflater.from(this);
+    private void prepararContaminantes(List<Contaminante> contaminantes) {
+        LinearLayout fila = findViewById(R.id.chipsContaminantes);
+        fila.removeAllViews();
+        chipsContaminantes.clear();
         for (Contaminante contaminante : contaminantes) {
-            View tarjeta = inflador.inflate(R.layout.item_tema_informacion, seccion, false);
-            ImageView icono = tarjeta.findViewById(R.id.iconoTema);
-            icono.setImageResource(contaminante.loMideAeris ? R.drawable.ic_info_ozono : R.drawable.ic_info);
-            ImageViewCompat.setImageTintList(icono, ColorStateList.valueOf(color(
-                    contaminante.loMideAeris ? R.color.violeta : R.color.info_naranja_icono)));
-            tarjeta.findViewById(R.id.fondoIconoTema).setBackgroundTintList(ColorStateList.valueOf(color(
-                    contaminante.loMideAeris ? R.color.info_lila_suave : R.color.info_naranja)));
-            ((TextView) tarjeta.findViewById(R.id.tituloTema)).setText(
-                    getString(R.string.info_contaminante_titulo, contaminante.formula, contaminante.nombre));
-            ((TextView) tarjeta.findViewById(R.id.subtituloTema)).setText(contaminante.loMideAeris
-                    ? R.string.info_contaminante_lo_mide : R.string.info_contaminante_estaciones);
-            rellenarContaminante(inflador, tarjeta.findViewById(R.id.cuerpoTema), contaminante);
-            prepararTarjeta(seccion, tarjeta);
+            FrameLayout hueco = new FrameLayout(this);
+            TextView chip = new TextView(this);
+            chip.setText(contaminante.formula);
+            chip.setGravity(Gravity.CENTER);
+            chip.setTypeface(Tipografia.inter(this, Tipografia.MEDIA));
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, contaminante.formula.length() > 4 ? 11 : 13);
+            chip.setBackgroundResource(R.drawable.fondo_chip_contaminante);
+            chip.setContentDescription(contaminante.nombre);
+            chip.setOnClickListener(vista -> elegirContaminante(contaminante, true));
+            hueco.addView(chip, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER));
+            fila.addView(hueco, new LinearLayout.LayoutParams(0, dp(56), 1f));
+            chipsContaminantes.add(chip);
+        }
+        this.contaminantes = contaminantes;
+
+        TextView[] pestanas = {findViewById(R.id.pestanaFuentes), findViewById(R.id.pestanaSalud),
+                findViewById(R.id.pestanaMedioambiente)};
+        for (int i = 0; i < pestanas.length; i++) {
+            final int indice = i;
+            pestanas[i].setOnClickListener(vista -> elegirPestana(indice, true));
+        }
+        if (!contaminantes.isEmpty()) {
+            elegirContaminante(contaminantes.get(0), false);
         }
     }
 
     // -----------------------------------------------------------------------
-    // inflador: LayoutInflater, cuerpo: LinearLayout,
-    // contaminante: Contaminante --> rellenarContaminante() -->
-    // What it does: the body of a pollutant card: four short paragraphs with
-    //               a small heading each and, at the end, the table with the
-    //               WHO recommended value and the legal maximum.
+    // contaminante: Contaminante, animar: V/F --> elegirContaminante() -->
+    // What it does: marks its circle (filled with its colour and a bit
+    //               bigger) and fills the card: name, who measures it, what it
+    //               is, the limits bar and the text of the chosen tab.
     // -----------------------------------------------------------------------
-    private void rellenarContaminante(LayoutInflater inflador, LinearLayout cuerpo, Contaminante contaminante) {
-        int[] titulos = {R.string.info_contaminante_que_es, R.string.info_contaminante_fuentes,
-                R.string.info_contaminante_salud, R.string.info_contaminante_medioambiente};
-        String[] textos = {contaminante.descripcion, contaminante.fuentes,
-                contaminante.efectosSalud, contaminante.efectosMedioambiente};
-        for (int i = 0; i < titulos.length; i++) {
-            if (textos[i].isEmpty()) {
-                continue;
+    private void elegirContaminante(Contaminante contaminante, boolean animar) {
+        contaminanteElegido = contaminante;
+        int colorGas = color(colorDe(contaminante.codigo));
+        for (int i = 0; i < chipsContaminantes.size(); i++) {
+            TextView chip = chipsContaminantes.get(i);
+            boolean elegido = contaminantes.get(i) == contaminante;
+            int colorChip = color(colorDe(contaminantes.get(i).codigo));
+            chip.setBackgroundTintList(ColorStateList.valueOf(
+                    elegido ? colorChip : ColorUtils.setAlphaComponent(colorChip, 0x26)));
+            chip.setTextColor(elegido ? color(R.color.blanco) : colorChip);
+            chip.setSelected(elegido);
+            float escala = elegido ? 1.12f : 1f;
+            if (animar) {
+                chip.animate().scaleX(escala).scaleY(escala).setDuration(180).start();
+            } else {
+                chip.setScaleX(escala);
+                chip.setScaleY(escala);
             }
-            TextView titulo = new TextView(this);
-            titulo.setText(titulos[i]);
-            titulo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            titulo.setTextColor(color(R.color.texto_secundario));
-            titulo.setTypeface(Tipografia.inter(this, Tipografia.MEDIA));
-            LinearLayout.LayoutParams parametros = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            parametros.topMargin = cuerpo.getChildCount() == 0 ? 0 : dp(10);
-            cuerpo.addView(titulo, parametros);
-            cuerpo.addView(textoCuerpo(textos[i]));
         }
 
-        LinearLayout tabla = new LinearLayout(this);
-        tabla.setOrientation(LinearLayout.VERTICAL);
-        tabla.setBackgroundResource(R.drawable.fondo_tabla_limites);
-        tabla.setClipToOutline(true);
-        String[][] filas = {
-                {getString(R.string.info_contaminante_recomendado), contaminante.textoRecomendado()},
-                {getString(R.string.info_contaminante_maximo), contaminante.textoMaximo()}};
-        for (int i = 0; i < filas.length; i++) {
-            View fila = inflador.inflate(R.layout.item_limite_legal, tabla, false);
-            if (i % 2 == 1) {
-                fila.setBackgroundColor(color(R.color.blanco));
-            }
-            ((TextView) fila.findViewById(R.id.nombreLimite)).setText(filas[i][0]);
-            ((TextView) fila.findViewById(R.id.valorLimite)).setText(filas[i][1]);
-            tabla.addView(fila);
+        ((TextView) findViewById(R.id.nombreContaminante)).setText(contaminante.nombre);
+        TextView etiqueta = findViewById(R.id.etiquetaContaminante);
+        etiqueta.setText(contaminante.loMideAeris
+                ? R.string.info_contaminante_lo_mide : R.string.info_contaminante_estaciones);
+        etiqueta.setTextColor(contaminante.loMideAeris ? colorGas : color(R.color.texto_secundario));
+        etiqueta.setBackgroundTintList(ColorStateList.valueOf(contaminante.loMideAeris
+                ? ColorUtils.setAlphaComponent(colorGas, 0x22) : color(R.color.info_icono_fondo)));
+        ((TextView) findViewById(R.id.descripcionContaminante)).setText(contaminante.descripcion);
+        ((TextView) findViewById(R.id.valorOms)).setText(contaminante.textoRecomendado());
+        ((TextView) findViewById(R.id.valorLey)).setText(contaminante.textoMaximo());
+        colocarMarcas(contaminante, animar);
+        elegirPestana(pestanaElegida, false);
+
+        if (animar) {
+            View detalle = findViewById(R.id.detalleContaminante);
+            detalle.setAlpha(0f);
+            detalle.setTranslationY(dp(8));
+            detalle.animate().alpha(1f).translationY(0).setDuration(220).start();
         }
-        LinearLayout.LayoutParams parametros = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        parametros.topMargin = dp(14);
-        cuerpo.addView(tabla, parametros);
+    }
+
+    // -----------------------------------------------------------------------
+    // contaminante: Contaminante, animar: V/F --> colocarMarcas() -->
+    // What it does: puts the WHO and the legal marks (and their labels) on
+    //               the limits bar, where posicionEnBarra() says. It waits
+    //               until the bar has its width.
+    // -----------------------------------------------------------------------
+    private void colocarMarcas(Contaminante contaminante, boolean animar) {
+        View barra = findViewById(R.id.barraLimites);
+        barra.post(() -> {
+            int ancho = barra.getWidth();
+            moverMarca(findViewById(R.id.marcaOms), findViewById(R.id.etiquetaMarcaOms),
+                    ancho, contaminante.posicionEnBarra(contaminante.valorRecomendado), animar);
+            moverMarca(findViewById(R.id.marcaLey), findViewById(R.id.etiquetaMarcaLey),
+                    ancho, contaminante.posicionEnBarra(contaminante.maximoLegal), animar);
+        });
+    }
+
+    private void moverMarca(View marca, View etiqueta, int ancho, double posicion, boolean animar) {
+        float x = (float) (ancho * posicion);
+        float xMarca = Math.max(0, Math.min(ancho - marca.getWidth(), x - marca.getWidth() / 2f));
+        float xEtiqueta = Math.max(0, Math.min(ancho - etiqueta.getWidth(), x - etiqueta.getWidth() / 2f));
+        if (animar) {
+            marca.animate().translationX(xMarca).setDuration(300).start();
+            etiqueta.animate().translationX(xEtiqueta).setDuration(300).start();
+        } else {
+            marca.setTranslationX(xMarca);
+            etiqueta.setTranslationX(xEtiqueta);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // indice: N (0 fuentes, 1 salud, 2 medioambiente), animar: V/F --> elegirPestana() -->
+    // What it does: marks the tab (white background) and shows its text for
+    //               the chosen pollutant.
+    // -----------------------------------------------------------------------
+    private void elegirPestana(int indice, boolean animar) {
+        pestanaElegida = indice;
+        int[] ids = {R.id.pestanaFuentes, R.id.pestanaSalud, R.id.pestanaMedioambiente};
+        for (int i = 0; i < ids.length; i++) {
+            TextView pestana = findViewById(ids[i]);
+            boolean elegida = i == indice;
+            pestana.setBackgroundResource(elegida ? R.drawable.fondo_segmento_activo : 0);
+            pestana.setTextColor(color(elegida ? R.color.texto_principal : R.color.texto_secundario));
+            pestana.setSelected(elegida);
+        }
+        if (contaminanteElegido == null) {
+            return;
+        }
+        String[] textos = {contaminanteElegido.fuentes, contaminanteElegido.efectosSalud,
+                contaminanteElegido.efectosMedioambiente};
+        TextView texto = findViewById(R.id.textoPestanaContaminante);
+        texto.setText(textos[indice]);
+        if (animar) {
+            texto.setAlpha(0f);
+            texto.animate().alpha(1f).setDuration(180).start();
+        }
+    }
+
+    // codigo: Texto --> colorDe() --> id de color: el color de cada contaminante
+    private static int colorDe(String codigo) {
+        switch (codigo) {
+            case "NO2": return R.color.contaminante_no2;
+            case "SO2": return R.color.contaminante_so2;
+            case "CO": return R.color.contaminante_co;
+            case "PM10": return R.color.contaminante_pm10;
+            case "PM2.5": return R.color.contaminante_pm25;
+            default: return R.color.contaminante_o3;
+        }
     }
 
     // -----------------------------------------------------------------------
