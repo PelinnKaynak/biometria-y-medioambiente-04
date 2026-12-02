@@ -66,16 +66,22 @@ const ESTADO_RECHAZADA = 'rechazada';
 //              USUARIO_NO_EXISTE, NO_PUEDE_QUITAR_ADMIN_PROPIO, NO_PUEDE_DARSE_DE_BAJA }
 // ---------------------------------------------------------------------------
 class ErrorLogica extends Error {
-    constructor(codigo, mensaje, campos = []) {
+    // datos: campos que se añaden a la respuesta de error (p. ej. disponibleDesde)
+    constructor(codigo, mensaje, campos = [], datos = {}) {
         super(mensaje);
         this.name = 'ErrorLogica';
         this.codigo = codigo;
         this.campos = campos;
+        this.datos = datos;
     }
 }
 
 const TAMANYO_MAXIMO_FOTO = 200000;     // caracteres en base64 (unos 150 KB)
 const MENSAJE_CONTRASENA_IGUAL = 'La contraseña nueva tiene que ser distinta de la actual';
+// Límites para no cambiar la contraseña continuamente (T001, pedido por el PO)
+const HORAS_ENTRE_CAMBIOS_CONTRASENA = 24;
+const MAXIMO_RECUPERACIONES_POR_HORA = 3;
+const MS_POR_HORA = 60 * 60 * 1000;
 
 // ---------------------------------------------------------------------------
 // foto: Texto --> esFotoValida() --> V/F
@@ -166,7 +172,7 @@ class Logica {
     async registrarUsuario(nombre, apellidos, correo, contrasena) {
         const erroneos = Validador.validarRegistro(nombre, apellidos, correo, contrasena);
         if (erroneos.length > 0) {
-            throw new ErrorLogica('DATOS_NO_VALIDOS', 'Datos de registro no válidos', erroneos);
+            throw errorDatos('Datos de registro no válidos', erroneos);
         }
 
         const hash = await Seguridad.calcularHash(contrasena);
@@ -309,25 +315,32 @@ class Logica {
     // What it does: changes the password if the current one is right. The old
     //               session tokens stop working (other phones are logged out),
     //               so it returns a new session for this phone.
-    //               Throws DATOS_NO_VALIDOS (weak new password) or
-    //               CONTRASENA_INCORRECTA (the current one is wrong).
+    //               Throws DATOS_NO_VALIDOS (the new one breaks the rules or is
+    //               the same), CONTRASENA_INCORRECTA (the current one is wrong)
+    //               or CAMBIO_DEMASIADO_PRONTO (changed less than 24 h ago).
     // -----------------------------------------------------------------------
     async cambiarContrasenya(idUsuario, contrasenaActual, contrasenaNueva) {
-        if (!Validador.esContrasenaSegura(contrasenaNueva)) {
-            throw new ErrorLogica('DATOS_NO_VALIDOS', 'Contraseña no válida', ['contrasenaNueva']);
-        }
         const [filas] = await this.conexion.execute(
-            'SELECT passwordHash FROM Usuarios WHERE idUsuario = ?', [idUsuario]);
+            `SELECT nombre, apellidos, email, passwordHash, fechaCambioContrasena
+               FROM Usuarios WHERE idUsuario = ?`, [idUsuario]);
+        const usuario = filas[0] || {};
+        if (!Validador.esContrasenaSegura(contrasenaNueva,
+            { nombre: usuario.nombre, apellidos: usuario.apellidos, correo: usuario.email })) {
+            throw new ErrorLogica('DATOS_NO_VALIDOS', Validador.MENSAJE_CONTRASENA, ['contrasenaNueva']);
+        }
         const correcta = filas.length === 1 && typeof contrasenaActual === 'string'
-            && await Seguridad.comprobarContrasenya(contrasenaActual, filas[0].passwordHash);
+            && await Seguridad.comprobarContrasenya(contrasenaActual, usuario.passwordHash);
         if (!correcta) {
             throw new ErrorLogica('CONTRASENA_INCORRECTA', 'La contraseña actual no es correcta');
         }
+        comprobarPlazoCambio(usuario.fechaCambioContrasena, new Date());
         if (contrasenaNueva === contrasenaActual) {
             throw new ErrorLogica('DATOS_NO_VALIDOS', MENSAJE_CONTRASENA_IGUAL, ['contrasenaNueva']);
         }
         const hash = await Seguridad.calcularHash(contrasenaNueva);
-        await this.conexion.execute('UPDATE Usuarios SET passwordHash = ? WHERE idUsuario = ?', [hash, idUsuario]);
+        await this.conexion.execute(
+            'UPDATE Usuarios SET passwordHash = ?, fechaCambioContrasena = UTC_TIMESTAMP() WHERE idUsuario = ?',
+            [hash, idUsuario]);
         return this.crearSesion(idUsuario);
     }
 
@@ -382,6 +395,8 @@ class Logica {
     //               (30 minutes) and sends the link by email.
     //               Throws DATOS_NO_VALIDOS if the email is not valid and
     //               CORREO_NO_REGISTRADO if it has no account (no email is sent).
+    //               At most 3 links per hour to the same email: the 4th
+    //               throws DEMASIADAS_RECUPERACIONES (T001).
     // -----------------------------------------------------------------------
     async solicitarRecuperacion(correo) {
         if (!Validador.esCorreoValido(correo)) {
@@ -393,6 +408,7 @@ class Logica {
         if (filas.length !== 1) {
             throw new ErrorLogica('CORREO_NO_REGISTRADO', 'No hay ninguna cuenta con este correo');
         }
+        await this.contarRecuperacion(filas[0].idUsuario, new Date());
 
         const token = this.crearToken(filas[0], TIPO_RECUPERACION, DURACION_RECUPERACION_SEGUNDOS);
         const enlace = `${this.urlRestablecer}?token=${token}`;
@@ -406,23 +422,32 @@ class Logica {
     // What it does: changes the password if the link token is valid and not
     //               expired and the new one is not the same as the current one. As the password changes, the same link cannot be
     //               used again and all the open sessions stop working.
-    //               Throws DATOS_NO_VALIDOS or TOKEN_NO_VALIDO.
+    //               Throws DATOS_NO_VALIDOS, TOKEN_NO_VALIDO or
+    //               CAMBIO_DEMASIADO_PRONTO (changed less than 24 h ago).
     // -----------------------------------------------------------------------
     async restablecerContrasenya(token, contrasenaNueva) {
         if (!Validador.esContrasenaSegura(contrasenaNueva)) {
-            throw new ErrorLogica('DATOS_NO_VALIDOS', 'Contraseña no válida', ['contrasena']);
+            throw new ErrorLogica('DATOS_NO_VALIDOS', Validador.MENSAJE_CONTRASENA, ['contrasena']);
         }
         const usuario = await this.leerTokenDeUsuario(token, TIPO_RECUPERACION);
         if (!usuario) {
             throw new ErrorLogica('TOKEN_NO_VALIDO', 'El enlace no es válido o ha caducado');
         }
+        const [[datos]] = await this.conexion.execute(
+            'SELECT nombre, apellidos, email, fechaCambioContrasena FROM Usuarios WHERE idUsuario = ?',
+            [usuario.idUsuario]);
+        if (!Validador.esContrasenaSegura(contrasenaNueva,
+            { nombre: datos.nombre, apellidos: datos.apellidos, correo: datos.email })) {
+            throw new ErrorLogica('DATOS_NO_VALIDOS', Validador.MENSAJE_CONTRASENA, ['contrasena']);
+        }
+        comprobarPlazoCambio(datos.fechaCambioContrasena, new Date());
         if (await Seguridad.comprobarContrasenya(contrasenaNueva, usuario.passwordHash)) {
             throw new ErrorLogica('DATOS_NO_VALIDOS', MENSAJE_CONTRASENA_IGUAL, ['contrasena']);
         }
         const hash = await Seguridad.calcularHash(contrasenaNueva);
         // Una cuenta creada desde el panel (pendiente) queda activa al elegir su contraseña
         await this.conexion.execute(
-            `UPDATE Usuarios SET passwordHash = ?,
+            `UPDATE Usuarios SET passwordHash = ?, fechaCambioContrasena = UTC_TIMESTAMP(),
                     estado = CASE WHEN estado = 'pendiente' THEN 'activo' ELSE estado END
               WHERE idUsuario = ?`,
             [hash, usuario.idUsuario]);
@@ -903,6 +928,35 @@ class Logica {
     //               the user and checks that the password has not changed
     //               since the token was made. Returns the user's row or null.
     // -----------------------------------------------------------------------
+    // -----------------------------------------------------------------------
+    // idUsuario: N, ahora: Fecha --> contarRecuperacion() -->
+    // What it does: counts one more recovery email for the user. The count
+    //               starts again one hour after the first one; if there have
+    //               already been 3 in that hour, it throws
+    //               DEMASIADAS_RECUPERACIONES with the time of the next one.
+    // -----------------------------------------------------------------------
+    async contarRecuperacion(idUsuario, ahora) {
+        const haceUnaHora = new Date(ahora.getTime() - MS_POR_HORA);
+        const [resultado] = await this.conexion.execute(
+            `UPDATE Usuarios
+                SET recuperacionesEnviadas = IF(recuperacionesDesde IS NULL OR recuperacionesDesde <= ?,
+                                                1, recuperacionesEnviadas + 1),
+                    recuperacionesDesde = IF(recuperacionesDesde IS NULL OR recuperacionesDesde <= ?,
+                                             ?, recuperacionesDesde)
+              WHERE idUsuario = ?
+                AND NOT (recuperacionesDesde IS NOT NULL AND recuperacionesDesde > ?
+                         AND recuperacionesEnviadas >= ?)`,
+            [haceUnaHora, haceUnaHora, ahora, idUsuario, haceUnaHora, MAXIMO_RECUPERACIONES_POR_HORA]);
+        if (resultado.affectedRows === 0) {
+            const [[fila]] = await this.conexion.execute(
+                'SELECT recuperacionesDesde FROM Usuarios WHERE idUsuario = ?', [idUsuario]);
+            const disponible = new Date(new Date(fila.recuperacionesDesde).getTime() + MS_POR_HORA);
+            throw new ErrorLogica('DEMASIADAS_RECUPERACIONES',
+                `Ya hemos enviado varios enlaces a este correo. Podrás pedir otro a las ${horaEspanya(disponible)}.`,
+                [], { disponibleDesde: disponible.toISOString() });
+        }
+    }
+
     async leerTokenDeUsuario(token, tipo) {
         const datos = Seguridad.leerToken(token, this.claveTokens);
         if (!datos || datos.t !== tipo || !Number.isInteger(datos.u)) {
@@ -920,4 +974,44 @@ class Logica {
     }
 }
 
-module.exports = { Logica, ErrorLogica, ocultarCorreo };
+// ---------------------------------------------------------------------------
+// mensaje: Texto, erroneos: Lista<Texto> --> errorDatos() --> ErrorLogica
+// What it does: DATOS_NO_VALIDOS with the wrong fields. If the password is one
+//               of them, the answer also brings the text of the rules
+//               (mensajeContrasena), the same one the web and the app show.
+// ---------------------------------------------------------------------------
+function errorDatos(mensaje, erroneos) {
+    const datos = erroneos.includes('contrasena') ? { mensajeContrasena: Validador.MENSAJE_CONTRASENA } : {};
+    return new ErrorLogica('DATOS_NO_VALIDOS', mensaje, erroneos, datos);
+}
+
+// ---------------------------------------------------------------------------
+// fechaCambio: Fecha | null, ahora: Fecha --> comprobarPlazoCambio() -->
+// What it does: throws CAMBIO_DEMASIADO_PRONTO if the password was changed
+//               less than 24 hours ago, with the time when it can be changed
+//               again (disponibleDesde). Never changed (null): nothing.
+// ---------------------------------------------------------------------------
+function comprobarPlazoCambio(fechaCambio, ahora) {
+    if (!fechaCambio) {
+        return;
+    }
+    const disponible = new Date(new Date(fechaCambio).getTime() + HORAS_ENTRE_CAMBIOS_CONTRASENA * MS_POR_HORA);
+    if (ahora < disponible) {
+        throw new ErrorLogica('CAMBIO_DEMASIADO_PRONTO',
+            `Ya has cambiado la contraseña hace poco. Podrás volver a cambiarla el ${fechaEspanya(disponible)} `
+            + `a las ${horaEspanya(disponible)}.`,
+            [], { disponibleDesde: disponible.toISOString() });
+    }
+}
+
+// fecha: Fecha --> horaEspanya() / fechaEspanya() --> Texto   («18:42» / «02/12/2026», hora de España)
+function horaEspanya(fecha) {
+    return fecha.toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' });
+}
+
+function fechaEspanya(fecha) {
+    return fecha.toLocaleDateString('es-ES',
+        { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+module.exports = { Logica, ErrorLogica, ocultarCorreo, HORAS_ENTRE_CAMBIOS_CONTRASENA, MAXIMO_RECUPERACIONES_POR_HORA };

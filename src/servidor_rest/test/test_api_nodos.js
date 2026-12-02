@@ -22,7 +22,7 @@ describe('API REST de nodos del panel', function () {
     }
 
     async function usuarioConRol(nombre, correo, roles) {
-        const sesion = await logica.registrarUsuario(nombre, 'Prueba', correo, 'aire2026');
+        const sesion = await logica.registrarUsuario(nombre, 'Prueba', correo, 'Aire2026!');
         await logica.conexion.execute(
             'UPDATE Usuarios SET esAdministrador = ?, esTecnico = ?, esPortador = ? WHERE idUsuario = ?',
             [roles.includes('administrador'), roles.includes('tecnico'), roles.includes('portador'), sesion.idUsuario]);

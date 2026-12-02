@@ -44,7 +44,9 @@ const CODIGOS_HTTP = {
     SENSOR_YA_VINCULADO: 409,
     USUARIO_NO_EXISTE: 404,
     NO_PUEDE_QUITAR_ADMIN_PROPIO: 403,
-    NO_PUEDE_DARSE_DE_BAJA: 403
+    NO_PUEDE_DARSE_DE_BAJA: 403,
+    CAMBIO_DEMASIADO_PRONTO: 429,          // T001: la contraseña se cambió hace menos de 24 h
+    DEMASIADAS_RECUPERACIONES: 429         // T001: más de 3 enlaces de recuperación en 1 hora
 };
 
 // ---------------------------------------------------------------------------
@@ -454,6 +456,12 @@ function responderError(error, respuesta) {
         if (error.campos && error.campos.length > 0) {
             cuerpo.campos = error.campos;
         }
+        // Datos extra del error (p. ej. mensajeContrasena o disponibleDesde, T001)
+        if (error.datos && typeof error.datos === 'object') {
+            for (const [clave, valor] of Object.entries(error.datos)) {
+                if (!(clave in cuerpo)) cuerpo[clave] = valor;
+            }
+        }
         return respuesta.status(codigoHTTP).json(cuerpo);
     }
     console.error(error);
@@ -470,4 +478,4 @@ function envolver(funcion) {
     };
 }
 
-module.exports = { cargarReglasREST, responderError, CODIGOS_HTTP };
+module.exports = { cargarReglasREST, responderError, CODIGOS_HTTP };

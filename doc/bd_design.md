@@ -28,6 +28,9 @@ Un usuario puede tener varios roles a la vez (por ejemplo, administrador y porta
 | `umbralAlerta` | DOUBLE | NULL | Umbral de alerta elegido (perfil); NULL = el de por defecto (180 µg/m³) |
 | `premiumHasta` | DATETIME | NULL | Hasta cuándo es premium; NULL = no es premium |
 | `foto` | MEDIUMTEXT | NULL | Foto de perfil: JPEG de 256×256 en base64 (unos 30 KB); NULL = sin foto. Añadida en T010 |
+| `fechaCambioContrasena` | DATETIME | NULL | Último cambio de contraseña (UTC), desde el perfil o con el enlace de recuperación. Hasta 24 h después no se puede volver a cambiar. NULL = nunca la ha cambiado. Sprint 3, T001 |
+| `recuperacionesDesde` | DATETIME | NULL | Primer enlace de recuperación de la hora en curso (UTC). Sprint 3, T001 |
+| `recuperacionesEnviadas` | INT | NOT NULL, DEFAULT 0 | Enlaces de recuperación enviados desde `recuperacionesDesde`; como mucho 3 por hora. Sprint 3, T001 |
 
 ## Tabla `Contaminantes` (T015)
 
@@ -195,6 +198,8 @@ Al borrar un usuario o un lugar se borra también su estado.
 **Si la BD ya estaba creada antes de T046:** importar `src/bd/actualizar_T046.sql`, que crea `Lugares` sin borrar nada. Se puede importar más de una vez.
 
 **Si la BD ya estaba creada antes de T020:** importar `src/bd/actualizar_T020.sql`, que crea `Avisos`, `EstadoAlertaPersonal` y `EstadoAlertaLugar` sin borrar nada. Requiere que exista `Lugares` (T046).
+
+**Si la BD ya estaba creada antes del Sprint 3 (T001):** importar `src/bd/actualizar_S3_T001.sql`, que añade a `Usuarios` las columnas `fechaCambioContrasena`, `recuperacionesDesde` y `recuperacionesEnviadas` sin borrar nada. Se puede importar más de una vez.
 
 **Si la BD todavía tiene la columna `role`:** importar primero `src/bd/actualizar_roles_multiples.sql`, que añade `esAdministrador`, `esTecnico` y `esPortador` y las rellena según el rol que tenía cada usuario, y después `src/bd/actualizar_T036.sql`, que borra la columna `role`. No se pierde ningún usuario.
 

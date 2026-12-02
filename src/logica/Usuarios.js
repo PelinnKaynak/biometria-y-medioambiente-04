@@ -49,7 +49,9 @@ const SQL_CAMPOS = `u.idUsuario, u.nombre, u.apellidos, u.email AS correo, ${SQL
 
 function errorLogica(codigo, mensaje, campos = []) {
     const { ErrorLogica } = require('./Logica');
-    return new ErrorLogica(codigo, mensaje, campos);
+    // Si la contraseña no cumple las normas, se envía su texto, como en el registro (T001)
+    const datos = campos.includes('contrasena') ? { mensajeContrasena: Validador.MENSAJE_CONTRASENA } : {};
+    return new ErrorLogica(codigo, mensaje, campos, datos);
 }
 
 // valor: Texto | N | undefined --> leerEntero() --> N | null

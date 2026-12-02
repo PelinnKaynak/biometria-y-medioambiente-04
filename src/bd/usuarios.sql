@@ -37,6 +37,10 @@ CREATE TABLE IF NOT EXISTS Usuarios (
   umbralAlerta  DOUBLE        NULL,
   premiumHasta  DATETIME      NULL,
   foto          MEDIUMTEXT    NULL,   -- foto de perfil: JPEG 256x256 en base64 (T010)
+  -- Límites de la contraseña (T001, Sprint 3)
+  fechaCambioContrasena  DATETIME NULL,              -- último cambio (UTC): no se puede cambiar otra vez en 24 h
+  recuperacionesDesde    DATETIME NULL,              -- primer enlace de recuperación de la hora en curso (UTC)
+  recuperacionesEnviadas INT      NOT NULL DEFAULT 0, -- enlaces enviados desde recuperacionesDesde (máximo 3)
 
   PRIMARY KEY (idUsuario),
   UNIQUE KEY uk_usuarios_email (email)

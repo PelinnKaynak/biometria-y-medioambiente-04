@@ -51,7 +51,7 @@ describe('Logica (usuarios y autenticación)', function () {
     // --- registro -----------------------------------------------------------
 
     it('registrarUsuario() crea el usuario sin permisos y abre su sesión', async function () {
-        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', ' Pelin@AERIS.es ', 'aire2026');
+        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', ' Pelin@AERIS.es ', 'Aire2026!');
         assert.ok(sesion.idUsuario > 0);
         assert.strictEqual(sesion.rol, 'ciudadano');
         assert.strictEqual(sesion.nombre, 'Pelin');
@@ -68,12 +68,12 @@ describe('Logica (usuarios y autenticación)', function () {
     });
 
     it('obtenerUsuario() devuelve alertas = true por defecto', async function () {
-        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         assert.strictEqual((await logica.obtenerUsuario(sesion.idUsuario)).alertas, true);
     });
 
     it('cambiarAlertas() guarda el valor nuevo y se puede volver a activar', async function () {
-        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         await logica.cambiarAlertas(sesion.idUsuario, false);
         assert.strictEqual((await logica.obtenerUsuario(sesion.idUsuario)).alertas, false);
         await logica.cambiarAlertas(sesion.idUsuario, true);
@@ -81,24 +81,24 @@ describe('Logica (usuarios y autenticación)', function () {
     });
 
     it('cambiarAlertas() con un valor que no es true ni false lanza DATOS_NO_VALIDOS', async function () {
-        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         await assert.rejects(logica.cambiarAlertas(sesion.idUsuario, 'no'), { codigo: 'DATOS_NO_VALIDOS' });
         assert.strictEqual((await logica.obtenerUsuario(sesion.idUsuario)).alertas, true);
     });
 
     it('actualizarDatos() cambia nombre, apellidos y correo (normalizado)', async function () {
-        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         const datos = await logica.actualizarDatos(sesion.idUsuario, ' María ', 'García-López', ' Maria@AERIS.es ');
         assert.deepStrictEqual(datos, { nombre: 'María', apellidos: 'García-López', correo: 'maria@aeris.es' });
         const usuario = await logica.obtenerUsuario(sesion.idUsuario);
         assert.strictEqual(usuario.correo, 'maria@aeris.es');
         assert.strictEqual(usuario.nombre, 'María');
-        await logica.iniciarSesion('maria@aeris.es', 'aire2026');   // el correo nuevo sirve para entrar
+        await logica.iniciarSesion('maria@aeris.es', 'Aire2026!');   // el correo nuevo sirve para entrar
     });
 
     it('actualizarDatos() con datos no válidos o con el correo de otra cuenta lanza un error', async function () {
-        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
-        await logica.registrarUsuario('Ana', 'Ruiz', 'ana@aeris.es', 'aire2026');
+        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        await logica.registrarUsuario('Ana', 'Ruiz', 'ana@aeris.es', 'Aire2026!');
         await assert.rejects(logica.actualizarDatos(sesion.idUsuario, 'P3lin', '', 'mal'),
             (e) => e.codigo === 'DATOS_NO_VALIDOS' && e.campos.join() === 'nombre,apellidos,correo');
         await assert.rejects(logica.actualizarDatos(sesion.idUsuario, 'Pelin', 'Kaynak', 'ana@aeris.es'),
@@ -106,39 +106,39 @@ describe('Logica (usuarios y autenticación)', function () {
     });
 
     it('cambiarContrasenya() con la actual correcta: la nueva funciona y da un token nuevo', async function () {
-        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
-        const nueva = await logica.cambiarContrasenya(sesion.idUsuario, 'aire2026', 'ozono2027');
+        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        const nueva = await logica.cambiarContrasenya(sesion.idUsuario, 'Aire2026!', 'Ozono2027!');
         assert.ok(await logica.comprobarSesion(nueva.token));
         assert.strictEqual(await logica.comprobarSesion(sesion.token), null);   // la sesión vieja se cierra
-        await logica.iniciarSesion('pelin@aeris.es', 'ozono2027');
+        await logica.iniciarSesion('pelin@aeris.es', 'Ozono2027!');
     });
 
     it('restablecerContrasenya() con la misma contraseña que la actual lanza DATOS_NO_VALIDOS', async function () {
-        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         await logica.solicitarRecuperacion('pelin@aeris.es');
         const token = correos[0].texto.match(/token=(\S+)/)[1];
-        await assert.rejects(logica.restablecerContrasenya(token, 'aire2026'),
+        await assert.rejects(logica.restablecerContrasenya(token, 'Aire2026!'),
             (e) => e.codigo === 'DATOS_NO_VALIDOS' && e.message.includes('distinta de la actual'));
-        await logica.restablecerContrasenya(token, 'ozono2027');      // el enlace sigue valiendo
+        await logica.restablecerContrasenya(token, 'Ozono2027!');      // el enlace sigue valiendo
     });
 
     it('cambiarContrasenya() con la misma contraseña que la actual lanza DATOS_NO_VALIDOS', async function () {
-        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
-        await assert.rejects(logica.cambiarContrasenya(sesion.idUsuario, 'aire2026', 'aire2026'),
+        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        await assert.rejects(logica.cambiarContrasenya(sesion.idUsuario, 'Aire2026!', 'Aire2026!'),
             { codigo: 'DATOS_NO_VALIDOS' });
     });
 
     it('cambiarContrasenya() con la actual incorrecta o una nueva débil lanza un error', async function () {
-        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
-        await assert.rejects(logica.cambiarContrasenya(sesion.idUsuario, 'otra1234', 'ozono2027'),
+        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        await assert.rejects(logica.cambiarContrasenya(sesion.idUsuario, 'otra1234', 'Ozono2027!'),
             { codigo: 'CONTRASENA_INCORRECTA' });
-        await assert.rejects(logica.cambiarContrasenya(sesion.idUsuario, 'aire2026', 'corta'),
+        await assert.rejects(logica.cambiarContrasenya(sesion.idUsuario, 'Aire2026!', 'corta'),
             { codigo: 'DATOS_NO_VALIDOS' });
-        await logica.iniciarSesion('pelin@aeris.es', 'aire2026');   // no ha cambiado
+        await logica.iniciarSesion('pelin@aeris.es', 'Aire2026!');   // no ha cambiado
     });
 
     it('cambiarFoto() guarda un JPEG en base64, lo quita con null y rechaza lo que no es imagen', async function () {
-        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         assert.strictEqual((await logica.obtenerUsuario(sesion.idUsuario)).foto, null);
         await logica.cambiarFoto(sesion.idUsuario, '/9j/4AAQSkZJRgABAQ==');
         assert.strictEqual((await logica.obtenerUsuario(sesion.idUsuario)).foto, '/9j/4AAQSkZJRgABAQ==');
@@ -150,7 +150,7 @@ describe('Logica (usuarios y autenticación)', function () {
     });
 
     it('registrarUsuario() envía el correo de bienvenida con los dos logos', async function () {
-        await logica.registrarUsuario('Pelin', 'Kaynak', ' Pelin@AERIS.es ', 'aire2026');
+        await logica.registrarUsuario('Pelin', 'Kaynak', ' Pelin@AERIS.es ', 'Aire2026!');
         await new Promise((r) => setImmediate(r));      // se envía sin esperar
         assert.strictEqual(bienvenidas.length, 1);
         const c = bienvenidas[0];
@@ -167,7 +167,7 @@ describe('Logica (usuarios y autenticación)', function () {
         const errorOriginal = console.error;
         console.error = () => { };
         try {
-            const sesion = await otra.registrarUsuario('Ana', 'Ruiz', 'ana@aeris.es', 'aire2026');
+            const sesion = await otra.registrarUsuario('Ana', 'Ruiz', 'ana@aeris.es', 'Aire2026!');
             assert.ok(sesion.token);
             await new Promise((r) => setImmediate(r));
         } finally {
@@ -176,7 +176,7 @@ describe('Logica (usuarios y autenticación)', function () {
     });
 
     it('el correo de recuperación lleva el enlace en el texto y en el botón del HTML, con los logos', async function () {
-        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         await logica.solicitarRecuperacion('pelin@aeris.es');
         const c = correos[0];
         const enlace = c.texto.match(/(http\S+token=\S+)/)[1];
@@ -192,16 +192,16 @@ describe('Logica (usuarios y autenticación)', function () {
     });
 
     it('registrarUsuario() guarda la contraseña cifrada, nunca en claro', async function () {
-        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         const [filas] = await logica.conexion.query('SELECT passwordHash FROM Usuarios');
         assert.ok(filas[0].passwordHash.startsWith('scrypt$'));
-        assert.ok(!filas[0].passwordHash.includes('aire2026'));
+        assert.ok(!filas[0].passwordHash.includes('Aire2026!'));
     });
 
     it('registrarUsuario() con un correo ya registrado lanza CORREO_YA_REGISTRADO', async function () {
-        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         await assert.rejects(
-            logica.registrarUsuario('Otra', 'Persona', 'PELIN@aeris.es', 'otra2026'),
+            logica.registrarUsuario('Otra', 'Persona', 'PELIN@aeris.es', 'Distinta2026!'),
             { codigo: 'CORREO_YA_REGISTRADO' });
     });
 
@@ -216,8 +216,8 @@ describe('Logica (usuarios y autenticación)', function () {
     // --- inicio y cierre de sesión ------------------------------------------
 
     it('iniciarSesion() con correo y contraseña correctos devuelve token y rol', async function () {
-        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
-        const sesion = await logica.iniciarSesion('PELIN@aeris.es', 'aire2026');
+        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        const sesion = await logica.iniciarSesion('PELIN@aeris.es', 'Aire2026!');
         assert.strictEqual(sesion.rol, 'ciudadano');
         assert.deepStrictEqual(await logica.comprobarSesion(sesion.token), {
             idUsuario: sesion.idUsuario,
@@ -229,16 +229,16 @@ describe('Logica (usuarios y autenticación)', function () {
     });
 
     it('iniciarSesion() con contraseña incorrecta o correo desconocido lanza CREDENCIALES_INCORRECTAS', async function () {
-        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         await assert.rejects(logica.iniciarSesion('pelin@aeris.es', 'aire2027'), { codigo: 'CREDENCIALES_INCORRECTAS' });
-        await assert.rejects(logica.iniciarSesion('nadie@aeris.es', 'aire2026'), { codigo: 'CREDENCIALES_INCORRECTAS' });
+        await assert.rejects(logica.iniciarSesion('nadie@aeris.es', 'Aire2026!'), { codigo: 'CREDENCIALES_INCORRECTAS' });
         await assert.rejects(logica.iniciarSesion('', ''), { codigo: 'CREDENCIALES_INCORRECTAS' });
     });
 
     it('usuarios.crear() crea cuentas solo de técnico o administrador y protege el hash', async function () {
         const usuario = await logica.usuarios.crear({
             nombre: 'Aina', apellidos: 'Núñez', correo: 'Aina@aeris.es',
-            contrasena: 'tecnico2026', rol: 'tecnico'
+            contrasena: 'Panel2026!', rol: 'tecnico'
         });
         assert.strictEqual(usuario.rol, 'tecnico');
         assert.strictEqual(usuario.estado, 'activo');
@@ -247,32 +247,32 @@ describe('Logica (usuarios y autenticación)', function () {
             'SELECT email, passwordHash, esAdministrador, esTecnico FROM Usuarios WHERE idUsuario = ?',
             [usuario.idUsuario]);
         assert.strictEqual(filas[0].email, 'aina@aeris.es');
-        assert.ok(!filas[0].passwordHash.includes('tecnico2026'));
+        assert.ok(!filas[0].passwordHash.includes('Panel2026!'));
         assert.strictEqual(Boolean(filas[0].esAdministrador), false);
         assert.strictEqual(Boolean(filas[0].esTecnico), true);
 
         const admin = await logica.usuarios.crear({
             nombre: 'Alba', apellidos: 'Admin', correo: 'alba@aeris.es',
-            contrasena: 'admin2026', rol: 'administrador'
+            contrasena: 'Gestor2026!', rol: 'administrador'
         });
         assert.strictEqual(admin.rol, 'administrador');
 
         await assert.rejects(logica.usuarios.crear({
             nombre: 'Aina', apellidos: 'Núñez', correo: 'aina@aeris.es',
-            contrasena: 'tecnico2026', rol: 'ciudadano'
+            contrasena: 'Panel2026!', rol: 'ciudadano'
         }), { codigo: 'DATOS_NO_VALIDOS' });
         await assert.rejects(logica.usuarios.crear({
             nombre: 'Otra', apellidos: 'Persona', correo: 'AINA@aeris.es',
-            contrasena: 'tecnico2026', rol: 'administrador'
+            contrasena: 'Panel2026!', rol: 'administrador'
         }), { codigo: 'CORREO_YA_REGISTRADO' });
     });
 
     it('usuarios.buscar() filtra por nombre, rol y estado y pagina sin exponer credenciales', async function () {
         const tecnica = await logica.usuarios.crear({
             nombre: 'Aina', apellidos: 'Núñez', correo: 'aina@aeris.es',
-            contrasena: 'tecnico2026', rol: 'tecnico'
+            contrasena: 'Panel2026!', rol: 'tecnico'
         });
-        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         const encontrados = await logica.usuarios.buscar({
             busqueda: 'Aina Núñez', rol: 'tecnico', estado: 'activo', pagina: 1, porPagina: 1
         });
@@ -288,8 +288,8 @@ describe('Logica (usuarios y autenticación)', function () {
     });
 
     it('usuarios.cambiarRol() aplica el rol y no permite al administrador quitarse el suyo', async function () {
-        const admin = await logica.registrarUsuario('Ana', 'Admin', 'ana@aeris.es', 'admin2026');
-        const usuario = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        const admin = await logica.registrarUsuario('Ana', 'Admin', 'ana@aeris.es', 'Gestor2026!');
+        const usuario = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         await logica.conexion.execute(
             'UPDATE Usuarios SET esAdministrador = TRUE WHERE idUsuario = ?', [admin.idUsuario]);
 
@@ -312,19 +312,19 @@ describe('Logica (usuarios y autenticación)', function () {
         assert.strictEqual(correos[0].destinatario, 'teo@aeris.es');
 
         // Mientras está pendiente no puede entrar con ninguna contraseña
-        await assert.rejects(logica.iniciarSesion('teo@aeris.es', 'tecnico2026'), { codigo: 'CREDENCIALES_INCORRECTAS' });
+        await assert.rejects(logica.iniciarSesion('teo@aeris.es', 'Panel2026!'), { codigo: 'CREDENCIALES_INCORRECTAS' });
 
         // Elige la suya con el enlace del correo y la cuenta queda activa
         const token = /token=([^\s"&<]+)/.exec(correos[0].texto)[1];
-        await logica.restablecerContrasenya(token, 'tecnico2026');
+        await logica.restablecerContrasenya(token, 'Panel2026!');
         assert.strictEqual((await logica.usuarios.obtener(tecnico.idUsuario)).estado, 'activo');
-        const sesion = await logica.iniciarSesion('teo@aeris.es', 'tecnico2026');
+        const sesion = await logica.iniciarSesion('teo@aeris.es', 'Panel2026!');
         assert.strictEqual(sesion.esTecnico, true);
     });
 
     it('usuarios.buscar() por grupo usa los tres campos de roles y devuelve el nodo', async function () {
-        const admin = await logica.registrarUsuario('Ana', 'Admin', 'ana@aeris.es', 'admin2026');
-        const marc = await logica.registrarUsuario('Marc', 'Ribes', 'marc@aeris.es', 'marc2026');
+        const admin = await logica.registrarUsuario('Ana', 'Admin', 'ana@aeris.es', 'Gestor2026!');
+        const marc = await logica.registrarUsuario('Marc', 'Ribes', 'marc@aeris.es', 'Clave2026!');
         await logica.conexion.execute('UPDATE Usuarios SET esAdministrador = TRUE WHERE idUsuario = ?', [admin.idUsuario]);
         await logica.conexion.execute(
             'UPDATE Usuarios SET esTecnico = TRUE, esPortador = TRUE WHERE idUsuario = ?', [marc.idUsuario]);
@@ -353,8 +353,8 @@ describe('Logica (usuarios y autenticación)', function () {
     });
 
     it('usuarios.cambiarRol() no quita el rol de portador a quien tiene un sensor vinculado', async function () {
-        const admin = await logica.registrarUsuario('Ana', 'Admin', 'ana@aeris.es', 'admin2026');
-        const pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        const admin = await logica.registrarUsuario('Ana', 'Admin', 'ana@aeris.es', 'Gestor2026!');
+        const pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         await logica.conexion.execute('UPDATE Usuarios SET esAdministrador = TRUE WHERE idUsuario = ?', [admin.idUsuario]);
         await logica.conexion.execute('UPDATE Usuarios SET esPortador = TRUE WHERE idUsuario = ?', [pelin.idUsuario]);
         await logica.conexion.execute(
@@ -368,15 +368,15 @@ describe('Logica (usuarios y autenticación)', function () {
         assert.strictEqual(tecnica.nodo, '111122223333');
 
         // Sin sensor, pasar a técnico sí deja de ser portador
-        const otra = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'laura2026');
+        const otra = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Clave2026!');
         await logica.conexion.execute('UPDATE Usuarios SET esPortador = TRUE WHERE idUsuario = ?', [otra.idUsuario]);
         assert.strictEqual((await logica.usuarios.cambiarRol(otra.idUsuario, 'tecnico', admin.idUsuario)).esPortador, false);
     });
 
     it('usuarios.darDeBajaVarios() da de baja a todos o a ninguno', async function () {
-        const admin = await logica.registrarUsuario('Ana', 'Admin', 'ana@aeris.es', 'admin2026');
-        const pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
-        const laura = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'laura2026');
+        const admin = await logica.registrarUsuario('Ana', 'Admin', 'ana@aeris.es', 'Gestor2026!');
+        const pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        const laura = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Clave2026!');
 
         await assert.rejects(logica.usuarios.darDeBajaVarios([pelin.idUsuario, admin.idUsuario], admin.idUsuario),
             { codigo: 'NO_PUEDE_DARSE_DE_BAJA' });
@@ -392,17 +392,17 @@ describe('Logica (usuarios y autenticación)', function () {
     });
 
     it('darDeBaja() impide nuevos inicios de sesión e invalida las sesiones existentes', async function () {
-        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         await logica.usuarios.darDeBaja(sesion.idUsuario);
 
         await assert.rejects(
-            logica.iniciarSesion('pelin@aeris.es', 'aire2026'),
+            logica.iniciarSesion('pelin@aeris.es', 'Aire2026!'),
             { codigo: 'CREDENCIALES_INCORRECTAS' });
         assert.strictEqual(await logica.comprobarSesion(sesion.token), null);
     });
 
     it('comprobarSesion() devuelve los permisos actuales con el mismo token', async function () {
-        const sesion = await logica.registrarUsuario('Ana', 'Admin', 'ana@aeris.es', 'admin2026');
+        const sesion = await logica.registrarUsuario('Ana', 'Admin', 'ana@aeris.es', 'Gestor2026!');
 
         await logica.conexion.query(
             `UPDATE Usuarios
@@ -421,7 +421,7 @@ describe('Logica (usuarios y autenticación)', function () {
     });
 
     it('comprobarSesion() devuelve null con un token inventado, vacío o caducado', async function () {
-        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         assert.strictEqual(await logica.comprobarSesion('a'.repeat(64)), null);
         assert.strictEqual(await logica.comprobarSesion(''), null);
         assert.strictEqual(await logica.comprobarSesion(undefined), null);
@@ -432,7 +432,7 @@ describe('Logica (usuarios y autenticación)', function () {
     });
 
     it('un enlace de recuperación no sirve como sesión', async function () {
-        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         await logica.solicitarRecuperacion('pelin@aeris.es');
         assert.strictEqual(await logica.comprobarSesion(tokenDelUltimoCorreo()), null);
     });
@@ -461,7 +461,7 @@ describe('Logica (usuarios y autenticación)', function () {
     // --- recuperación de contraseña -----------------------------------------
 
     it('solicitarRecuperacion() con un correo registrado envía el enlace', async function () {
-        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         await logica.solicitarRecuperacion('Pelin@aeris.es');
         assert.strictEqual(correos.length, 1);
         assert.strictEqual(correos[0].destinatario, 'pelin@aeris.es');
@@ -480,32 +480,116 @@ describe('Logica (usuarios y autenticación)', function () {
     });
 
     it('restablecerContrasenya() cambia la contraseña y cierra las sesiones abiertas', async function () {
-        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         await logica.solicitarRecuperacion('pelin@aeris.es');
-        await logica.restablecerContrasenya(tokenDelUltimoCorreo(), 'nueva2026');
+        await logica.restablecerContrasenya(tokenDelUltimoCorreo(), 'Nueva2026!');
 
         assert.strictEqual(await logica.comprobarSesion(sesion.token), null);
-        await assert.rejects(logica.iniciarSesion('pelin@aeris.es', 'aire2026'), { codigo: 'CREDENCIALES_INCORRECTAS' });
-        assert.ok((await logica.iniciarSesion('pelin@aeris.es', 'nueva2026')).token);
+        await assert.rejects(logica.iniciarSesion('pelin@aeris.es', 'Aire2026!'), { codigo: 'CREDENCIALES_INCORRECTAS' });
+        assert.ok((await logica.iniciarSesion('pelin@aeris.es', 'Nueva2026!')).token);
     });
 
     it('el enlace de recuperación solo se puede usar una vez', async function () {
-        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         await logica.solicitarRecuperacion('pelin@aeris.es');
         const token = tokenDelUltimoCorreo();
-        await logica.restablecerContrasenya(token, 'nueva2026');
-        await assert.rejects(logica.restablecerContrasenya(token, 'otra2026'), { codigo: 'TOKEN_NO_VALIDO' });
+        await logica.restablecerContrasenya(token, 'Nueva2026!');
+        await assert.rejects(logica.restablecerContrasenya(token, 'Distinta2026!'), { codigo: 'TOKEN_NO_VALIDO' });
     });
 
     it('restablecerContrasenya() rechaza un enlace caducado, inventado o una contraseña débil', async function () {
-        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         await logica.solicitarRecuperacion('pelin@aeris.es');
         const token = tokenDelUltimoCorreo();
 
         await assert.rejects(logica.restablecerContrasenya(token, 'corta'), { codigo: 'DATOS_NO_VALIDOS' });
-        await assert.rejects(logica.restablecerContrasenya('b'.repeat(64), 'nueva2026'), { codigo: 'TOKEN_NO_VALIDO' });
+        await assert.rejects(logica.restablecerContrasenya('b'.repeat(64), 'Nueva2026!'), { codigo: 'TOKEN_NO_VALIDO' });
         const caducado = Seguridad.firmarToken(
             { ...Seguridad.leerToken(token, CLAVE), exp: Math.floor(Date.now() / 1000) - 1 }, CLAVE);
-        await assert.rejects(logica.restablecerContrasenya(caducado, 'nueva2026'), { codigo: 'TOKEN_NO_VALIDO' });
+        await assert.rejects(logica.restablecerContrasenya(caducado, 'Nueva2026!'), { codigo: 'TOKEN_NO_VALIDO' });
+    });
+
+    // --- límites de la contraseña (T001, Sprint 3) ---------------------------
+
+    // Simula que el último cambio de contraseña fue hace «horas» horas
+    async function cambioHace(idUsuario, horas) {
+        await logica.conexion.execute(
+            'UPDATE Usuarios SET fechaCambioContrasena = ? WHERE idUsuario = ?',
+            [new Date(Date.now() - horas * 3600 * 1000), idUsuario]);
+    }
+
+    it('cambiarContrasenya() rechaza una nueva con el nombre o el correo y envía el texto de las normas', async function () {
+        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        await assert.rejects(logica.cambiarContrasenya(sesion.idUsuario, 'Aire2026!', 'Kaynak2027!'),
+            (e) => e.codigo === 'DATOS_NO_VALIDOS' && e.message.includes('no puede contener tu nombre'));
+        await assert.rejects(logica.cambiarContrasenya(sesion.idUsuario, 'Aire2026!', 'ozono2027!'),
+            { codigo: 'DATOS_NO_VALIDOS' });            // sin mayúscula
+    });
+
+    it('registrarUsuario() con una contraseña débil devuelve también el texto de las normas', async function () {
+        await assert.rejects(logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Pelin2026!'),
+            (e) => e.codigo === 'DATOS_NO_VALIDOS' && e.campos.join() === 'contrasena'
+                && e.datos.mensajeContrasena.startsWith('La contraseña debe tener al menos 8 caracteres'));
+    });
+
+    it('no se puede cambiar la contraseña otra vez antes de 24 horas, ni desde el perfil ni con el enlace', async function () {
+        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        await logica.cambiarContrasenya(sesion.idUsuario, 'Aire2026!', 'Ozono2027!');
+
+        await assert.rejects(logica.cambiarContrasenya(sesion.idUsuario, 'Ozono2027!', 'Nueva2026!'),
+            (e) => e.codigo === 'CAMBIO_DEMASIADO_PRONTO' && e.message.includes('Podrás volver a cambiarla')
+                && Math.abs(new Date(e.datos.disponibleDesde) - Date.now() - 24 * 3600 * 1000) < 60000);
+        await logica.solicitarRecuperacion('pelin@aeris.es');
+        await assert.rejects(logica.restablecerContrasenya(tokenDelUltimoCorreo(), 'Nueva2026!'),
+            { codigo: 'CAMBIO_DEMASIADO_PRONTO' });
+        // La contraseña no ha cambiado
+        assert.ok((await logica.iniciarSesion('pelin@aeris.es', 'Ozono2027!')).token);
+    });
+
+    it('pasadas 24 horas sí se puede volver a cambiar la contraseña', async function () {
+        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        await logica.cambiarContrasenya(sesion.idUsuario, 'Aire2026!', 'Ozono2027!');
+        await cambioHace(sesion.idUsuario, 23);
+        await assert.rejects(logica.cambiarContrasenya(sesion.idUsuario, 'Ozono2027!', 'Nueva2026!'),
+            { codigo: 'CAMBIO_DEMASIADO_PRONTO' });
+        await cambioHace(sesion.idUsuario, 25);
+        await logica.cambiarContrasenya(sesion.idUsuario, 'Ozono2027!', 'Nueva2026!');
+        assert.ok((await logica.iniciarSesion('pelin@aeris.es', 'Nueva2026!')).token);
+    });
+
+    it('restablecer la contraseña también cuenta como cambio', async function () {
+        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        await logica.solicitarRecuperacion('pelin@aeris.es');
+        await logica.restablecerContrasenya(tokenDelUltimoCorreo(), 'Nueva2026!');
+        await assert.rejects(logica.cambiarContrasenya(sesion.idUsuario, 'Nueva2026!', 'Ozono2027!'),
+            { codigo: 'CAMBIO_DEMASIADO_PRONTO' });
+    });
+
+    it('se envían como mucho 3 enlaces de recuperación por hora a un mismo correo', async function () {
+        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        for (let i = 0; i < 3; i++) {
+            await logica.solicitarRecuperacion('pelin@aeris.es');
+        }
+        await assert.rejects(logica.solicitarRecuperacion('PELIN@aeris.es'),
+            (e) => e.codigo === 'DEMASIADAS_RECUPERACIONES' && e.message.includes('Podrás pedir otro')
+                && typeof e.datos.disponibleDesde === 'string');
+        assert.strictEqual(correos.length, 3);
+
+        // Una hora después del primero, el contador vuelve a empezar
+        await logica.conexion.execute(
+            "UPDATE Usuarios SET recuperacionesDesde = ? WHERE email = 'pelin@aeris.es'",
+            [new Date(Date.now() - 61 * 60 * 1000)]);
+        await logica.solicitarRecuperacion('pelin@aeris.es');
+        assert.strictEqual(correos.length, 4);
+    });
+
+    it('el límite de enlaces es por correo: otra cuenta puede pedir el suyo', async function () {
+        await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        await logica.registrarUsuario('Ana', 'Ruiz', 'ana@aeris.es', 'Aire2026!');
+        for (let i = 0; i < 3; i++) {
+            await logica.solicitarRecuperacion('pelin@aeris.es');
+        }
+        await logica.solicitarRecuperacion('ana@aeris.es');
+        assert.strictEqual(correos[correos.length - 1].destinatario, 'ana@aeris.es');
     });
 });

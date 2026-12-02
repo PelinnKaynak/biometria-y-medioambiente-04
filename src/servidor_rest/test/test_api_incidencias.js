@@ -31,7 +31,7 @@ describe('API REST de incidencias', function () {
     }
 
     async function usuarioConRol(nombre, correo, rol) {
-        const sesion = await logica.registrarUsuario(nombre, 'Prueba', correo, 'aire2026');
+        const sesion = await logica.registrarUsuario(nombre, 'Prueba', correo, 'Aire2026!');
         await logica.conexion.execute(
             `UPDATE Usuarios
             SET esAdministrador = ?, esTecnico = ?, esPortador = ?
@@ -60,7 +60,7 @@ describe('API REST de incidencias', function () {
     beforeEach(async function () {
         correos = [];
         await vaciarTablas(logica.conexion);
-        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
+        const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         portador = sesion.token;
         await logica.conexion.execute(
             'INSERT INTO Sensores (numeroSerie, sensibilidad, correoCompra, idUsuario) VALUES (?, ?, ?, ?)',

@@ -44,8 +44,8 @@ describe('Logica (mediciones)', function () {
         await vaciarTablas(logica.conexion);
         await logica.conexion.execute(
             "INSERT INTO Contaminantes (nombre, unidad, umbralModerado, umbralMalo, umbralMuyMalo) VALUES ('O3', 'µg/m³', 100, 180, 240)");
-        pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'aire2026');
-        ana = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'aire2026');
+        pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        ana = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Aire2026!');
         const [r] = await logica.conexion.execute(
             'INSERT INTO Sensores (numeroSerie, sensibilidad, correoCompra, idUsuario) VALUES (?, ?, ?, ?)',
             [SERIE_PELIN, -38.11, 'pkaynak@upv.edu.es', pelin.idUsuario]);
@@ -190,7 +190,7 @@ describe('Logica (mediciones)', function () {
         const conSensor = await logica.obtenerUsuario(pelin.idUsuario);
         assert.strictEqual(conSensor.sensor, 'Sensor AERIS');
         assert.strictEqual(conSensor.numeroSerie, SERIE_PELIN);
-        const otro = await logica.registrarUsuario('Leo', 'Pons', 'leo@aeris.es', 'aire2026');
+        const otro = await logica.registrarUsuario('Leo', 'Pons', 'leo@aeris.es', 'Aire2026!');
         const sinSensor = await logica.obtenerUsuario(otro.idUsuario);
         assert.strictEqual(sinSensor.sensor, null);
         assert.strictEqual(sinSensor.numeroSerie, null);

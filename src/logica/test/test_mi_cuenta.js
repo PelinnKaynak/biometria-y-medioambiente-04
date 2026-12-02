@@ -68,8 +68,8 @@ describe('Logica (datos de Mi cuenta)', function () {
 
     beforeEach(async function () {
         await vaciarTablas(logica.conexion);
-        laura = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'aire2026');
-        ana = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'aire2026');
+        laura = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!');
+        ana = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Aire2026!');
         const [s] = await logica.conexion.execute(
             'INSERT INTO Sensores (numeroSerie, sensibilidad, correoCompra, idUsuario) VALUES (?, ?, ?, ?)',
             ['092021010920', -44.75, 'laura@aeris.es', laura.idUsuario]);
@@ -192,4 +192,4 @@ describe('Logica (datos de Mi cuenta)', function () {
         await assert.rejects(logica.exposicion(laura.idUsuario, 'año', AHORA), { codigo: 'DATOS_NO_VALIDOS' });
         await assert.rejects(logica.exposicion(ana.idUsuario, 'mes', AHORA), { codigo: 'SIN_SENSOR' });
     });
-});
+});

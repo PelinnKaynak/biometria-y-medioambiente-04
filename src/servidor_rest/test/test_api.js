@@ -34,7 +34,7 @@ describe('API REST de usuarios y autenticación', function () {
         return { codigo: r.status, cuerpo: texto ? JSON.parse(texto) : null };
     }
 
-    const PELIN = { nombre: 'Pelin', apellidos: 'Kaynak', correo: 'pelin@aeris.es', contrasena: 'aire2026' };
+    const PELIN = { nombre: 'Pelin', apellidos: 'Kaynak', correo: 'pelin@aeris.es', contrasena: 'Aire2026!' };
 
     async function crearAdmin() {
         const { cuerpo } = await peticion('POST', '/registrarUsuario',
@@ -84,12 +84,12 @@ describe('API REST de usuarios y autenticación', function () {
         const [filas] = await logica.conexion.query('SELECT email, passwordHash FROM Usuarios');
         assert.strictEqual(filas.length, 1);
         assert.strictEqual(filas[0].email, 'pelin@aeris.es');
-        assert.ok(!filas[0].passwordHash.includes('aire2026'));
+        assert.ok(!filas[0].passwordHash.includes('Aire2026!'));
     });
 
     it('POST /registrarUsuario con el JSON que envía la app (LogicaFakeRegistro.crearJSON)', async function () {
         const r = await peticion('POST', '/registrarUsuario',
-            '{"nombre":"Pelin","apellidos":"Kaynak","correo":"pelin@aeris.es","contrasena":"aire2026"}');
+            '{"nombre":"Pelin","apellidos":"Kaynak","correo":"pelin@aeris.es","contrasena":"Aire2026!"}');
         assert.strictEqual(r.codigo, 201);
     });
 
@@ -122,7 +122,7 @@ describe('API REST de usuarios y autenticación', function () {
 
     it('POST /iniciarSesion correcto: 200 con token y rol', async function () {
         await peticion('POST', '/registrarUsuario', PELIN);
-        const r = await peticion('POST', '/iniciarSesion', { correo: 'Pelin@AERIS.es', contrasena: 'aire2026' });
+        const r = await peticion('POST', '/iniciarSesion', { correo: 'Pelin@AERIS.es', contrasena: 'Aire2026!' });
         assert.strictEqual(r.codigo, 200);
         assert.strictEqual(r.cuerpo.rol, 'ciudadano');
         assert.strictEqual(r.cuerpo.nombre, 'Pelin');
@@ -132,7 +132,7 @@ describe('API REST de usuarios y autenticación', function () {
     it('POST /iniciarSesion incorrecto: 401 (mismo mensaje si el correo no existe)', async function () {
         await peticion('POST', '/registrarUsuario', PELIN);
         const a = await peticion('POST', '/iniciarSesion', { correo: 'pelin@aeris.es', contrasena: 'mala2026' });
-        const b = await peticion('POST', '/iniciarSesion', { correo: 'nadie@aeris.es', contrasena: 'aire2026' });
+        const b = await peticion('POST', '/iniciarSesion', { correo: 'nadie@aeris.es', contrasena: 'Aire2026!' });
         assert.strictEqual(a.codigo, 401);
         assert.strictEqual(b.codigo, 401);
         assert.deepStrictEqual(a.cuerpo, b.cuerpo);
@@ -194,7 +194,7 @@ describe('API REST de usuarios y autenticación', function () {
         const admin = await crearAdmin();
         const alta = await peticion('POST', '/usuarios', {
             nombre: 'Teo', apellidos: 'Técnico', correo: 'teo@aeris.es',
-            contrasena: 'tecnico2026', rol: 'tecnico'
+            contrasena: 'Panel2026!', rol: 'tecnico'
         }, admin.token);
         assert.strictEqual(alta.codigo, 201);
         assert.strictEqual(alta.cuerpo.rol, 'tecnico');
@@ -202,7 +202,7 @@ describe('API REST de usuarios y autenticación', function () {
 
         const altaAdmin = await peticion('POST', '/usuarios', {
             nombre: 'Alba', apellidos: 'Admin', correo: 'alba@aeris.es',
-            contrasena: 'admin2026', rol: 'administrador'
+            contrasena: 'Gestor2026!', rol: 'administrador'
         }, admin.token);
         assert.strictEqual(altaAdmin.codigo, 201);
         assert.strictEqual(altaAdmin.cuerpo.rol, 'administrador');
@@ -223,12 +223,12 @@ describe('API REST de usuarios y autenticación', function () {
         assert.strictEqual(cambioAdmin.codigo, 200);
         assert.strictEqual(cambioAdmin.cuerpo.rol, 'tecnico');
         const inicioAdmin = await peticion('POST', '/iniciarSesion',
-            { correo: 'alba@aeris.es', contrasena: 'admin2026' });
+            { correo: 'alba@aeris.es', contrasena: 'Gestor2026!' });
         assert.strictEqual(inicioAdmin.codigo, 200);
         assert.strictEqual(inicioAdmin.cuerpo.rol, 'tecnico');
 
         const sesion = await peticion('POST', '/iniciarSesion',
-            { correo: 'teo@aeris.es', contrasena: 'tecnico2026' });
+            { correo: 'teo@aeris.es', contrasena: 'Panel2026!' });
         assert.strictEqual(sesion.codigo, 200);
         assert.strictEqual(sesion.cuerpo.rol, 'tecnico');
 
@@ -240,7 +240,7 @@ describe('API REST de usuarios y autenticación', function () {
         const baja = await peticion('DELETE', `/usuarios/${alta.cuerpo.idUsuario}`, undefined, admin.token);
         assert.strictEqual(baja.codigo, 204);
         assert.strictEqual((await peticion('POST', '/iniciarSesion',
-            { correo: 'teo@aeris.es', contrasena: 'tecnico2026' })).codigo, 401);
+            { correo: 'teo@aeris.es', contrasena: 'Panel2026!' })).codigo, 401);
         assert.strictEqual((await peticion('GET', '/usuarios', undefined, sesion.cuerpo.token)).codigo, 401);
     });
 
@@ -316,11 +316,11 @@ describe('API REST de usuarios y autenticación', function () {
     it('POST /cambiarContrasenya: 200 con token nuevo · 403 actual incorrecta · 400 débil', async function () {
         const { cuerpo } = await peticion('POST', '/registrarUsuario', PELIN);
         assert.strictEqual((await peticion('POST', '/cambiarContrasenya',
-            { contrasenaActual: 'mal12345', contrasenaNueva: 'ozono2027' }, cuerpo.token)).codigo, 403);
+            { contrasenaActual: 'mal12345', contrasenaNueva: 'Ozono2027!' }, cuerpo.token)).codigo, 403);
         assert.strictEqual((await peticion('POST', '/cambiarContrasenya',
             { contrasenaActual: PELIN.contrasena, contrasenaNueva: 'corta' }, cuerpo.token)).codigo, 400);
         const r = await peticion('POST', '/cambiarContrasenya',
-            { contrasenaActual: PELIN.contrasena, contrasenaNueva: 'ozono2027' }, cuerpo.token);
+            { contrasenaActual: PELIN.contrasena, contrasenaNueva: 'Ozono2027!' }, cuerpo.token);
         assert.strictEqual(r.codigo, 200);
         assert.strictEqual((await peticion('GET', '/usuarioActual', undefined, r.cuerpo.token)).codigo, 200);
         assert.strictEqual((await peticion('GET', '/usuarioActual', undefined, cuerpo.token)).codigo, 401);
@@ -333,6 +333,35 @@ describe('API REST de usuarios y autenticación', function () {
         assert.strictEqual((await peticion('GET', '/usuarioActual', undefined, cuerpo.token)).cuerpo.foto, foto);
         assert.strictEqual((await peticion('POST', '/cambiarFoto', { foto: 'no es una foto' }, cuerpo.token)).codigo, 400);
         assert.strictEqual((await peticion('POST', '/cambiarFoto', {}, cuerpo.token)).codigo, 400);
+    });
+
+    it('POST /registrarUsuario con contraseña débil: 400 con el texto de las normas (T001)', async function () {
+        const r = await peticion('POST', '/registrarUsuario', { ...PELIN, contrasena: 'Pelin2026!' });
+        assert.strictEqual(r.codigo, 400);
+        assert.deepStrictEqual(r.cuerpo.campos, ['contrasena']);
+        assert.match(r.cuerpo.mensajeContrasena, /^La contraseña debe tener al menos 8 caracteres/);
+    });
+
+    it('POST /cambiarContrasenya dos veces seguidas: 429 con la hora en que se podrá (T001)', async function () {
+        const { cuerpo } = await peticion('POST', '/registrarUsuario', PELIN);
+        const r = await peticion('POST', '/cambiarContrasenya',
+            { contrasenaActual: PELIN.contrasena, contrasenaNueva: 'Ozono2027!' }, cuerpo.token);
+        const otra = await peticion('POST', '/cambiarContrasenya',
+            { contrasenaActual: 'Ozono2027!', contrasenaNueva: 'Nueva2026!' }, r.cuerpo.token);
+        assert.strictEqual(otra.codigo, 429);
+        assert.match(otra.cuerpo.error, /Podrás volver a cambiarla/);
+        assert.ok(!Number.isNaN(Date.parse(otra.cuerpo.disponibleDesde)));
+    });
+
+    it('POST /solicitarRecuperacion más de 3 veces en una hora: 429 (T001)', async function () {
+        await peticion('POST', '/registrarUsuario', PELIN);
+        for (let i = 0; i < 3; i++) {
+            assert.strictEqual((await peticion('POST', '/solicitarRecuperacion', { correo: 'pelin@aeris.es' })).codigo, 200);
+        }
+        const r = await peticion('POST', '/solicitarRecuperacion', { correo: 'pelin@aeris.es' });
+        assert.strictEqual(r.codigo, 429);
+        assert.match(r.cuerpo.error, /Podrás pedir otro/);
+        assert.strictEqual(correos.length, 3);
     });
 
     // --- recuperación de contraseña -----------------------------------------
@@ -362,9 +391,9 @@ describe('API REST de usuarios y autenticación', function () {
         await peticion('POST', '/solicitarRecuperacion', { correo: 'pelin@aeris.es' });
         const token = correos[0].texto.match(/token=(\S+)/)[1];
 
-        assert.strictEqual((await peticion('POST', '/restablecerContrasenya', { token, contrasena: 'nueva2026' })).codigo, 204);
-        assert.strictEqual((await peticion('POST', '/iniciarSesion', { correo: 'pelin@aeris.es', contrasena: 'nueva2026' })).codigo, 200);
-        assert.strictEqual((await peticion('POST', '/restablecerContrasenya', { token, contrasena: 'otra2026' })).codigo, 400);
+        assert.strictEqual((await peticion('POST', '/restablecerContrasenya', { token, contrasena: 'Nueva2026!' })).codigo, 204);
+        assert.strictEqual((await peticion('POST', '/iniciarSesion', { correo: 'pelin@aeris.es', contrasena: 'Nueva2026!' })).codigo, 200);
+        assert.strictEqual((await peticion('POST', '/restablecerContrasenya', { token, contrasena: 'Distinta2026!' })).codigo, 400);
     });
 
     it('GET /restablecer.html: el servidor sirve la página del enlace de recuperación', async function () {
@@ -386,4 +415,4 @@ describe('API REST de usuarios y autenticación', function () {
         assert.strictEqual(extraerToken('abc'), null);
         assert.strictEqual(extraerToken(undefined), null);
     });
-});
+});
