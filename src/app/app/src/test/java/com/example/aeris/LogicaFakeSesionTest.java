@@ -85,11 +85,11 @@ public class LogicaFakeSesionTest {
     @Test
     public void recuperacion_200EnviadoY0Error() {
         RecuperacionApuntada r = new RecuperacionApuntada();
-        LogicaFakeSesion.notificarRecuperacion(200, r);
+        LogicaFakeSesion.notificarRecuperacion(200, "{}", r);
         assertEquals("enlaceEnviado", r.llamado);
 
         RecuperacionApuntada r2 = new RecuperacionApuntada();
-        LogicaFakeSesion.notificarRecuperacion(0, r2);
+        LogicaFakeSesion.notificarRecuperacion(0, "", r2);
         assertEquals("error", r2.llamado);
         assertTrue(r2.mensaje.contains("conexión"));
     }
@@ -97,9 +97,22 @@ public class LogicaFakeSesionTest {
     @Test
     public void recuperacion_404CorreoNoRegistrado() {
         RecuperacionApuntada r = new RecuperacionApuntada();
-        LogicaFakeSesion.notificarRecuperacion(404, r);
+        LogicaFakeSesion.notificarRecuperacion(404, "{\"error\":\"No existe\"}", r);
         assertEquals("correoNoRegistrado", r.llamado);
         assertEquals("No hay ninguna cuenta con este correo.", LogicaFakeSesion.MENSAJE_CORREO_NO_REGISTRADO);
+    }
+
+    @Test
+    public void recuperacion_429_muestraElTextoDelServidorConLaHora() {
+        RecuperacionApuntada r = new RecuperacionApuntada();
+        LogicaFakeSesion.notificarRecuperacion(429,
+                "{\"error\":\"Ya has pedido 3 enlaces en la última hora. Podrás pedir otro a las 11:15.\"}", r);
+        assertEquals("error", r.llamado);
+        assertEquals("Ya has pedido 3 enlaces en la última hora. Podrás pedir otro a las 11:15.", r.mensaje);
+
+        RecuperacionApuntada r2 = new RecuperacionApuntada();
+        LogicaFakeSesion.notificarRecuperacion(429, "", r2);
+        assertTrue(r2.mensaje.contains("más tarde"));
     }
 
     @Test

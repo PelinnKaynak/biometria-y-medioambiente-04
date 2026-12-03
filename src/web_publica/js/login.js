@@ -31,7 +31,7 @@ function validarFormulario(correo, contrasena) {
   const mensajeCorreo = reglas.errorCorreo(correo);
   if (mensajeCorreo) errores.push({ campo: "correo", mensaje: mensajeCorreo });
 
-  const mensajeContrasena = reglas.errorContrasena(contrasena);
+  const mensajeContrasena = reglas.errorContrasenaLogin(contrasena);
   if (mensajeContrasena) errores.push({ campo: "contrasena", mensaje: mensajeContrasena });
 
   return errores;
@@ -154,4 +154,4 @@ if (typeof module !== "undefined") {
   };
 } else {
   document.addEventListener("DOMContentLoaded", iniciarPantalla);
-}
+}

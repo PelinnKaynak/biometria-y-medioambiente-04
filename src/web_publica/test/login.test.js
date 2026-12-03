@@ -45,10 +45,8 @@ describe("validarFormulario()", () => {
     ]);
   });
 
-  test("rechaza una contraseña sin números", () => {
-    const errores = login.validarFormulario("laura@correo.es", "contrasena");
-    expect(errores).toHaveLength(1);
-    expect(errores[0].campo).toBe("contrasena");
+  test("no aplica las normas nuevas al iniciar sesión: las cuentas antiguas pueden entrar (T002)", () => {
+    expect(login.validarFormulario("laura@correo.es", "contrasena")).toEqual([]);
   });
 
   test("devuelve los dos errores si faltan los dos datos", () => {
@@ -155,7 +153,7 @@ describe("enviarFormulario()", () => {
   });
 
   test("si solo falla la contraseña, marca solo ese campo", async () => {
-    rellenar("laura@correo.es", "corta");
+    rellenar("laura@correo.es", "");
     await login.enviarFormulario(eventoFalso(), new LogicaFake(0), jest.fn());
 
     expect(document.getElementById("contrasena").classList.contains("error")).toBe(true);
@@ -174,4 +172,4 @@ describe("alternarVisibilidadContrasena()", () => {
     login.alternarVisibilidadContrasena();
     expect(campo.type).toBe("password");
   });
-});
+});

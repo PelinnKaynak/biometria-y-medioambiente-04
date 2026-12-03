@@ -17,7 +17,7 @@ const tieneError = id => document.getElementById(id).classList.contains("error")
 function rellenar(datos) {
     const completos = Object.assign({
         nombre: "Marta", apellidos: "Ribes Soler", correo: "marta@correo.es",
-        contrasena: "aeris2026", repetida: "aeris2026"
+        contrasena: "Aeris2026!", repetida: "Aeris2026!"
     }, datos);
     for (const [id, valor] of Object.entries(completos)) {
         document.getElementById(id).value = valor;
@@ -32,21 +32,22 @@ beforeEach(() => {
 
 describe("validarRegistro()", () => {
     const datos = extra => Object.assign(
-        { nombre: "José Luis", apellidos: "García-Ortega", correo: "jl@correo.es", contrasena: "aeris2026" }, extra);
+        { nombre: "José Luis", apellidos: "García-Ortega", correo: "jl@correo.es", contrasena: "Aeris2026!" }, extra);
 
     test("acepta datos correctos", () => {
-        expect(registro.validarRegistro(datos(), "aeris2026")).toEqual([]);
+        expect(registro.validarRegistro(datos(), "Aeris2026!")).toEqual([]);
     });
 
     test("rechaza números en el nombre y en los apellidos", () => {
-        const errores = registro.validarRegistro(datos({ nombre: "Jose2", apellidos: "G_O" }), "aeris2026");
+        const errores = registro.validarRegistro(datos({ nombre: "Jose2", apellidos: "G_O" }), "Aeris2026!");
         expect(errores.map(e => e.campo)).toEqual(["nombre", "apellidos"]);
     });
 
     test("rechaza una contraseña sin números", () => {
         const errores = registro.validarRegistro(datos({ contrasena: "sinnumeros" }), "sinnumeros");
         expect(errores).toEqual([{ campo: "contrasena",
-            mensaje: "La contraseña debe tener al menos 8 caracteres, con al menos una letra y un número" }]);
+            mensaje: "La contraseña debe tener al menos 8 caracteres, con una mayúscula, una minúscula, "
+                + "un número y un símbolo, y no puede contener tu nombre ni tu correo." }]);
     });
 
     test("avisa si las contraseñas no coinciden", () => {
@@ -66,7 +67,7 @@ describe("enviarRegistro()", () => {
 
         expect(irA).toHaveBeenCalledWith("mi_cuenta.html");
         expect(logica.usuarioActual()).toMatchObject({ correo: "marta@correo.es", rol: "PORTADOR" });
-        const login = await logica.iniciarSesion({ correo: "marta@correo.es", contrasena: "aeris2026" });
+        const login = await logica.iniciarSesion({ correo: "marta@correo.es", contrasena: "Aeris2026!" });
         expect(login.correcto).toBe(true);
     });
 
@@ -100,4 +101,4 @@ describe("alternarVisibilidadRegistro()", () => {
         expect(document.getElementById("contrasena").type).toBe("text");
         expect(document.getElementById("repetida").type).toBe("password");
     });
-});
+});

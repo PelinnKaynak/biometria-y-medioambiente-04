@@ -35,7 +35,7 @@ describe("leerToken()", () => {
 
 describe("validarContrasenas()", () => {
     test("acepta dos contraseñas iguales y con formato correcto", () => {
-        expect(restablecer.validarContrasenas("nueva1234", "nueva1234")).toEqual([]);
+        expect(restablecer.validarContrasenas("Nueva1234!", "Nueva1234!")).toEqual([]);
     });
 
     test("rechaza una contraseña sin números", () => {
@@ -43,7 +43,7 @@ describe("validarContrasenas()", () => {
     });
 
     test("rechaza dos contraseñas distintas", () => {
-        expect(restablecer.validarContrasenas("nueva1234", "nueva12345")).toEqual([
+        expect(restablecer.validarContrasenas("Nueva1234!", "nueva12345")).toEqual([
             { campo: "repetida", mensaje: "Las dos contraseñas no coinciden" }
         ]);
     });
@@ -52,17 +52,17 @@ describe("validarContrasenas()", () => {
 describe("guardarContrasena()", () => {
     test("con un token válido cambia la contraseña y muestra la confirmación", async () => {
         const logica = new LogicaFake(0);
-        rellenar("nueva1234", "nueva1234");
+        rellenar("Nueva1234!", "Nueva1234!");
 
         await restablecer.guardarContrasena(eventoFalso(), logica, TOKEN_PRUEBA);
 
         expect(visible("paso-hecho")).toBe(true);
-        const r = await logica.iniciarSesion({ correo: "laura@correo.es", contrasena: "nueva1234" });
+        const r = await logica.iniciarSesion({ correo: "laura@correo.es", contrasena: "Nueva1234!" });
         expect(r.correcto).toBe(true);
     });
 
     test("con un token caducado muestra el error y el enlace para pedir otro", async () => {
-        rellenar("nueva1234", "nueva1234");
+        rellenar("Nueva1234!", "Nueva1234!");
 
         await restablecer.guardarContrasena(eventoFalso(), new LogicaFake(0), "token-caducado");
 
@@ -73,7 +73,7 @@ describe("guardarContrasena()", () => {
 
     test("sin token no llama a la lógica", async () => {
         const logica = { restablecerContrasena: jest.fn() };
-        rellenar("nueva1234", "nueva1234");
+        rellenar("Nueva1234!", "Nueva1234!");
 
         await restablecer.guardarContrasena(eventoFalso(), logica, "");
 
@@ -83,7 +83,7 @@ describe("guardarContrasena()", () => {
 
     test("si las contraseñas no coinciden marca el segundo campo", async () => {
         const logica = { restablecerContrasena: jest.fn() };
-        rellenar("nueva1234", "otra1234");
+        rellenar("Nueva1234!", "otra1234");
 
         await restablecer.guardarContrasena(eventoFalso(), logica, TOKEN_PRUEBA);
 
@@ -100,4 +100,4 @@ describe("alternarVisibilidad()", () => {
         expect(document.getElementById("repetida").type).toBe("text");
         expect(document.getElementById("contrasena").type).toBe("password");
     });
-});
+});

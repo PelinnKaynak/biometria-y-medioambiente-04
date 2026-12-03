@@ -113,6 +113,14 @@ describe("registrarUsuario()", () => {
         expect(r).toMatchObject({ correcto: false, campos: ["correo"], correoRepetido: true });
     });
 
+    test("con 400 por la contraseña muestra el texto de las normas del servidor (T001)", async () => {
+        fetch.mockReturnValue(respuestaFalsa(400, { error: "Datos de registro no válidos", campos: ["contrasena"],
+            mensajeContrasena: "La contraseña debe tener al menos 8 caracteres…" }));
+        const r = await new LogicaReal("").registrarUsuario(datos);
+        expect(r).toMatchObject({ correcto: false, error: "La contraseña debe tener al menos 8 caracteres…",
+            campos: ["contrasena"] });
+    });
+
     test("con 400 devuelve los campos que marca el servidor", async () => {
         fetch.mockReturnValue(respuestaFalsa(400, { error: "Datos de registro no válidos", campos: ["nombre", "contrasena"] }));
         const r = await new LogicaReal("").registrarUsuario(datos);
@@ -120,8 +128,22 @@ describe("registrarUsuario()", () => {
     });
 });
 
+test("solicitarRecuperacion() con 429 muestra el aviso del servidor con la hora (T001)", async () => {
+    fetch.mockReturnValue(respuestaFalsa(429, { error: "Ya hemos enviado varios enlaces a este correo. Podrás pedir otro a las 18:42.",
+        disponibleDesde: "2026-12-03T17:42:00.000Z" }));
+    const r = await new LogicaReal("").solicitarRecuperacion("laura@correo.es");
+    expect(r).toEqual({ correcto: false, error: "Ya hemos enviado varios enlaces a este correo. Podrás pedir otro a las 18:42." });
+});
+
+test("restablecerContrasena() con 429 muestra el aviso del servidor (T001)", async () => {
+    fetch.mockReturnValue(respuestaFalsa(429, { error: "Ya has cambiado la contraseña hace poco. Podrás volver a cambiarla el 04/12/2026 a las 18:42." }));
+    const r = await new LogicaReal("").restablecerContrasena("tok", "Nueva1234!");
+    expect(r).toEqual({ correcto: false, campos: [],
+        error: "Ya has cambiado la contraseña hace poco. Podrás volver a cambiarla el 04/12/2026 a las 18:42." });
+});
+
 test("solicitarRecuperacion() avisa si el correo no tiene cuenta (404)", async () => {
     fetch.mockReturnValue(respuestaFalsa(404, { error: "No existe" }));
     const r = await new LogicaReal("").solicitarRecuperacion("nadie@correo.es");
     expect(r).toEqual({ correcto: false, error: "No hay ninguna cuenta con ese correo" });
-});
+});

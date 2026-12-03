@@ -84,6 +84,20 @@ public class LogicaFakeRegistroTest {
     }
 
     @Test
+    public void codigo400_muestraElMensajeDeLaContrasenaDelServidor() {
+        RespuestaApuntada respuesta = new RespuestaApuntada();
+        LogicaFakeRegistro.notificarResultado(400,
+                "{\"error\":\"Datos no válidos\",\"campos\":[\"contrasena\"],"
+                        + "\"mensajeContrasena\":\"" + NormasContrasena.MENSAJE + "\"}", respuesta);
+        assertEquals("error", respuesta.llamado);
+        assertEquals(NormasContrasena.MENSAJE, respuesta.mensaje);
+
+        RespuestaApuntada sinCuerpo = new RespuestaApuntada();
+        LogicaFakeRegistro.notificarResultado(400, "", sinCuerpo);
+        assertTrue(sinCuerpo.mensaje.contains("400"));
+    }
+
+    @Test
     public void sinConexion_llamaAErrorDeConexion() {
         RespuestaApuntada respuesta = new RespuestaApuntada();
         LogicaFakeRegistro.notificarResultado(0, "", respuesta);

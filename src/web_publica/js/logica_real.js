@@ -106,7 +106,8 @@ class LogicaReal {
     if (respuesta.status === 409) return fallo("Ya hay una cuenta con ese correo", ["correo"], true);
     if (respuesta.status === 400) {
       const cuerpo = await respuesta.json();
-      return fallo("Revisa los datos marcados", cuerpo.campos || []);
+      // Si falla la contraseña, el servidor manda el texto de las normas (T001)
+      return fallo(cuerpo.mensajeContrasena || "Revisa los datos marcados", cuerpo.campos || []);
     }
     if (!respuesta.ok) return fallo("Ha habido un error. Inténtalo de nuevo");
 
@@ -143,6 +144,11 @@ class LogicaReal {
     if (respuesta.status === 400) {
       return { correcto: false, error: "Escribe un correo válido, por ejemplo nombre@dominio.es" };
     }
+    if (respuesta.status === 429) {
+      // Más de 3 enlaces en una hora (T001): el servidor dice a qué hora se puede pedir otro
+      const cuerpo = await respuesta.json().catch(() => ({}));
+      return { correcto: false, error: cuerpo.error || "Has pedido demasiados enlaces. Espera un poco." };
+    }
     if (!respuesta.ok) {
       return { correcto: false, error: "Ha habido un error. Inténtalo de nuevo" };
     }
@@ -173,6 +179,11 @@ class LogicaReal {
       }
       return { correcto: false, error: "El enlace no es válido o ha caducado. Pide uno nuevo", campos: [] };
     }
+    if (respuesta.status === 429) {
+      // La contraseña se cambió hace menos de 24 horas (T001)
+      const cuerpo = await respuesta.json().catch(() => ({}));
+      return { correcto: false, error: cuerpo.error || "Ya has cambiado la contraseña hace poco.", campos: [] };
+    }
     if (!respuesta.ok) {
       return { correcto: false, error: "Ha habido un error. Inténtalo de nuevo", campos: [] };
     }
@@ -197,4 +208,4 @@ class LogicaReal {
 
 if (typeof module !== "undefined") {
   module.exports = { LogicaReal };
-}
+}

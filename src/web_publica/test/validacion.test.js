@@ -34,23 +34,41 @@ describe("esCorreoValido()", () => {
 
 describe("esContrasenaValida()", () => {
   test.each([
-    "laura1234",
-    "Aeris2026",
-    "contraseña1",
-    "a1b2c3d4",
-    "mi clave 123",
-    "x".repeat(99) + "1"
+    "Laura123!",
+    "Aeris2026!",
+    "Contraseña1€",
+    "Mi clave 12$",
+    "x".repeat(97) + "A1#"
   ])("acepta %s", contrasena => {
     expect(v.esContrasenaValida(contrasena)).toBe(true);
   });
 
   test.each([
-    ["con menos de 8 caracteres", "abc123"],
-    ["sin números", "contrasena"],
-    ["sin letras", "12345678"],
+    ["con menos de 8 caracteres", "Ab1!"],
+    ["sin mayúscula", "aeris2026!"],
+    ["sin minúscula", "AERIS2026!"],
+    ["sin números", "AerisLimpio!"],
+    ["sin símbolo", "Aeris2026"],
+    ["sin letras", "12345678!"],
     ["vacía", ""]
   ])("rechaza una contraseña %s", (_, contrasena) => {
     expect(v.esContrasenaValida(contrasena)).toBe(false);
+  });
+
+  test("rechaza una contraseña con el nombre, los apellidos o el correo (como el servidor)", () => {
+    const datos = { nombre: "María José", apellidos: "García-López", correo: "mjgarcia@aeris.es" };
+    expect(v.esContrasenaValida("Maria2026!", datos)).toBe(false);
+    expect(v.esContrasenaValida("2026!LOPEZx", datos)).toBe(false);
+    expect(v.esContrasenaValida("Mjgarcia1!", datos)).toBe(false);
+    expect(v.esContrasenaValida("Aeris2026!", datos)).toBe(true);
+    expect(v.esContrasenaValida("Aeris2026!Li", { nombre: "Li" })).toBe(true);
+  });
+
+  test("el mensaje es el mismo texto que envía el servidor", () => {
+    expect(v.MENSAJE_CONTRASENA_INVALIDA).toBe(
+        "La contraseña debe tener al menos 8 caracteres, con una mayúscula, una minúscula, "
+        + "un número y un símbolo, y no puede contener tu nombre ni tu correo.");
+    expect(v.errorContrasena("Pelin2026!", { nombre: "Pelin" })).toBe(v.MENSAJE_CONTRASENA_INVALIDA);
   });
 });
 
@@ -64,7 +82,9 @@ describe("mensajes de error", () => {
   test("distingue la contraseña vacía de la que no cumple el formato", () => {
     expect(v.errorContrasena("")).toBe("Escribe tu contraseña");
     expect(v.errorContrasena("corta1")).toBe(v.MENSAJE_CONTRASENA_INVALIDA);
-    expect(v.errorContrasena("laura1234")).toBe("");
+    expect(v.errorContrasena("Laura123!")).toBe("");
+    expect(v.errorContrasenaLogin("")).toBe("Escribe tu contraseña");
+    expect(v.errorContrasenaLogin("laura1234")).toBe("");   // al iniciar sesión no se piden las normas
   });
 });
 
@@ -87,4 +107,4 @@ describe("esNombreValido() y mensajes de nombre", () => {
     expect(v.errorApellidos("")).toBe("Escribe tus apellidos");
     expect(v.errorApellidos("Pons")).toBe("");
   });
-});
+});

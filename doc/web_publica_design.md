@@ -138,7 +138,9 @@ contrasena: Text --> errorContrasena() --> Text
 
 Correo válido: como mucho 255 caracteres (sin contar los espacios del principio y del final) y la forma `nombre@dominio.ext`, con el patrón `^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$`.
 
-Contraseña válida: al menos 8 caracteres, al menos una letra y al menos un número.
+Contraseña válida (desde el Sprint 3, T002, las mismas normas que el servidor): al menos 8 caracteres, con una mayúscula, una minúscula, un número y un símbolo, y sin el nombre, los apellidos ni la parte del correo antes de la @ (partes de 3 letras o más, sin mirar mayúsculas ni tildes). `errorContrasena(contrasena, datos)` recibe `{ nombre, apellidos, correo }` en el registro. En el inicio de sesión se usa `errorContrasenaLogin()`, que solo mira que no esté vacía, para que las cuentas con contraseñas antiguas puedan seguir entrando.
+
+Si el servidor rechaza la contraseña (`400`), la web muestra su `mensajeContrasena`. Si responde `429` (la contraseña se cambió hace menos de 24 horas, o ya se pidieron 3 enlaces de recuperación en una hora), muestra el texto `error` del servidor, que dice a qué hora se podrá volver a intentar.
 
 `errorCorreo()` y `errorContrasena()` devuelven el mensaje que se muestra al usuario, o un texto vacío si el dato es correcto. El mensaje es distinto si el campo está vacío o si no cumple el formato:
 
@@ -147,7 +149,7 @@ Contraseña válida: al menos 8 caracteres, al menos una letra y al menos un nú
 | Correo vacío | Escribe tu correo electrónico |
 | Correo con formato incorrecto | Escribe un correo válido, por ejemplo nombre@dominio.es |
 | Contraseña vacía | Escribe tu contraseña |
-| Contraseña con formato incorrecto | La contraseña debe tener al menos 8 caracteres, con al menos una letra y un número |
+| Contraseña con formato incorrecto (registro y restablecer) | La contraseña debe tener al menos 8 caracteres, con una mayúscula, una minúscula, un número y un símbolo, y no puede contener tu nombre ni tu correo. |
 
 En el HTML, el campo del correo tiene `maxlength="255"`.
 

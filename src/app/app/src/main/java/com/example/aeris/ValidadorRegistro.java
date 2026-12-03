@@ -6,6 +6,7 @@
 //              confirmación). No usa clases de Android,
 //              así se puede probar con JUnit sin teléfono.
 //              Diseño en doc/app_design.md. Tarea T002 · historia H001.
+//              Sprint 3 (T002): normas nuevas de la contraseña (NormasContrasena).
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       03/11/2026
 // Copyright:   (c) 2026 Equipo 04 - Proyecto Biometría y Medio Ambiente, EPSG-UPV
@@ -27,7 +28,7 @@ public class ValidadorRegistro {
     public static final String CAMPO_CONTRASENA = "contrasena";
     public static final String CAMPO_CONFIRMACION = "confirmacion";
 
-    public static final int LONGITUD_MINIMA_CONTRASENA = 8;
+    public static final int LONGITUD_MINIMA_CONTRASENA = NormasContrasena.LONGITUD_MINIMA;
 
     public static final int LONGITUD_MAXIMA_NOMBRE = 50;
     public static final int LONGITUD_MAXIMA_APELLIDOS = 100;
@@ -38,8 +39,6 @@ public class ValidadorRegistro {
             Pattern.compile("^\\p{L}+([ '’-]\\p{L}+)*$");
     private static final Pattern FORMATO_CORREO =
             Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
-    private static final Pattern TIENE_LETRA = Pattern.compile(".*[A-Za-zÁÉÍÓÚÜÑáéíóúüñ].*");
-    private static final Pattern TIENE_NUMERO = Pattern.compile(".*[0-9].*");
 
     // -----------------------------------------------------------------------
     // nombre: Text, apellidos: Text, correo: Text,
@@ -72,9 +71,8 @@ public class ValidadorRegistro {
 
         if (estaVacio(contrasena)) {
             errores.put(CAMPO_CONTRASENA, "Escribe una contraseña.");
-        } else if (!esContrasenaSegura(contrasena)) {
-            errores.put(CAMPO_CONTRASENA,
-                    "Mínimo " + LONGITUD_MINIMA_CONTRASENA + " caracteres, con al menos una letra y un número.");
+        } else if (!NormasContrasena.esSegura(contrasena, nombre, apellidos, correo)) {
+            errores.put(CAMPO_CONTRASENA, NormasContrasena.MENSAJE);
         }
 
         if (estaVacio(confirmacion)) {
@@ -122,13 +120,10 @@ public class ValidadorRegistro {
     // -----------------------------------------------------------------------
     // contrasena: Text --> esContrasenaSegura() --x
     // B <--
-    // What it does: true if the password has at least 8 characters,
-    //               one letter and one number.
+    // What it does: true if the password follows the rules of the server
+    //               (NormasContrasena), without checking the personal data.
     // -----------------------------------------------------------------------
     static boolean esContrasenaSegura(String contrasena) {
-        return contrasena != null
-                && contrasena.length() >= LONGITUD_MINIMA_CONTRASENA
-                && TIENE_LETRA.matcher(contrasena).matches()
-                && TIENE_NUMERO.matcher(contrasena).matches();
+        return NormasContrasena.esSegura(contrasena, null, null, null);
     }
 }

@@ -150,8 +150,11 @@ public class EditarDatosActivity extends AppCompatActivity {
     private void pulsarCambiarContrasena() {
         String actual = campoActual.getText().toString();
         String nueva = campoNueva.getText().toString();
+        // La nueva no puede tener el nombre, los apellidos ni el correo (T002)
         Map<String, String> errores = ValidadorEditarDatos.validarContrasena(
-                actual, nueva, campoRepetida.getText().toString());
+                actual, nueva, campoRepetida.getText().toString(),
+                campoNombre.getText().toString(), campoApellidos.getText().toString(),
+                campoCorreo.getText().toString());
         marcar(campoActual, errorActual, errores.get(ValidadorEditarDatos.CAMPO_ACTUAL));
         marcar(campoNueva, errorNueva, errores.get(ValidadorEditarDatos.CAMPO_NUEVA));
         marcar(campoRepetida, errorRepetida, errores.get(ValidadorEditarDatos.CAMPO_REPETIDA));

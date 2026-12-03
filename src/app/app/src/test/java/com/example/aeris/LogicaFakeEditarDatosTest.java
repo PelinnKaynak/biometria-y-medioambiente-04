@@ -56,7 +56,7 @@ public class LogicaFakeEditarDatosTest {
 
     @Test
     public void validarContrasena_correcta_sinErrores() {
-        assertTrue(ValidadorEditarDatos.validarContrasena("aire2026", "ozono2027", "ozono2027").isEmpty());
+        assertTrue(ValidadorEditarDatos.validarContrasena("Aire2026!", "Ozono2027!", "Ozono2027!").isEmpty());
     }
 
     @Test
@@ -64,14 +64,30 @@ public class LogicaFakeEditarDatosTest {
         Map<String, String> vacias = ValidadorEditarDatos.validarContrasena("", "", "");
         assertEquals(3, vacias.size());
 
-        assertTrue(ValidadorEditarDatos.validarContrasena("aire2026", "corta", "corta")
-                .get(ValidadorEditarDatos.CAMPO_NUEVA).startsWith("Mínimo 8"));
+        assertEquals(NormasContrasena.MENSAJE, ValidadorEditarDatos.validarContrasena("Aire2026!", "corta", "corta")
+                .get(ValidadorEditarDatos.CAMPO_NUEVA));
+        assertEquals(NormasContrasena.MENSAJE, ValidadorEditarDatos.validarContrasena("Aire2026!", "ozono2027", "ozono2027")
+                .get(ValidadorEditarDatos.CAMPO_NUEVA));       // sin mayúscula ni símbolo
         assertEquals("La contraseña nueva tiene que ser distinta de la actual.",
-                ValidadorEditarDatos.validarContrasena("aire2026", "aire2026", "aire2026")
+                ValidadorEditarDatos.validarContrasena("Aire2026!", "Aire2026!", "Aire2026!")
                         .get(ValidadorEditarDatos.CAMPO_NUEVA));
         assertEquals("Las contraseñas no coinciden.",
-                ValidadorEditarDatos.validarContrasena("aire2026", "ozono2027", "ozono2028")
+                ValidadorEditarDatos.validarContrasena("Aire2026!", "Ozono2027!", "Ozono2028!")
                         .get(ValidadorEditarDatos.CAMPO_REPETIDA));
+    }
+
+    @Test
+    public void validarContrasena_conElNombreOElCorreoDelUsuario_error() {
+        assertEquals(NormasContrasena.MENSAJE, ValidadorEditarDatos.validarContrasena(
+                "Aire2026!", "Pelin2027!", "Pelin2027!", "Pelin", "Kaynak", "pelin@aeris.es")
+                .get(ValidadorEditarDatos.CAMPO_NUEVA));
+        assertTrue(ValidadorEditarDatos.validarContrasena(
+                "Aire2026!", "Ozono2027!", "Ozono2027!", "Pelin", "Kaynak", "pelin@aeris.es").isEmpty());
+    }
+
+    @Test
+    public void validarDatos_conCualquierNombre_noDaErrorDeContrasena() {
+        assertTrue(ValidadorEditarDatos.validarDatos("Xq", "Zeta", "xq@aeris.es").isEmpty());
     }
 
     // --- actualizarDatos ---------------------------------------------------------
@@ -144,6 +160,22 @@ public class LogicaFakeEditarDatosTest {
         ContrasenaApuntada r3 = new ContrasenaApuntada();
         LogicaFakeEditarDatos.notificarContrasena(200, "", r3);
         assertEquals("error", r3.llamado);
+
+        ContrasenaApuntada r5 = new ContrasenaApuntada();
+        LogicaFakeEditarDatos.notificarContrasena(400,
+                "{\"error\":\"Datos no válidos\",\"campos\":[\"contrasenaNueva\"],"
+                        + "\"mensajeContrasena\":\"" + NormasContrasena.MENSAJE + "\"}", r5);
+        assertEquals(NormasContrasena.MENSAJE, r5.mensaje);
+
+        ContrasenaApuntada r6 = new ContrasenaApuntada();
+        LogicaFakeEditarDatos.notificarContrasena(429,
+                "{\"error\":\"Ya cambiaste la contraseña hace menos de 24 horas. Podrás cambiarla a partir del 04/12/2026 a las 10:30.\"}", r6);
+        assertEquals("error", r6.llamado);
+        assertTrue(r6.mensaje.contains("10:30"));
+
+        ContrasenaApuntada r7 = new ContrasenaApuntada();
+        LogicaFakeEditarDatos.notificarContrasena(429, "<html>", r7);
+        assertTrue(r7.mensaje.contains("más tarde"));
 
         ContrasenaApuntada r4 = new ContrasenaApuntada();
         LogicaFakeEditarDatos.notificarContrasena(500, "", r4);

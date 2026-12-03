@@ -28,6 +28,7 @@ public class LogicaFakeRegistro {
     static final String URL_SERVIDOR = BuildConfig.URL_SERVIDOR;
 
     static final int CODIGO_CREADO = 201;
+    static final int CODIGO_DATOS_NO_VALIDOS = 400;
     static final int CODIGO_CORREO_YA_REGISTRADO = 409;
 
     // Resultado de la petición, según el código de respuesta del servidor
@@ -118,6 +119,8 @@ public class LogicaFakeRegistro {
     // (el callback respuesta se omite en la notación)
     // What it does: calls the right method of the callback for that answer code.
     //               With 201 it reads the session data (token) from the body.
+    //               With 400 it shows the server's message about the password
+    //               (mensajeContrasena) or its error (T002).
     // -----------------------------------------------------------------------
     static void notificarResultado(int codigo, String cuerpo, RespuestaRegistro respuesta) {
         switch (interpretarCodigo(codigo)) {
@@ -133,6 +136,14 @@ public class LogicaFakeRegistro {
                 respuesta.correoYaRegistrado();
                 break;
             default:
+                String mensajeServidor = LectorJSON.textoDelCuerpo(cuerpo, "mensajeContrasena");
+                if (mensajeServidor.isEmpty()) {
+                    mensajeServidor = LectorJSON.textoDelCuerpo(cuerpo, "error");
+                }
+                if (codigo == CODIGO_DATOS_NO_VALIDOS && !mensajeServidor.isEmpty()) {
+                    respuesta.error(mensajeServidor);
+                    break;
+                }
                 respuesta.error(codigo == 0
                         ? "No hay conexión con el servidor. Inténtalo de nuevo."
                         : "No se ha podido crear la cuenta (error " + codigo + ").");

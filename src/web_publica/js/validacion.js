@@ -15,14 +15,20 @@ const LONGITUD_MAXIMA_APELLIDOS = 100;
 const PATRON_NOMBRE_PERSONA = /^\p{L}+([ '’-]\p{L}+)*$/u;
 
 const PATRON_CORREO = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
-const PATRON_LETRA = /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/;
+// Normas de la contraseña (T002): las mismas que el servidor (ValidadorUsuario.js, T001)
+const PATRON_MAYUSCULA = /\p{Lu}/u;
+const PATRON_MINUSCULA = /\p{Ll}/u;
 const PATRON_NUMERO = /[0-9]/;
+const PATRON_SIMBOLO = /[^\p{L}0-9\s]/u;
+const LONGITUD_MINIMA_PARTE = 3;   // partes del nombre o del correo que se comprueban
 
 const MENSAJE_CORREO_VACIO = "Escribe tu correo electrónico";
 const MENSAJE_CORREO_INVALIDO = "Escribe un correo válido, por ejemplo nombre@dominio.es";
 const MENSAJE_CONTRASENA_VACIA = "Escribe tu contraseña";
+// El mismo texto que devuelve el servidor (mensajeContrasena) y que muestra la app
 const MENSAJE_CONTRASENA_INVALIDA =
-    "La contraseña debe tener al menos 8 caracteres, con al menos una letra y un número";
+    "La contraseña debe tener al menos 8 caracteres, con una mayúscula, una minúscula, " +
+    "un número y un símbolo, y no puede contener tu nombre ni tu correo.";
 
 // --------------------------------------------------------
 // correo: Text --> esCorreoValido() --> B
@@ -41,15 +47,45 @@ function esCorreoValido(correo) {
 }
 
 // --------------------------------------------------------
-// contrasena: Text --> esContrasenaValida() --> B
+// contrasena: Text, datos: { nombre?, apellidos?, correo? }
+//     --> esContrasenaValida() --> B
 //
 // Una contraseña es válida si tiene al menos 8 caracteres,
-// al menos una letra y al menos un número.
+// una mayúscula, una minúscula, un número y un símbolo, y no
+// contiene el nombre, los apellidos ni la parte del correo
+// antes de la @ (partes de 3 letras o más, sin mirar
+// mayúsculas ni tildes). Igual que el servidor (T001).
 // --------------------------------------------------------
-function esContrasenaValida(contrasena) {
-  return contrasena.length >= LONGITUD_MINIMA_CONTRASENA &&
-      PATRON_LETRA.test(contrasena) &&
-      PATRON_NUMERO.test(contrasena);
+function esContrasenaValida(contrasena, datos = {}) {
+  return typeof contrasena === "string" &&
+      contrasena.length >= LONGITUD_MINIMA_CONTRASENA &&
+      PATRON_MAYUSCULA.test(contrasena) &&
+      PATRON_MINUSCULA.test(contrasena) &&
+      PATRON_NUMERO.test(contrasena) &&
+      PATRON_SIMBOLO.test(contrasena) &&
+      !contieneDatosPersonales(contrasena, datos || {});
+}
+
+// --------------------------------------------------------
+// contrasena: Text, datos: { nombre?, apellidos?, correo? }
+//     --> contieneDatosPersonales() --> B
+// --------------------------------------------------------
+function contieneDatosPersonales(contrasena, { nombre, apellidos, correo }) {
+  const texto = sinTildes(contrasena);
+  const partes = [];
+  for (const valor of [nombre, apellidos]) {
+    if (typeof valor === "string") partes.push(...valor.split(/[\s'’-]+/));
+  }
+  if (typeof correo === "string" && correo.includes("@")) {
+    partes.push(correo.trim().split("@")[0]);
+  }
+  return partes
+      .map(sinTildes)
+      .some(parte => parte.length >= LONGITUD_MINIMA_PARTE && texto.includes(parte));
+}
+
+function sinTildes(texto) {
+  return String(texto).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
 // --------------------------------------------------------
@@ -95,19 +131,34 @@ function errorCorreo(correo) {
 }
 
 // --------------------------------------------------------
-// contrasena: Text --> errorContrasena() --> Text
+// contrasena: Text, datos: { nombre?, apellidos?, correo? }
+//     --> errorContrasena() --> Text
 //
 // Devuelve el mensaje de error de la contraseña, o "" si es
-// válida.
+// válida. Con «datos» también comprueba que no contenga el
+// nombre ni el correo.
 // --------------------------------------------------------
-function errorContrasena(contrasena) {
+function errorContrasena(contrasena, datos = {}) {
   if (contrasena.length === 0) return MENSAJE_CONTRASENA_VACIA;
-  if (!esContrasenaValida(contrasena)) return MENSAJE_CONTRASENA_INVALIDA;
+  if (!esContrasenaValida(contrasena, datos)) return MENSAJE_CONTRASENA_INVALIDA;
   return "";
+}
+
+// --------------------------------------------------------
+// contrasena: Text --> errorContrasenaLogin() --> Text
+//
+// Al iniciar sesión solo se comprueba que no esté vacía: las
+// cuentas creadas con las normas antiguas también deben poder
+// entrar. Las normas se aplican al crear o cambiar la
+// contraseña (T002).
+// --------------------------------------------------------
+function errorContrasenaLogin(contrasena) {
+  return contrasena.length === 0 ? MENSAJE_CONTRASENA_VACIA : "";
 }
 
 if (typeof module !== "undefined") {
   module.exports = {
+    errorContrasenaLogin,
     esCorreoValido,
     esContrasenaValida,
     esNombreValido,
@@ -118,4 +169,4 @@ if (typeof module !== "undefined") {
     MENSAJE_CORREO_INVALIDO,
     MENSAJE_CONTRASENA_INVALIDA
   };
-}
+}

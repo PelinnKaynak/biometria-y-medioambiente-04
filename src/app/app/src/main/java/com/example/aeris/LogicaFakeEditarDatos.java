@@ -21,6 +21,7 @@ public class LogicaFakeEditarDatos {
     static final int CODIGO_SIN_SESION = 401;
     static final int CODIGO_CONTRASENA_INCORRECTA = 403;
     static final int CODIGO_CORREO_YA_REGISTRADO = 409;
+    static final int CODIGO_DEMASIADO_PRONTO = 429;
     static final int CODIGO_SIN_CONEXION = 0;
 
     static final String MENSAJE_CORREO_YA_REGISTRADO = "Este correo ya tiene una cuenta.";
@@ -150,6 +151,9 @@ public class LogicaFakeEditarDatos {
     // codigo: Z, cuerpo: Text --> notificarContrasena() --x
     // What it does: 200 with a token -> contrasenaCambiada(); 403 ->
     //               contrasenaActualIncorrecta(); 401 -> sesionCaducada();
+    //               400 -> error() with the password rules of the server;
+    //               429 -> error() with the server's text (changed less than
+    //               24 h ago, with the time it can be changed again, T002);
     //               anything else -> error().
     // -----------------------------------------------------------------------
     static void notificarContrasena(int codigo, String cuerpo, RespuestaContrasena respuesta) {
@@ -165,7 +169,15 @@ public class LogicaFakeEditarDatos {
         } else if (codigo == CODIGO_SIN_SESION) {
             respuesta.sesionCaducada();
         } else if (codigo == CODIGO_DATOS_NO_VALIDOS) {
-            respuesta.error("La contraseña nueva no es válida.");
+            String mensaje = LectorJSON.textoDelCuerpo(cuerpo, "mensajeContrasena");
+            if (mensaje.isEmpty()) {
+                mensaje = LectorJSON.textoDelCuerpo(cuerpo, "error");
+            }
+            respuesta.error(mensaje.isEmpty() ? NormasContrasena.MENSAJE : mensaje);
+        } else if (codigo == CODIGO_DEMASIADO_PRONTO) {
+            String mensaje = LectorJSON.textoDelCuerpo(cuerpo, "error");
+            respuesta.error(mensaje.isEmpty()
+                    ? "Ya cambiaste la contraseña hace poco. Inténtalo más tarde." : mensaje);
         } else if (codigo == CODIGO_SIN_CONEXION) {
             respuesta.error(MENSAJE_SIN_CONEXION);
         } else {

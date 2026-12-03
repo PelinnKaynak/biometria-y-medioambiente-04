@@ -23,7 +23,8 @@ function validarRegistro(datos, repetida) {
         ["nombre", reglasRegistro.errorNombre(datos.nombre)],
         ["apellidos", reglasRegistro.errorApellidos(datos.apellidos)],
         ["correo", reglasRegistro.errorCorreo(datos.correo)],
-        ["contrasena", reglasRegistro.errorContrasena(datos.contrasena)]
+        ["contrasena", reglasRegistro.errorContrasena(datos.contrasena,
+            { nombre: datos.nombre, apellidos: datos.apellidos, correo: datos.correo })]
     ];
     const errores = comprobaciones
         .filter(([, mensaje]) => mensaje)
@@ -131,4 +132,4 @@ if (typeof module !== "undefined") {
     module.exports = { validarRegistro, enviarRegistro, alternarVisibilidadRegistro };
 } else {
     document.addEventListener("DOMContentLoaded", iniciarPantallaRegistro);
-}
+}

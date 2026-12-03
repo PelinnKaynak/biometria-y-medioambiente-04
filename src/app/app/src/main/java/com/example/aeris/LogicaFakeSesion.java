@@ -19,6 +19,7 @@ public class LogicaFakeSesion {
     static final int CODIGO_OK = 200;
     static final int CODIGO_CREDENCIALES_INCORRECTAS = 401;
     static final int CODIGO_CORREO_NO_REGISTRADO = 404;
+    static final int CODIGO_DEMASIADAS_PETICIONES = 429;
     static final int CODIGO_SIN_CONEXION = 0;
 
     static final String MENSAJE_CREDENCIALES_INCORRECTAS = "Correo o contraseña incorrectos";
@@ -84,7 +85,7 @@ public class LogicaFakeSesion {
         }
         new PeticionarioREST().hacerPeticionREST("POST",
                 LogicaFakeRegistro.URL_SERVIDOR + "/solicitarRecuperacion", cuerpo,
-                (codigo, cuerpoRespuesta) -> notificarRecuperacion(codigo, respuesta));
+                (codigo, cuerpoRespuesta) -> notificarRecuperacion(codigo, cuerpoRespuesta, respuesta));
     }
 
     // -----------------------------------------------------------------------
@@ -122,15 +123,22 @@ public class LogicaFakeSesion {
     }
 
     // -----------------------------------------------------------------------
-    // codigo: Z --> notificarRecuperacion() --x
+    // codigo: Z, cuerpo: Text --> notificarRecuperacion() --x
     // What it does: 200 -> enlaceEnviado(); 404 -> correoNoRegistrado();
+    //               429 -> error() with the server's text (too many links in
+    //               one hour, or the password was changed less than 24 h ago,
+    //               with the time it can be asked again, T002);
     //               anything else -> error().
     // -----------------------------------------------------------------------
-    static void notificarRecuperacion(int codigo, RespuestaRecuperacion respuesta) {
+    static void notificarRecuperacion(int codigo, String cuerpo, RespuestaRecuperacion respuesta) {
         if (codigo == CODIGO_OK) {
             respuesta.enlaceEnviado();
         } else if (codigo == CODIGO_CORREO_NO_REGISTRADO) {
             respuesta.correoNoRegistrado();
+        } else if (codigo == CODIGO_DEMASIADAS_PETICIONES) {
+            String mensaje = LectorJSON.textoDelCuerpo(cuerpo, "error");
+            respuesta.error(mensaje.isEmpty()
+                    ? "Has pedido demasiados enlaces. Inténtalo más tarde." : mensaje);
         } else if (codigo == CODIGO_SIN_CONEXION) {
             respuesta.error(MENSAJE_SIN_CONEXION);
         } else {

@@ -10,7 +10,7 @@
     <string name="registro_apellidos">Apellidos</string>
     <string name="registro_correo">Correo electrónico</string>
     <string name="registro_contrasena">Contraseña</string>
-    <string name="registro_contrasena_pista">Mínimo 8 caracteres</string>
+    <string name="registro_contrasena_pista">Mín. 8: mayúscula, número y símbolo</string>
     <string name="registro_confirmacion">Confirmar contraseña</string>
     <string name="registro_confirmacion_pista">Repite la contraseña</string>
     <string name="registro_continuar">Continuar</string>
@@ -235,7 +235,7 @@
     <string name="editar_contrasena_actual">Contraseña actual</string>
     <string name="editar_contrasena_actual_pista">Tu contraseña actual</string>
     <string name="editar_contrasena_nueva">Nueva contraseña</string>
-    <string name="editar_contrasena_nueva_pista">Mínimo 8 caracteres</string>
+    <string name="editar_contrasena_nueva_pista">Mín. 8: mayúscula, número y símbolo</string>
     <string name="editar_contrasena_repetida">Repetir nueva contraseña</string>
     <string name="editar_contrasena_repetida_pista">Repite la contraseña nueva</string>
     <string name="editar_cambiar_contrasena">Cambiar contraseña</string>
