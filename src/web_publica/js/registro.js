@@ -126,6 +126,13 @@ function iniciarPantallaRegistro() {
     for (const boton of document.querySelectorAll(".boton-ojo")) {
         boton.addEventListener("click", () => alternarVisibilidadRegistro(boton));
     }
+    // Normas de la contraseña en verde mientras se escribe (T002)
+    activarNormas(document.getElementById("contrasena"), document.getElementById("normas-contrasena"),
+        () => ({
+            nombre: document.getElementById("nombre").value,
+            apellidos: document.getElementById("apellidos").value,
+            correo: document.getElementById("correo").value
+        }));
 }
 
 if (typeof module !== "undefined") {

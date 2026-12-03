@@ -50,13 +50,14 @@
             <label for="contrasena">Contraseña</label>
             <div class="campo-con-icono">
                 <input id="contrasena" name="contrasena" type="password" class="campo" placeholder="contraseña"
-                       autocomplete="new-password" required aria-describedby="pista-contrasena">
+                       autocomplete="new-password" required aria-describedby="normas-contrasena">
                 <button type="button" class="boton-ojo" data-campo="contrasena"
                         aria-label="Mostrar contraseña" aria-pressed="false">
                     <img src="img/ojo-cerrado.svg" alt="">
                 </button>
             </div>
-            <p id="pista-contrasena" class="pista">Al menos 8 caracteres, con mayúscula, minúscula, número y símbolo</p>
+            <!-- Normas de la contraseña: se marcan en verde mientras se escribe (T002) -->
+            <ul id="normas-contrasena" class="normas-contrasena oculto" aria-live="polite"></ul>
 
             <label for="repetida">Repite la contraseña</label>
             <div class="campo-con-icono">
@@ -88,6 +89,7 @@
 <script src="js/logica_real.js"></script>
 <script src="js/configuracion.js"></script>
 <script src="js/validacion.js"></script>
+<script src="js/normas_contrasena.js"></script>
 <script src="js/registro.js"></script>
 </body>
 </html>

@@ -34,12 +34,15 @@
                 <label for="contrasena">Contraseña nueva</label>
                 <div class="campo-con-icono">
                     <input id="contrasena" name="contrasena" type="password" class="campo"
-                           placeholder="contraseña nueva" autocomplete="new-password" required>
+                           placeholder="contraseña nueva" autocomplete="new-password" required
+                           aria-describedby="normas-contrasena">
                     <button type="button" class="boton-ojo" data-campo="contrasena"
                             aria-label="Mostrar contraseña" aria-pressed="false">
                         <img src="img/ojo-cerrado.svg" alt="">
                     </button>
                 </div>
+                <!-- Normas de la contraseña: se marcan en verde mientras se escribe (T002) -->
+                <ul id="normas-contrasena" class="normas-contrasena oculto" aria-live="polite"></ul>
 
                 <label for="repetida">Repite la contraseña</label>
                 <div class="campo-con-icono">
@@ -81,6 +84,7 @@
 <script src="js/logica_real.js"></script>
 <script src="js/configuracion.js"></script>
 <script src="js/validacion.js"></script>
+<script src="js/normas_contrasena.js"></script>
 <script src="js/restablecer.js"></script>
 </body>
 </html>

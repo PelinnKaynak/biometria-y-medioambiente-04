@@ -86,6 +86,31 @@ public final class NormasContrasena {
         return false;
     }
 
+    // Textos de la lista que se ve mientras se escribe, en el orden de estado()
+    public static final String[] TEXTOS_NORMAS = {
+            "8 caracteres", "Mayúscula", "Minúscula", "Número", "Símbolo", "Sin tu nombre ni correo"
+    };
+
+    // -----------------------------------------------------------------------
+    // contrasena: Text, nombre: Text, apellidos: Text, correo: Text --> estado() --x
+    // [ B ] <--
+    // What it does: whether each rule is already met, in the order of
+    //               TEXTOS_NORMAS: length, upper case, lower case, number,
+    //               symbol and «without your name or email» (this last one
+    //               only counts when something is written).
+    // -----------------------------------------------------------------------
+    public static boolean[] estado(String contrasena, String nombre, String apellidos, String correo) {
+        String texto = contrasena == null ? "" : contrasena;
+        return new boolean[] {
+                texto.length() >= LONGITUD_MINIMA,
+                MAYUSCULA.matcher(texto).find(),
+                MINUSCULA.matcher(texto).find(),
+                NUMERO.matcher(texto).find(),
+                SIMBOLO.matcher(texto).find(),
+                !texto.isEmpty() && !contieneDatosPersonales(texto, nombre, apellidos, correo)
+        };
+    }
+
     static String sinTildes(String texto) {
         String descompuesto = Normalizer.normalize(texto == null ? "" : texto, Normalizer.Form.NFD);
         return TILDES.matcher(descompuesto).replaceAll("").toLowerCase(Locale.ROOT);

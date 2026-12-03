@@ -89,6 +89,14 @@ public class RegistroActivity extends AppCompatActivity {
         TeclaEnter.pulsaBoton(campoConfirmacion, botonContinuar);   // Enter en el último campo = «Continuar»
         prepararOjo(campoContrasena, findViewById(R.id.botonVerContrasena));
         prepararOjo(campoConfirmacion, findViewById(R.id.botonVerConfirmacion));
+
+        // Normas de la contraseña en verde mientras se escribe (T002)
+        ListaNormasContrasena.activar(campoContrasena, findViewById(R.id.normasContrasena),
+                new ListaNormasContrasena.DatosPersonales() {
+                    @Override public String nombre() { return campoNombre.getText().toString(); }
+                    @Override public String apellidos() { return campoApellidos.getText().toString(); }
+                    @Override public String correo() { return campoCorreo.getText().toString(); }
+                });
     }
 
     // -----------------------------------------------------------------------

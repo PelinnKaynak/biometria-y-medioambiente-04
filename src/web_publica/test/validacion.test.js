@@ -107,4 +107,33 @@ describe("esNombreValido() y mensajes de nombre", () => {
     expect(v.errorApellidos("")).toBe("Escribe tus apellidos");
     expect(v.errorApellidos("Pons")).toBe("");
   });
-});
+});
+// --- Normas que se ven mientras se escribe (T002) ---------------------------
+describe("normasContrasena()", () => {
+    const { normasContrasena } = require("../js/validacion");
+    const cumplidas = (contrasena, datos) =>
+        normasContrasena(contrasena, datos).filter(n => n.cumple).map(n => n.clave);
+
+    test("vacía: no se cumple ninguna", () => {
+        expect(cumplidas("", {})).toEqual([]);
+        expect(normasContrasena("", {}).map(n => n.clave)).toEqual(
+            ["longitud", "mayuscula", "minuscula", "numero", "simbolo", "datosPersonales"]);
+    });
+
+    test("se van cumpliendo una a una", () => {
+        expect(cumplidas("a", {})).toEqual(["minuscula", "datosPersonales"]);
+        expect(cumplidas("aire2026", {})).toEqual(["longitud", "minuscula", "numero", "datosPersonales"]);
+        expect(cumplidas("Aire2026!", {})).toHaveLength(6);
+    });
+
+    test("con el nombre o el correo, esa norma no se cumple", () => {
+        const datos = { nombre: "Marta", apellidos: "Ribes", correo: "mribes@correo.es" };
+        expect(cumplidas("Marta2026!", datos)).not.toContain("datosPersonales");
+        expect(cumplidas("Mribes26!x", datos)).not.toContain("datosPersonales");
+        expect(cumplidas("Ozono2026!", datos)).toContain("datosPersonales");
+    });
+
+    test("sin datos (restablecer) no sale la norma del nombre", () => {
+        expect(normasContrasena("Aire2026!", null).map(n => n.clave)).not.toContain("datosPersonales");
+    });
+});

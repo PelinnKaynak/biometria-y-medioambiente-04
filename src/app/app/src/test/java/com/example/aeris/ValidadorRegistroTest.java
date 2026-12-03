@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------------------
 package com.example.aeris;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -93,6 +94,20 @@ public class ValidadorRegistroTest {
         // Las partes de menos de 3 letras no cuentan
         assertTrue(NormasContrasena.esSegura("Aire2026!li", "Li", "De", "li@aeris.es"));
         assertTrue(NormasContrasena.esSegura("Aire2026!", "Pelin", "Kaynak", "pelin@aeris.es"));
+    }
+
+    @Test
+    public void estado_dicePorSeparadoQueNormasSeCumplen() {
+        assertArrayEquals(new boolean[] {false, false, false, false, false, false},
+                NormasContrasena.estado("", "Pelin", "Kaynak", "pelin@aeris.es"));
+        assertArrayEquals(new boolean[] {true, false, true, true, false, true},
+                NormasContrasena.estado("aire2026", "Pelin", "Kaynak", "pelin@aeris.es"));
+        assertArrayEquals(new boolean[] {true, true, true, true, true, false},
+                NormasContrasena.estado("Pelin2026!", "Pelin", "Kaynak", "pelin@aeris.es"));
+        assertArrayEquals(new boolean[] {true, true, true, true, true, true},
+                NormasContrasena.estado("Ozono2026!", "Pelin", "Kaynak", "pelin@aeris.es"));
+        assertEquals(NormasContrasena.TEXTOS_NORMAS.length,
+                NormasContrasena.estado("x", null, null, null).length);
     }
 
     @Test

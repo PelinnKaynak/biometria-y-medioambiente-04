@@ -127,10 +127,14 @@ function iniciarPantallaRestablecer() {
     for (const boton of document.querySelectorAll(".boton-ojo")) {
         boton.addEventListener("click", () => alternarVisibilidad(boton));
     }
+    // Normas en verde mientras se escribe (T002). Aquí no se conocen el nombre ni el
+    // correo (solo hay un token), así que esa norma la comprueba el servidor.
+    activarNormas(document.getElementById("contrasena"), document.getElementById("normas-contrasena"),
+        () => null);
 }
 
 if (typeof module !== "undefined") {
     module.exports = { leerToken, validarContrasenas, alternarVisibilidad, guardarContrasena };
 } else {
     document.addEventListener("DOMContentLoaded", iniciarPantallaRestablecer);
-}
+}

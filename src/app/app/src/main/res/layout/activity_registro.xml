@@ -162,6 +162,13 @@
                 android:src="@drawable/ic_ocultar_contrasena" />
         </FrameLayout>
 
+        <!-- Normas de la contraseña, en verde mientras se escribe (T002) -->
+        <TextView
+            android:id="@+id/normasContrasena"
+            style="@style/AERIS.Normas"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
         <TextView
             android:id="@+id/errorContrasena"
             style="@style/AERIS.Error"

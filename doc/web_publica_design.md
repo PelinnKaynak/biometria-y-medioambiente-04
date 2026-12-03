@@ -140,6 +140,8 @@ Correo válido: como mucho 255 caracteres (sin contar los espacios del principio
 
 Contraseña válida (desde el Sprint 3, T002, las mismas normas que el servidor): al menos 8 caracteres, con una mayúscula, una minúscula, un número y un símbolo, y sin el nombre, los apellidos ni la parte del correo antes de la @ (partes de 3 letras o más, sin mirar mayúsculas ni tildes). `errorContrasena(contrasena, datos)` recibe `{ nombre, apellidos, correo }` en el registro. En el inicio de sesión se usa `errorContrasenaLogin()`, que solo mira que no esté vacía, para que las cuentas con contraseñas antiguas puedan seguir entrando.
 
+Mientras se escribe, debajo del campo sale una lista pequeña (`<ul id="normas-contrasena">`, 12 px) con las normas; cada una se pone verde con ✓ en cuanto se cumple (`normasContrasena()` en `validacion.js` y `js/normas_contrasena.js`). Aparece al entrar en el campo. En `restablecer.html` no sale la norma del nombre y el correo, porque allí solo hay un token: esa la comprueba el servidor.
+
 Si el servidor rechaza la contraseña (`400`), la web muestra su `mensajeContrasena`. Si responde `429` (la contraseña se cambió hace menos de 24 horas, o ya se pidieron 3 enlaces de recuperación en una hora), muestra el texto `error` del servidor, que dice a qué hora se podrá volver a intentar.
 
 `errorCorreo()` y `errorContrasena()` devuelven el mensaje que se muestra al usuario, o un texto vacío si el dato es correcto. El mensaje es distinto si el campo está vacío o si no cumple el formato:

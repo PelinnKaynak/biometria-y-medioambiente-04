@@ -301,6 +301,22 @@
   font-size: 13px;
 }
 
+/* Normas de la contraseña (T002): pequeñas, en una o dos líneas */
+.normas-contrasena {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: -10px 0 14px;
+  padding: 0;
+  list-style: none;
+  color: var(--texto-gris);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.normas-contrasena.oculto { display: none; }
+.normas-contrasena li { white-space: nowrap; }
+.normas-contrasena li.cumple { color: #2E7D5B; }
+
 .ayuda {
   margin: -4px 0 12px;
   color: var(--texto-suave);
@@ -321,4 +337,4 @@
   .panel-registro .logo-movil { width: 145px; margin-bottom: 32px; }
   .panel-registro { padding-top: 72px; }
   .panel-registro .texto-centrado { text-align: left; }
-}
+}

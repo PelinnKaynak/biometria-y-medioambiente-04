@@ -145,6 +145,30 @@ function errorContrasena(contrasena, datos = {}) {
 }
 
 // --------------------------------------------------------
+// contrasena: Text, datos: { nombre?, apellidos?, correo? } | null
+//     --> normasContrasena() --> [ { clave: Text, texto: Text, cumple: B } ]
+//
+// Cada norma de la contraseña y si ya se cumple, para la lista
+// que se ve mientras se escribe (registro y restablecer). Sin
+// «datos» (null) no sale la norma del nombre y el correo.
+// --------------------------------------------------------
+function normasContrasena(contrasena, datos = {}) {
+  const texto = typeof contrasena === "string" ? contrasena : "";
+  const normas = [
+    { clave: "longitud", texto: "8 caracteres", cumple: texto.length >= LONGITUD_MINIMA_CONTRASENA },
+    { clave: "mayuscula", texto: "Mayúscula", cumple: PATRON_MAYUSCULA.test(texto) },
+    { clave: "minuscula", texto: "Minúscula", cumple: PATRON_MINUSCULA.test(texto) },
+    { clave: "numero", texto: "Número", cumple: PATRON_NUMERO.test(texto) },
+    { clave: "simbolo", texto: "Símbolo", cumple: PATRON_SIMBOLO.test(texto) }
+  ];
+  if (datos) {
+    normas.push({ clave: "datosPersonales", texto: "Sin tu nombre ni correo",
+                  cumple: texto.length > 0 && !contieneDatosPersonales(texto, datos) });
+  }
+  return normas;
+}
+
+// --------------------------------------------------------
 // contrasena: Text --> errorContrasenaLogin() --> Text
 //
 // Al iniciar sesión solo se comprueba que no esté vacía: las
@@ -166,6 +190,7 @@ if (typeof module !== "undefined") {
     errorApellidos,
     errorCorreo,
     errorContrasena,
+    normasContrasena,
     MENSAJE_CORREO_INVALIDO,
     MENSAJE_CONTRASENA_INVALIDA
   };

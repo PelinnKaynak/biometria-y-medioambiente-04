@@ -65,6 +65,14 @@ public class EditarDatosActivity extends AppCompatActivity {
         TeclaEnter.pulsaBoton(campoCorreo, botonGuardar);                   // Enter en el correo = «Guardar cambios»
         TeclaEnter.pulsaBoton(campoRepetida, botonCambiarContrasena);       // Enter en la repetida = «Cambiar contraseña»
 
+        // Normas de la contraseña nueva en verde mientras se escribe (T002)
+        ListaNormasContrasena.activar(campoNueva, findViewById(R.id.normasContrasena),
+                new ListaNormasContrasena.DatosPersonales() {
+                    @Override public String nombre() { return campoNombre.getText().toString(); }
+                    @Override public String apellidos() { return campoApellidos.getText().toString(); }
+                    @Override public String correo() { return campoCorreo.getText().toString(); }
+                });
+
         cargarDatos();
     }
 

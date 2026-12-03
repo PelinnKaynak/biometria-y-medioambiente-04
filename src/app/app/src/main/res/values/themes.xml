@@ -46,6 +46,15 @@
         <item name="android:visibility">gone</item>
     </style>
 
+    <!-- Normas de la contraseña (T002): letra pequeña, una o dos líneas -->
+    <style name="AERIS.Normas" parent="">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">@color/texto_secundario</item>
+        <item name="android:layout_marginTop">5dp</item>
+        <item name="android:lineSpacingExtra">2dp</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
     <!-- Opción del perfil: fila blanca de 46dp con borde (Figma: perfil) -->
     <style name="AERIS.Fila" parent="">
         <item name="android:layout_width">match_parent</item>

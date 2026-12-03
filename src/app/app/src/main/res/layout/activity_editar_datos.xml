@@ -272,6 +272,13 @@
                 android:hint="@string/editar_contrasena_nueva_pista"
                 android:inputType="textPassword" />
 
+            <!-- Normas de la contraseña nueva, en verde mientras se escribe (T002) -->
+            <TextView
+                android:id="@+id/normasContrasena"
+                style="@style/AERIS.Normas"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
             <TextView
                 android:id="@+id/errorContrasenaNueva"
                 style="@style/AERIS.Error"
