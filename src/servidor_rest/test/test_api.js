@@ -280,6 +280,28 @@ describe('API REST de usuarios y autenticación', function () {
         assert.strictEqual((await peticion('POST', '/usuarios/baja', { ids: [] }, admin.token)).codigo, 400);
     });
 
+    it('POST /usuarios/aviso (T007): solo administrador, 200 { enviados, fallidos } · 400 · 404', async function () {
+        const admin = await crearAdmin();
+        const pelin = await peticion('POST', '/registrarUsuario', PELIN);
+        const aviso = { ids: [pelin.cuerpo.idUsuario], asunto: 'Tu sensor', mensaje: '¿Sigues usándolo?' };
+
+        assert.strictEqual((await peticion('POST', '/usuarios/aviso', aviso)).codigo, 401);
+        assert.strictEqual((await peticion('POST', '/usuarios/aviso', aviso, pelin.cuerpo.token)).codigo, 403);
+
+        correos = [];
+        const r = await peticion('POST', '/usuarios/aviso', aviso, admin.token);
+        assert.strictEqual(r.codigo, 200);
+        assert.deepStrictEqual(r.cuerpo, { enviados: 1, fallidos: [] });
+        assert.strictEqual(correos.length, 1);
+        assert.strictEqual(correos[0].destinatario, PELIN.correo);
+        assert.ok(correos[0].texto.includes('¿Sigues usándolo?'));
+
+        const sinMensaje = await peticion('POST', '/usuarios/aviso', { ...aviso, mensaje: '  ' }, admin.token);
+        assert.strictEqual(sinMensaje.codigo, 400);
+        assert.deepStrictEqual(sinMensaje.cuerpo.campos, ['mensaje']);
+        assert.strictEqual((await peticion('POST', '/usuarios/aviso', { ...aviso, ids: [999999] }, admin.token)).codigo, 404);
+    });
+
     // --- alertas del perfil (T010) -------------------------------------------
 
     it('POST /cambiarAlertas con sesión: 204 y GET /usuarioActual devuelve el valor nuevo', async function () {

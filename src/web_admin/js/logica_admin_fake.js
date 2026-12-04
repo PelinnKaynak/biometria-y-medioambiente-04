@@ -421,6 +421,34 @@ class LogicaAdminFake {
         }
         return { correcto: true, error: "" };
     }
+
+    // --------------------------------------------------------
+    // ids: [ N ], asunto: Text, mensaje: Text --> enviarAviso() -->
+    //       r: ResultadoAviso <--
+    //
+    // Simula el envío del correo (T007): comprueba los datos como
+    // el servidor y apunta el aviso en this.avisosEnviados.
+    // --------------------------------------------------------
+    async enviarAviso(ids, asunto, mensaje) {
+        await esperarAdmin(this.retardo_ms);
+        const fallo = (error, campos = []) => ({ correcto: false, error, campos, enviados: 0, fallidos: [] });
+        if (!this.esAdministradorActual()) return fallo(MENSAJE_SOLO_ADMIN);
+        if (!Array.isArray(ids) || ids.length === 0) return fallo("Lista de usuarios no válida", ["ids"]);
+        const camposMal = [
+            ...(!asunto || asunto.trim().length === 0 || asunto.trim().length > 120 ? ["asunto"] : []),
+            ...(!mensaje || mensaje.trim().length === 0 || mensaje.trim().length > 2000 ? ["mensaje"] : [])
+        ];
+        if (camposMal.length > 0) {
+            return fallo("Escribe un asunto (hasta 120 caracteres) y un mensaje (hasta 2000)", camposMal);
+        }
+        const destinatarios = [...new Set(ids)].map(id => this.usuarios.find(u => u.idUsuario === id));
+        if (destinatarios.includes(undefined)) return fallo("Algún usuario no existe");
+        this.avisosEnviados = this.avisosEnviados || [];
+        for (const usuario of destinatarios) {
+            this.avisosEnviados.push({ correo: usuario.correo, asunto: asunto.trim(), mensaje: mensaje.trim() });
+        }
+        return { correcto: true, error: "", campos: [], enviados: destinatarios.length, fallidos: [] };
+    }
 }
 
 // --------------------------------------------------------

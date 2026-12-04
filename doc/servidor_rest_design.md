@@ -66,6 +66,7 @@ Todas las peticiones y respuestas son JSON (`Content-Type: application/json`). L
 | `PATCH /usuarios/:idUsuario/rol` 🔒👑 | `{ rol: administrador\|tecnico\|portador\|ciudadano }` | **200** `UsuarioAdmin` · **400** datos no válidos · **403** no puede quitarse el rol de administrador · **404** usuario no existe · **401** (T027) Quien tiene un sensor vinculado sigue siendo portador (`esPortador`) con cualquier rol. |
 | `DELETE /usuarios/:idUsuario` 🔒👑 | — | **204** baja lógica · **400** identificador no válido · **404** usuario no existe · **401** · **403** (T027) |
 | `POST /usuarios/baja` 🔒👑 | `{ ids: [ N ] }` | **200** `{ bajas }` · **400** lista no válida · **403** se incluye a sí mismo · **404** algún usuario no existe · **401** — botón «Dar de baja» del panel; todos o ninguno (T027) |
+| `POST /usuarios/aviso` 🔒👑 | `{ ids: [ N ], asunto, mensaje }` | **200** `{ enviados, fallidos: [ { idUsuario, correo } ] }` · **400** `{ error, campos }` (asunto de 1 a 120 caracteres, mensaje de 1 a 2000) · **404** algún usuario no existe · **502** no se ha podido enviar ningún correo · **401** — botón «Enviar aviso» del panel: correo firmado por el administrador a cada usuario seleccionado (T007) |
 
 👷 = solo técnicos y administradores (rol `tecnico` o `administrador`).
 👑 = solo administradores.

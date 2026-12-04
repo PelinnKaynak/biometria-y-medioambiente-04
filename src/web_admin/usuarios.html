@@ -84,7 +84,10 @@
 
     <div class="barra-seleccion">
         <span id="texto-seleccion">Ningún usuario seleccionado</span>
-        <button id="boton-baja" class="boton-baja" type="button" disabled>Dar de baja</button>
+        <div class="acciones-seleccion">
+            <button id="boton-aviso" class="boton-aviso" type="button" disabled>Enviar aviso</button>
+            <button id="boton-baja" class="boton-baja" type="button" disabled>Dar de baja</button>
+        </div>
     </div>
 
     <section class="caja-lista caja-usuarios">
@@ -146,6 +149,34 @@
             <button id="boton-confirmar-baja" type="button" class="boton boton-peligro">Dar de baja</button>
         </div>
     </div>
+</div>
+
+<!-- Diálogo: enviar un aviso por correo (T007) -->
+<div id="dialogo-aviso" class="fondo-dialogo oculto">
+    <form id="formulario-aviso" class="dialogo" role="dialog" aria-modal="true"
+          aria-labelledby="titulo-aviso" novalidate>
+        <h2 id="titulo-aviso">Enviar un aviso</h2>
+        <p id="texto-aviso" class="texto-dialogo"></p>
+
+        <p class="etiqueta-plantillas">Empezar con un mensaje de ejemplo</p>
+        <div class="plantillas-aviso">
+            <button type="button" class="plantilla-aviso" data-plantilla="sin-medir">Lleva tiempo sin medir</button>
+            <button type="button" class="plantilla-aviso" data-plantilla="devolver">Devolver el sensor</button>
+        </div>
+
+        <label for="aviso-asunto">Asunto</label>
+        <input id="aviso-asunto" class="campo" maxlength="120" autocomplete="off">
+
+        <label for="aviso-mensaje">Mensaje</label>
+        <textarea id="aviso-mensaje" class="campo campo-mensaje" rows="6" maxlength="2000"></textarea>
+
+        <p id="error-aviso" class="aviso-error oculto" role="alert"></p>
+
+        <div class="botones-dialogo">
+            <button type="button" class="boton-secundario" data-cerrar="dialogo-aviso">Cancelar</button>
+            <button id="boton-enviar-aviso" type="submit" class="boton">Enviar aviso</button>
+        </div>
+    </form>
 </div>
 
 <script src="../web_publica/js/validacion.js"></script>

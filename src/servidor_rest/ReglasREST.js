@@ -46,7 +46,8 @@ const CODIGOS_HTTP = {
     NO_PUEDE_QUITAR_ADMIN_PROPIO: 403,
     NO_PUEDE_DARSE_DE_BAJA: 403,
     CAMBIO_DEMASIADO_PRONTO: 429,          // T001: la contraseña se cambió hace menos de 24 h
-    DEMASIADAS_RECUPERACIONES: 429         // T001: más de 3 enlaces de recuperación en 1 hora
+    DEMASIADAS_RECUPERACIONES: 429,        // T001: más de 3 enlaces de recuperación en 1 hora
+    CORREO_NO_ENVIADO: 502                 // T007: no ha llegado ningún aviso
 };
 
 // ---------------------------------------------------------------------------
@@ -242,6 +243,15 @@ function cargarReglasREST(servidor, logica) {
     servidor.post('/usuarios/baja', requiereSesion(logica, ['administrador']), envolver(async (peticion, respuesta) => {
         respuesta.status(200).json(await logica.usuarios.darDeBajaVarios(
             peticion.body && peticion.body.ids, peticion.usuario.idUsuario));
+    }));
+
+    // POST /usuarios/aviso { ids: [ N ], asunto, mensaje } 🔒 solo administrador   (botón «Enviar aviso», T007)
+    //   200 { enviados, fallidos: [ { idUsuario, correo } ] } · 400 datos no válidos
+    //   · 404 algún usuario no existe · 502 no se ha podido enviar ningún correo · 401 · 403
+    servidor.post('/usuarios/aviso', requiereSesion(logica, ['administrador']), envolver(async (peticion, respuesta) => {
+        const cuerpo = peticion.body || {};
+        respuesta.status(200).json(await logica.usuarios.enviarAviso(
+            cuerpo.ids, { asunto: cuerpo.asunto, mensaje: cuerpo.mensaje }, peticion.usuario.idUsuario));
     }));
 
     // DELETE /usuarios/:idUsuario 🔒 solo administrador

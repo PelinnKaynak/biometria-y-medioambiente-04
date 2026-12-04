@@ -2,7 +2,8 @@
 // Fichero:     Usuarios.js
 // Descripción: Gestión administrativa de cuentas (T027 · H018): búsqueda,
 //              números de cada pestaña, creación de cuentas de técnico y
-//              administrador, cambio de rol y baja lógica. Es lo que usa la
+//              administrador, cambio de rol, baja lógica y aviso por
+//              correo a uno o varios usuarios (T007). Es lo que usa la
 //              pantalla Usuarios del panel (web_admin/usuarios.html).
 //              Una cuenta puede tener varios roles a la vez (esAdministrador,
 //              esTecnico, esPortador); «rol» es solo el más alto.
@@ -12,6 +13,7 @@
 const crypto = require('crypto');
 const Seguridad = require('./Seguridad');
 const Validador = require('./ValidadorUsuario');
+const { crearCorreoAvisoUsuario } = require('./CorreoAvisoUsuario');
 
 const ROLES = ['todos', 'administrador', 'tecnico', 'portador', 'ciudadano'];
 const ROLES_CREACION = ['administrador', 'tecnico'];
@@ -32,6 +34,10 @@ const POR_PAGINA_DEFECTO = 20;
 const POR_PAGINA_MAXIMO = 100;
 const BUSQUEDA_MAXIMA = 100;
 const BAJAS_MAXIMAS = 100;
+// Aviso por correo desde el panel (T007)
+const AVISOS_MAXIMOS = 100;
+const ASUNTO_AVISO_MAXIMO = 120;
+const MENSAJE_AVISO_MAXIMO = 2000;
 
 const SQL_ROL = `CASE
     WHEN u.esAdministrador = TRUE THEN 'administrador'
@@ -302,6 +308,62 @@ class Usuarios {
         return { bajas: validos.length };
     }
 
+    // ids: [ N ], aviso: { asunto: Texto, mensaje: Texto }, idAdministrador: N
+    //     --> enviarAviso() --> { enviados: N, fallidos: [ { idUsuario, correo } ] }
+    // What it does: the «Enviar aviso» button of the panel (T007). E-mails the
+    //               administrator's message to each selected user, signed
+    //               with the administrator's name. Before sending anything it
+    //               checks the whole list, like darDeBajaVarios(). If some
+    //               e-mails fail, it says which; if all of them fail, it
+    //               throws CORREO_NO_ENVIADO.
+    async enviarAviso(ids, aviso, idAdministrador) {
+        if (!Array.isArray(ids) || ids.length === 0 || ids.length > AVISOS_MAXIMOS) {
+            throw errorLogica('DATOS_NO_VALIDOS', 'Lista de usuarios no válida', ['ids']);
+        }
+        const validos = [...new Set(ids.map((id) => this.validarId(id)))];
+        if (validos.includes(null)) {
+            throw errorLogica('DATOS_NO_VALIDOS', 'Identificador de usuario no válido', ['ids']);
+        }
+        const asunto = typeof (aviso && aviso.asunto) === 'string' ? aviso.asunto.trim() : '';
+        const mensaje = typeof (aviso && aviso.mensaje) === 'string' ? aviso.mensaje.trim() : '';
+        const camposMal = [
+            ...(asunto.length === 0 || asunto.length > ASUNTO_AVISO_MAXIMO ? ['asunto'] : []),
+            ...(mensaje.length === 0 || mensaje.length > MENSAJE_AVISO_MAXIMO ? ['mensaje'] : [])
+        ];
+        if (camposMal.length > 0) {
+            throw errorLogica('DATOS_NO_VALIDOS',
+                `Escribe un asunto (hasta ${ASUNTO_AVISO_MAXIMO} caracteres) y un mensaje (hasta ${MENSAJE_AVISO_MAXIMO})`,
+                camposMal);
+        }
+
+        const marcas = validos.map(() => '?').join(', ');
+        const [destinatarios] = await this.logica.conexion.execute(
+            `SELECT idUsuario, nombre, email AS correo FROM Usuarios WHERE idUsuario IN (${marcas})`, validos);
+        if (destinatarios.length !== validos.length) {
+            throw errorLogica('USUARIO_NO_EXISTE', 'Algún usuario no existe');
+        }
+        const administrador = await this.obtener(Number(idAdministrador));
+        const remitente = administrador ? administrador.nombre : null;
+
+        const resultados = await Promise.allSettled(destinatarios.map((usuario) => {
+            const correo = crearCorreoAvisoUsuario({ nombre: usuario.nombre, asunto, mensaje, remitente });
+            return this.logica.enviarCorreo(usuario.correo, correo.asunto, correo.texto,
+                { html: correo.html, adjuntos: correo.adjuntos });
+        }));
+        const fallidos = [];
+        resultados.forEach((resultado, i) => {
+            if (resultado.status === 'rejected') {
+                const { idUsuario, correo } = destinatarios[i];
+                console.error(`No se ha podido enviar el aviso a ${correo}:`, resultado.reason && resultado.reason.message);
+                fallidos.push({ idUsuario, correo });
+            }
+        });
+        if (fallidos.length === destinatarios.length) {
+            throw errorLogica('CORREO_NO_ENVIADO', 'No se ha podido enviar el correo. Inténtalo más tarde');
+        }
+        return { enviados: destinatarios.length - fallidos.length, fallidos };
+    }
+
     // idUsuario: Texto | N --> validarId() --> N | null
     // What it does: accepts only positive safe integer identifiers.
     validarId(idUsuario) {
@@ -325,4 +387,7 @@ function contrasenaAleatoria() {
     return `${crypto.randomBytes(18).toString('base64url')}aA1!`;
 }
 
-module.exports = { Usuarios, ROLES, GRUPOS, ESTADOS, POR_PAGINA_DEFECTO, POR_PAGINA_MAXIMO };
+module.exports = {
+    Usuarios, ROLES, GRUPOS, ESTADOS, POR_PAGINA_DEFECTO, POR_PAGINA_MAXIMO,
+    ASUNTO_AVISO_MAXIMO, MENSAJE_AVISO_MAXIMO
+};

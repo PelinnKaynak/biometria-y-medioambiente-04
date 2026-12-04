@@ -391,6 +391,67 @@ describe('Logica (usuarios y autenticación)', function () {
         assert.strictEqual((await logica.usuarios.obtener(laura.idUsuario)).estado, 'inactivo');
     });
 
+    // --- aviso por correo desde el panel (T007) --------------------------------
+
+    it('usuarios.enviarAviso() manda el mensaje a cada usuario, firmado por el administrador', async function () {
+        const admin = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Panel2026!');
+        const pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        const laura = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Bici2026!');
+
+        const resultado = await logica.usuarios.enviarAviso([pelin.idUsuario, laura.idUsuario, pelin.idUsuario],
+            { asunto: '  Tu sensor  ', mensaje: 'Hace un mes que no mides.\n¿Sigues usándolo?' }, admin.idUsuario);
+
+        assert.deepStrictEqual(resultado, { enviados: 2, fallidos: [] });
+        assert.deepStrictEqual(correos.map((c) => c.destinatario).sort(), ['laura@aeris.es', 'pelin@aeris.es']);
+        const paraPelin = correos.find((c) => c.destinatario === 'pelin@aeris.es');
+        assert.strictEqual(paraPelin.asunto, 'AERIS · Tu sensor');
+        assert.ok(paraPelin.texto.startsWith('Hola, Pelin:'));
+        assert.ok(paraPelin.texto.includes('¿Sigues usándolo?'));
+        assert.ok(paraPelin.texto.includes('Ana, del equipo de AERIS'));
+        assert.ok(paraPelin.extra.html.includes('Hace un mes que no mides.'));
+    });
+
+    it('usuarios.enviarAviso() comprueba los datos antes de enviar nada', async function () {
+        const admin = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Panel2026!');
+        const pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        const aviso = { asunto: 'Tu sensor', mensaje: '¿Sigues usándolo?' };
+
+        await assert.rejects(logica.usuarios.enviarAviso([], aviso, admin.idUsuario), { codigo: 'DATOS_NO_VALIDOS' });
+        await assert.rejects(logica.usuarios.enviarAviso(['x'], aviso, admin.idUsuario), { codigo: 'DATOS_NO_VALIDOS' });
+        await assert.rejects(logica.usuarios.enviarAviso([pelin.idUsuario], { asunto: ' ', mensaje: 'Hola' }, admin.idUsuario),
+            { codigo: 'DATOS_NO_VALIDOS', campos: ['asunto'] });
+        await assert.rejects(logica.usuarios.enviarAviso([pelin.idUsuario], { asunto: 'Hola', mensaje: 'a'.repeat(2001) }, admin.idUsuario),
+            { codigo: 'DATOS_NO_VALIDOS', campos: ['mensaje'] });
+        await assert.rejects(logica.usuarios.enviarAviso([pelin.idUsuario, 999999], aviso, admin.idUsuario),
+            { codigo: 'USUARIO_NO_EXISTE' });
+        assert.strictEqual(correos.length, 0);
+    });
+
+    it('usuarios.enviarAviso() dice qué correos han fallado y da error si fallan todos', async function () {
+        const admin = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Panel2026!');
+        const pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        const laura = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Bici2026!');
+        const aviso = { asunto: 'Tu sensor', mensaje: '¿Sigues usándolo?' };
+        const enviarDeVerdad = logica.enviarCorreo;
+        const errorConsola = console.error;
+        console.error = () => {};
+        try {
+            logica.enviarCorreo = async (destinatario) => {
+                if (destinatario === 'laura@aeris.es') throw new Error('buzón lleno');
+            };
+            assert.deepStrictEqual(
+                await logica.usuarios.enviarAviso([pelin.idUsuario, laura.idUsuario], aviso, admin.idUsuario),
+                { enviados: 1, fallidos: [{ idUsuario: laura.idUsuario, correo: 'laura@aeris.es' }] });
+
+            logica.enviarCorreo = async () => { throw new Error('SMTP caído'); };
+            await assert.rejects(logica.usuarios.enviarAviso([pelin.idUsuario], aviso, admin.idUsuario),
+                { codigo: 'CORREO_NO_ENVIADO' });
+        } finally {
+            logica.enviarCorreo = enviarDeVerdad;
+            console.error = errorConsola;
+        }
+    });
+
     it('darDeBaja() impide nuevos inicios de sesión e invalida las sesiones existentes', async function () {
         const sesion = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
         await logica.usuarios.darDeBaja(sesion.idUsuario);

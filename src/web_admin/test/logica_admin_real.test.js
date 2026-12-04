@@ -96,6 +96,23 @@ describe("usuarios", () => {
         expect(fetch.mock.calls[0][0]).toBe("/usuarios/baja");
         expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ ids: [3, 4] });
     });
+
+    test("enviarAviso() hace POST /usuarios/aviso y devuelve los enviados y los fallidos (T007)", async () => {
+        fetch.mockReturnValue(respuestaFalsa(200, { enviados: 1, fallidos: [{ idUsuario: 4, correo: "b@c.es" }] }));
+        const r = await new LogicaAdminReal("").enviarAviso([3, 4], "Tu sensor", "¿Sigues usándolo?");
+        expect(fetch.mock.calls[0][0]).toBe("/usuarios/aviso");
+        expect(fetch.mock.calls[0][1].method).toBe("POST");
+        expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ ids: [3, 4], asunto: "Tu sensor", mensaje: "¿Sigues usándolo?" });
+        expect(r).toEqual({ correcto: true, error: "", campos: [], enviados: 1, fallidos: [{ idUsuario: 4, correo: "b@c.es" }] });
+    });
+
+    test("enviarAviso() con un 400 devuelve el error y los campos (T007)", async () => {
+        fetch.mockReturnValue(respuestaFalsa(400, { error: "Escribe un asunto", campos: ["asunto"] }));
+        const r = await new LogicaAdminReal("").enviarAviso([3], "", "Hola");
+        expect(r.correcto).toBe(false);
+        expect(r.error).toBe("Escribe un asunto");
+        expect(r.campos).toEqual(["asunto"]);
+    });
 });
 
 describe("incidencias", () => {

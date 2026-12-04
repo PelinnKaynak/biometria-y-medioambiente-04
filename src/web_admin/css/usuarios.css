@@ -61,6 +61,20 @@
 }
 .boton-baja:disabled { opacity: 0.4; cursor: default; }
 
+/* «Enviar aviso» (T007): mismo tamaño que «Dar de baja», relleno morado */
+.acciones-seleccion { display: flex; gap: 12px; }
+.boton-aviso {
+    height: 36px;
+    padding: 0 24px;
+    border: 1px solid var(--morado);
+    border-radius: var(--radio);
+    background: var(--morado);
+    color: var(--blanco);
+    font: 600 16px "Inter", sans-serif;
+    cursor: pointer;
+}
+.boton-aviso:disabled { opacity: 0.4; cursor: default; }
+
 /* ---------- Lista ---------- */
 
 .caja-usuarios {
@@ -174,6 +188,31 @@
 .dialogo select.campo { padding: 0 12px; }
 .dialogo .aviso-error { margin: 0 0 12px; }
 
+/* Diálogo «Enviar un aviso» (T007) */
+.dialogo .campo-mensaje {
+    height: auto;
+    min-height: 130px;
+    padding: 10px 12px;
+    resize: vertical;
+    font: 400 15px/1.45 "Inter", sans-serif;
+}
+.etiqueta-plantillas {
+    margin: 0 0 6px;
+    font-size: 14px;
+    font-weight: 500;
+}
+.plantillas-aviso { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.plantilla-aviso {
+    padding: 6px 12px;
+    border: none;
+    border-radius: 16px;
+    background: var(--morado-claro);
+    color: var(--morado);
+    font: 500 14px "Inter", sans-serif;
+    cursor: pointer;
+}
+.plantilla-aviso:hover { background: var(--morado); color: var(--blanco); }
+
 /* ---------- Pantallas medianas ---------- */
 
 @media (max-width: 1250px) {
@@ -228,6 +267,13 @@
         padding: 0 14px;
         border-color: var(--malo);
         color: var(--malo);
+        font-size: 14px;
+    }
+    .barra-seleccion { flex-wrap: wrap; gap: 8px; }
+    .acciones-seleccion { gap: 8px; margin-left: auto; }
+    .boton-aviso {
+        height: 32px;
+        padding: 0 14px;
         font-size: 14px;
     }
 

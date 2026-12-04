@@ -2,7 +2,8 @@
 // usuarios.js
 // Controlador de la gestión de usuarios (usuarios.html, T029).
 // Lista los usuarios por tipo, permite crear cuentas de
-// técnico y administrador, cambiar el rol y dar de baja.
+// técnico y administrador, cambiar el rol, dar de baja y
+// enviar un aviso por correo a los seleccionados (T007).
 // ------------------------------------------------------------
 
 const enNodeUsuarios = typeof module !== "undefined";
@@ -14,6 +15,24 @@ const USUARIOS_POR_PAGINA = 10;
 const PATRON_NOMBRE = /^\p{L}+([ '’-]\p{L}+)*$/u;
 const TEXTO_ROL = { portador: "Portador", tecnico: "Técnico", administrador: "Administrador", ciudadano: "Ciudadano" };
 const TEXTO_ESTADO = { activo: "Activo", pendiente: "Pendiente", baja: "De baja" };
+// Aviso por correo (T007): mismos límites que el servidor
+const ASUNTO_AVISO_MAXIMO = 120;
+const MENSAJE_AVISO_MAXIMO = 2000;
+// Mensajes de ejemplo para no empezar de cero (lo que pidió el product owner)
+const PLANTILLAS_AVISO = {
+    "sin-medir": {
+        asunto: "Hace tiempo que no recibimos datos de tu sensor",
+        mensaje: "Hola:\n\nHemos visto que tu sensor lleva un tiempo sin enviar mediciones. " +
+            "¿Sigues usándolo? Si tienes algún problema con él o con la app, cuéntanoslo y te ayudamos.\n\n" +
+            "Gracias por ayudarnos a medir el aire de la ciudad."
+    },
+    "devolver": {
+        asunto: "Devolución de tu sensor AERIS",
+        mensaje: "Hola:\n\nComo hace tiempo que no usas tu sensor, te pedimos que lo devuelvas " +
+            "para que otra persona pueda seguir midiendo. Responde a este correo o escríbenos " +
+            "desde Ayuda y te diremos cómo hacerlo.\n\nGracias por tu colaboración."
+    }
+};
 
 const pantalla = {
     filtro: { busqueda: "", grupo: "todos", estado: "todos", pagina: 1, porPagina: USUARIOS_POR_PAGINA },
@@ -53,6 +72,31 @@ function validarNuevoUsuario(datos) {
     if (errorCorreo) errores.push({ campo: "nuevo-correo", mensaje: errorCorreo });
     if (!["tecnico", "administrador"].includes(datos.rol)) {
         errores.push({ campo: "nuevo-rol", mensaje: "Elige técnico o administrador" });
+    }
+    return errores;
+}
+
+// --------------------------------------------------------
+// datos: { asunto: Text, mensaje: Text } --> validarAviso()
+//                                        --> errores: [ ErrorCampo ]
+//
+// Asunto y mensaje obligatorios, con los mismos límites que
+// el servidor (120 y 2000 caracteres sin contar espacios al
+// principio y al final).
+// --------------------------------------------------------
+function validarAviso(datos) {
+    const errores = [];
+    const asunto = datos.asunto.trim();
+    const mensaje = datos.mensaje.trim();
+    if (asunto.length === 0) {
+        errores.push({ campo: "aviso-asunto", mensaje: "Escribe el asunto del aviso" });
+    } else if (asunto.length > ASUNTO_AVISO_MAXIMO) {
+        errores.push({ campo: "aviso-asunto", mensaje: "El asunto puede tener " + ASUNTO_AVISO_MAXIMO + " caracteres como máximo" });
+    }
+    if (mensaje.length === 0) {
+        errores.push({ campo: "aviso-mensaje", mensaje: "Escribe el mensaje del aviso" });
+    } else if (mensaje.length > MENSAJE_AVISO_MAXIMO) {
+        errores.push({ campo: "aviso-mensaje", mensaje: "El mensaje puede tener " + MENSAJE_AVISO_MAXIMO + " caracteres como máximo" });
     }
     return errores;
 }
@@ -139,14 +183,15 @@ function crearFilaUsuario(usuario, id_actual) {
 // --------------------------------------------------------
 // actualizarSeleccion()
 //
-// Escribe cuántos usuarios hay seleccionados y activa el
-// botón «Dar de baja» solo si hay alguno.
+// Escribe cuántos usuarios hay seleccionados y activa los
+// botones «Enviar aviso» y «Dar de baja» solo si hay alguno.
 // --------------------------------------------------------
 function actualizarSeleccion() {
     const n = pantalla.seleccionados.size;
     document.getElementById("texto-seleccion").textContent =
         n === 0 ? "Ningún usuario seleccionado" : n === 1 ? "1 seleccionado" : n + " seleccionados";
     document.getElementById("boton-baja").disabled = n === 0;
+    document.getElementById("boton-aviso").disabled = n === 0;
 }
 
 // --------------------------------------------------------
@@ -239,7 +284,7 @@ function mostrarDialogo(id, abierto) {
     document.getElementById(id).classList.toggle("oculto", !abierto);
     document.body.classList.toggle("sin-scroll", abierto);
     if (abierto) {
-        const primero = document.querySelector("#" + id + " input, #" + id + " button");
+        const primero = document.querySelector("#" + id + " input, #" + id + " textarea, #" + id + " button");
         if (primero) primero.focus();
     }
 }
@@ -342,6 +387,88 @@ async function confirmarBaja(logica) {
 }
 
 // --------------------------------------------------------
+// pedirAviso()
+//
+// Abre el diálogo «Enviar un aviso» vacío, diciendo a cuántos
+// usuarios le llegará.
+// --------------------------------------------------------
+function pedirAviso() {
+    const n = pantalla.seleccionados.size;
+    document.getElementById("formulario-aviso").reset();
+    document.getElementById("error-aviso").classList.add("oculto");
+    for (const campo of document.querySelectorAll("#formulario-aviso .campo")) {
+        campo.classList.remove("error");
+    }
+    document.getElementById("texto-aviso").textContent =
+        (n === 1 ? "Le llegará por correo al usuario seleccionado" : "Les llegará por correo a los " + n + " usuarios seleccionados") +
+        ", firmado con tu nombre.";
+    mostrarDialogo("dialogo-aviso", true);
+}
+
+// --------------------------------------------------------
+// clave: Text --> usarPlantillaAviso()
+//
+// Rellena el asunto y el mensaje con un ejemplo, que se
+// puede cambiar antes de enviarlo.
+// --------------------------------------------------------
+function usarPlantillaAviso(clave) {
+    const plantilla = PLANTILLAS_AVISO[clave];
+    if (!plantilla) return;
+    document.getElementById("aviso-asunto").value = plantilla.asunto;
+    document.getElementById("aviso-mensaje").value = plantilla.mensaje;
+    document.getElementById("aviso-mensaje").focus();
+}
+
+// --------------------------------------------------------
+// evento: Evento, logica: LogicaAdmin --> enviarAviso()
+//
+// Valida el diálogo y envía el aviso a los seleccionados. Si
+// va bien, cierra el diálogo y dice a cuántos ha llegado; si
+// algún correo ha fallado, lo dice con sus direcciones.
+// --------------------------------------------------------
+async function enviarAviso(evento, logica) {
+    evento.preventDefault();
+    const error = document.getElementById("error-aviso");
+    const boton = document.getElementById("boton-enviar-aviso");
+    error.classList.add("oculto");
+    for (const campo of document.querySelectorAll("#formulario-aviso .campo")) {
+        campo.classList.remove("error");
+    }
+
+    const datos = {
+        asunto: document.getElementById("aviso-asunto").value,
+        mensaje: document.getElementById("aviso-mensaje").value
+    };
+    const marcar = (mensaje, campos) => {
+        error.textContent = mensaje;
+        error.classList.remove("oculto");
+        for (const id of campos) document.getElementById(id).classList.add("error");
+    };
+
+    const errores = validarAviso(datos);
+    if (errores.length > 0) {
+        marcar(errores[0].mensaje, errores.map(e => e.campo));
+        return;
+    }
+
+    boton.disabled = true;
+    const resultado = await logica.enviarAviso([...pantalla.seleccionados], datos.asunto.trim(), datos.mensaje.trim());
+    boton.disabled = false;
+    if (!resultado.correcto) {
+        marcar(resultado.error, (resultado.campos || []).map(c => "aviso-" + c));
+        return;
+    }
+
+    mostrarDialogo("dialogo-aviso", false);
+    const enviados = resultado.enviados === 1 ? "Aviso enviado a 1 usuario." : "Aviso enviado a " + resultado.enviados + " usuarios.";
+    if (resultado.fallidos.length > 0) {
+        mostrarAviso(enviados + " No ha podido llegar a: " + resultado.fallidos.map(f => f.correo).join(", ") + ".", "error");
+    } else {
+        mostrarAviso(enviados, "ok");
+    }
+}
+
+// --------------------------------------------------------
 // iniciarPantallaUsuarios()
 // --------------------------------------------------------
 function iniciarPantallaUsuarios() {
@@ -398,6 +525,11 @@ function iniciarPantallaUsuarios() {
     document.getElementById("formulario-nuevo").addEventListener("submit", evento => enviarNuevoUsuario(evento, logica));
     document.getElementById("boton-baja").addEventListener("click", pedirConfirmacionBaja);
     document.getElementById("boton-confirmar-baja").addEventListener("click", () => confirmarBaja(logica));
+    document.getElementById("boton-aviso").addEventListener("click", pedirAviso);
+    document.getElementById("formulario-aviso").addEventListener("submit", evento => enviarAviso(evento, logica));
+    for (const boton of document.querySelectorAll(".plantilla-aviso")) {
+        boton.addEventListener("click", () => usarPlantillaAviso(boton.dataset.plantilla));
+    }
     for (const boton of document.querySelectorAll("[data-cerrar]")) {
         boton.addEventListener("click", () => mostrarDialogo(boton.dataset.cerrar, false));
     }
@@ -405,6 +537,7 @@ function iniciarPantallaUsuarios() {
         if (evento.key === "Escape") {
             mostrarDialogo("dialogo-nuevo", false);
             mostrarDialogo("dialogo-baja", false);
+            mostrarDialogo("dialogo-aviso", false);
         }
     });
 
@@ -415,7 +548,8 @@ if (enNodeUsuarios) {
     module.exports = {
         pantalla, formatearFecha, validarNuevoUsuario, crearFilaUsuario, actualizarSeleccion,
         cargarUsuarios, recargarUsuarios, enviarNuevoUsuario, alCambiarRol,
-        pedirConfirmacionBaja, confirmarBaja, mostrarDialogo
+        pedirConfirmacionBaja, confirmarBaja, mostrarDialogo,
+        validarAviso, pedirAviso, usarPlantillaAviso, enviarAviso, PLANTILLAS_AVISO
     };
 } else {
     document.addEventListener("DOMContentLoaded", iniciarPantallaUsuarios);

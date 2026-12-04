@@ -286,6 +286,29 @@ class LogicaAdminReal {
         if (respuesta) return { correcto: true, error: "" };
         return { correcto: false, error: (cuerpoError && cuerpoError.error) || error };
     }
+
+    // --------------------------------------------------------
+    // ids: [ N ], asunto: Text, mensaje: Text --> enviarAviso() -->
+    //       r: ResultadoAviso <--
+    //
+    // ResultadoAviso = ( correcto: B, error: Text, campos: [ Text ],
+    //                    enviados: N, fallidos: [ { idUsuario, correo } ] )
+    //
+    // POST /usuarios/aviso { ids, asunto, mensaje }   (T007)
+    //   200 { enviados, fallidos } · 400 { error, campos } · 404 · 502
+    // --------------------------------------------------------
+    async enviarAviso(ids, asunto, mensaje) {
+        const { respuesta, error, cuerpoError } =
+            await this.pedir("/usuarios/aviso", "POST", { ids, asunto, mensaje });
+        if (respuesta) {
+            const cuerpo = await respuesta.json();
+            return { correcto: true, error: "", campos: [], enviados: cuerpo.enviados, fallidos: cuerpo.fallidos || [] };
+        }
+        return {
+            correcto: false, error: (cuerpoError && cuerpoError.error) || error,
+            campos: (cuerpoError && cuerpoError.campos) || [], enviados: 0, fallidos: []
+        };
+    }
 }
 
 if (typeof module !== "undefined") {

@@ -59,6 +59,23 @@ describe("validarNuevoUsuario()", () => {
     });
 });
 
+describe("validarAviso() (T007)", () => {
+    test("acepta un asunto y un mensaje normales", () => {
+        expect(usuarios.validarAviso({ asunto: "Tu sensor", mensaje: "¿Sigues usándolo?" })).toEqual([]);
+    });
+
+    test("pide asunto y mensaje, sin contar los espacios", () => {
+        const errores = usuarios.validarAviso({ asunto: "   ", mensaje: "\n " });
+        expect(errores.map(e => e.campo)).toEqual(["aviso-asunto", "aviso-mensaje"]);
+    });
+
+    test("no deja pasar de 120 caracteres el asunto ni de 2000 el mensaje", () => {
+        const errores = usuarios.validarAviso({ asunto: "a".repeat(121), mensaje: "b".repeat(2001) });
+        expect(errores.map(e => e.campo)).toEqual(["aviso-asunto", "aviso-mensaje"]);
+        expect(usuarios.validarAviso({ asunto: "a".repeat(120), mensaje: "b".repeat(2000) })).toEqual([]);
+    });
+});
+
 describe("LogicaAdminFake: usuarios", () => {
     test("el conteo no incluye a los usuarios de baja", async () => {
         const logica = nuevaLogica();
@@ -77,6 +94,23 @@ describe("LogicaAdminFake: usuarios", () => {
     test("no deja crear dos cuentas con el mismo correo", async () => {
         const r = await nuevaLogica().crearUsuario({ nombre: "Otra", apellidos: "Persona", correo: "LAURA@correo.es", rol: "tecnico" });
         expect(r).toEqual({ correcto: false, error: "Ya hay una cuenta con ese correo", campos: ["correo"] });
+    });
+
+    test("enviarAviso() apunta un aviso por usuario y comprueba los datos (T007)", async () => {
+        const logica = nuevaLogica();
+        const laura = logica.usuarios.find(u => u.correo === "laura@correo.es");
+        const r = await logica.enviarAviso([laura.idUsuario, laura.idUsuario], " Tu sensor ", "¿Sigues usándolo?");
+        expect(r).toEqual({ correcto: true, error: "", campos: [], enviados: 1, fallidos: [] });
+        expect(logica.avisosEnviados).toEqual([{ correo: "laura@correo.es", asunto: "Tu sensor", mensaje: "¿Sigues usándolo?" }]);
+
+        expect((await logica.enviarAviso([laura.idUsuario], "", "Hola")).campos).toEqual(["asunto"]);
+        expect((await logica.enviarAviso([999999], "Hola", "Hola")).correcto).toBe(false);
+    });
+
+    test("un técnico no puede enviar avisos (T007)", async () => {
+        const logica = nuevaLogica();
+        sessionStorage.setItem("aeris_usuario", JSON.stringify({ id: 5, rol: "tecnico", correo: "tec@aeris.es" }));
+        expect((await logica.enviarAviso([2], "Hola", "Hola")).correcto).toBe(false);
     });
 
     test("un administrador no puede cambiarse su rol ni darse de baja", async () => {
@@ -181,5 +215,66 @@ describe("pantalla", () => {
         expect(visible("dialogo-baja")).toBe(false);
         expect(logica.usuarios.find(u => u.idUsuario === 2).estado).toBe("baja");
         expect(usuarios.pantalla.seleccionados.size).toBe(0);
+    });
+
+    test("«Enviar aviso» se activa al seleccionar y abre el diálogo con el número de usuarios (T007)", () => {
+        usuarios.actualizarSeleccion();
+        expect(document.getElementById("boton-aviso").disabled).toBe(true);
+
+        usuarios.pantalla.seleccionados.add(2);
+        usuarios.pantalla.seleccionados.add(3);
+        usuarios.actualizarSeleccion();
+        expect(document.getElementById("boton-aviso").disabled).toBe(false);
+
+        usuarios.pedirAviso();
+        expect(visible("dialogo-aviso")).toBe(true);
+        expect(document.getElementById("texto-aviso").textContent).toContain("los 2 usuarios seleccionados");
+    });
+
+    test("un mensaje de ejemplo rellena el asunto y el mensaje (T007)", () => {
+        usuarios.usarPlantillaAviso("devolver");
+        expect(document.getElementById("aviso-asunto").value).toBe(usuarios.PLANTILLAS_AVISO.devolver.asunto);
+        expect(document.getElementById("aviso-mensaje").value).toContain("lo devuelvas");
+    });
+
+    test("enviar el aviso sin mensaje marca el campo y no envía nada (T007)", async () => {
+        const logica = nuevaLogica();
+        usuarios.pantalla.seleccionados.add(2);
+        usuarios.pedirAviso();
+        document.getElementById("aviso-asunto").value = "Tu sensor";
+
+        await usuarios.enviarAviso(eventoFalso(), logica);
+
+        expect(visible("error-aviso")).toBe(true);
+        expect(document.getElementById("aviso-mensaje").classList.contains("error")).toBe(true);
+        expect(logica.avisosEnviados).toBeUndefined();
+    });
+
+    test("enviar el aviso cierra el diálogo y dice a cuántos ha llegado (T007)", async () => {
+        const logica = nuevaLogica();
+        usuarios.pantalla.seleccionados.add(2);
+        usuarios.pantalla.seleccionados.add(3);
+        usuarios.pedirAviso();
+        usuarios.usarPlantillaAviso("sin-medir");
+
+        await usuarios.enviarAviso(eventoFalso(), logica);
+
+        expect(visible("dialogo-aviso")).toBe(false);
+        expect(document.getElementById("aviso-ok").textContent).toBe("Aviso enviado a 2 usuarios.");
+        expect(logica.avisosEnviados).toHaveLength(2);
+    });
+
+    test("si algún correo falla, lo dice con su dirección (T007)", async () => {
+        const logica = { enviarAviso: jest.fn().mockResolvedValue(
+            { correcto: true, error: "", campos: [], enviados: 1, fallidos: [{ idUsuario: 3, correo: "b@c.es" }] }) };
+        usuarios.pantalla.seleccionados.add(2);
+        usuarios.pantalla.seleccionados.add(3);
+        usuarios.pedirAviso();
+        usuarios.usarPlantillaAviso("sin-medir");
+
+        await usuarios.enviarAviso(eventoFalso(), logica);
+
+        expect(document.getElementById("aviso-error").textContent)
+            .toBe("Aviso enviado a 1 usuario. No ha podido llegar a: b@c.es.");
     });
 });
