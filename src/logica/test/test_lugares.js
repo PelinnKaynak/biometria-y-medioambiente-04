@@ -115,14 +115,16 @@ describe('Lugares (T046)', function () {
         assert.deepStrictEqual(await logica.lugares.listar(laura.idUsuario, AHORA), []);
     });
 
-    it('interpela el valor dando más peso a la medición cercana y usa coincidencias exactas', function () {
+    it('interpola el valor dando más peso a la medición cercana y usa coincidencias exactas', function () {
+        // Desde T009 solo cuentan las mediciones a menos de 50 m (0,00045° ≈ 50 m)
         const mediciones = [
             { latitud: 38.967, longitud: -0.181, ozono: 80 },
-            { latitud: 39.067, longitud: -0.181, ozono: 160 }
+            { latitud: 38.96736, longitud: -0.181, ozono: 160 }
         ];
-        const estimado = interpolarOzono(38.968, -0.181, mediciones);
-        assert.ok(estimado > 80 && estimado < 100);
+        const estimado = interpolarOzono(38.96709, -0.181, mediciones);
+        assert.ok(estimado > 80 && estimado < 120);
         assert.strictEqual(interpolarOzono(38.967, -0.181, mediciones), 80);
+        assert.strictEqual(interpolarOzono(38.968, -0.181, mediciones), null);   // a más de 50 m
         assert.strictEqual(interpolarOzono(0, 0, []), null);
     });
 

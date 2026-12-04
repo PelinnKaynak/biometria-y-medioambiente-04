@@ -29,6 +29,7 @@ const { Incidencias } = require('./Incidencias');
 const { Mediciones } = require('./Mediciones');
 const { Nodos } = require('./Nodos');
 const { Lugares } = require('./Lugares');
+const { Mapa } = require('./Mapa');
 const { Usuarios } = require('./Usuarios');
 const MiCuenta = require('./MiCuenta');
 
@@ -132,6 +133,7 @@ class Logica {
         this.mediciones = new Mediciones(this);       // T017: logica.mediciones.guardar(…), …
         this.nodos = new Nodos(this);                 // T021: logica.nodos.buscar(…), …
         this.lugares = new Lugares(this);             // T046: CRUD y exposición interpolada.
+        this.mapa = new Mapa(this);                   // T009: mapa de puntos e interpolado.
         this.usuarios = new Usuarios(this);           // T027: gestión de cuentas del panel.
     }
 
@@ -1014,4 +1016,4 @@ function fechaEspanya(fecha) {
         { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-module.exports = { Logica, ErrorLogica, ocultarCorreo, HORAS_ENTRE_CAMBIOS_CONTRASENA, MAXIMO_RECUPERACIONES_POR_HORA };
+module.exports = { Logica, ErrorLogica, ocultarCorreo, HORAS_ENTRE_CAMBIOS_CONTRASENA, MAXIMO_RECUPERACIONES_POR_HORA };

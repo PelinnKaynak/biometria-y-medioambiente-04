@@ -5,6 +5,10 @@
 //              mediante interpolación inversa a la distancia con mediciones
 //              recientes.
 //              Usa las tablas Lugares, Mediciones y Contaminantes.
+//              Desde T009 el ozono de cada lugar sale de la misma
+//              interpolación que el mapa (Mapa.js): mediciones suavizadas,
+//              sensores cercanos combinados y solo hasta 50 m; si no hay
+//              ninguna medición tan cerca, el lugar no tiene valor.
 // ---------------------------------------------------------------------------
 'use strict';
 
@@ -14,6 +18,7 @@ const MAX_NOMBRE = 80;
 const MAX_DIRECCION = 255;
 const EDAD_MAXIMA_MEDICION_MS = 24 * 60 * 60 * 1000;
 const RADIO_TIERRA_KM = 6371.0088;
+const { interpolar } = require('./Mapa');
 
 function esNumero(valor) {
     return typeof valor === 'number' && Number.isFinite(valor);
@@ -28,29 +33,20 @@ function distanciaKm(lat1, lon1, lat2, lon2) {
     return 2 * RADIO_TIERRA_KM * Math.asin(Math.sqrt(Math.min(1, a)));
 }
 
+// ---------------------------------------------------------------------------
+// latitud: R, longitud: R, mediciones: [ { latitud, longitud, ozono | valor } ]
+//     --> interpolarOzono() --> R | null
+// What it does: the ozone at that point with the interpolation of the map
+//               (Mapa.interpolar): only the measurements less than 50 m away
+//               count; null if there is none (T009).
+// ---------------------------------------------------------------------------
 function interpolarOzono(latitud, longitud, mediciones) {
-    if (mediciones.length === 0) {
-        return null;
-    }
-
-    const puntos = mediciones.map((medicion) => ({
-        ozono: Number(medicion.ozono),
-        distancia: distanciaKm(latitud, longitud, Number(medicion.latitud), Number(medicion.longitud))
+    const puntos = (mediciones || []).map((m) => ({
+        latitud: Number(m.latitud),
+        longitud: Number(m.longitud),
+        valor: Number(m.valor !== undefined ? m.valor : m.ozono)
     }));
-    const coincidentes = puntos.filter((punto) => punto.distancia < 0.001);
-    if (coincidentes.length > 0) {
-        const media = coincidentes.reduce((suma, punto) => suma + punto.ozono, 0) / coincidentes.length;
-        return Number(media.toFixed(2));
-    }
-
-    let sumaPonderada = 0;
-    let sumaPesos = 0;
-    for (const punto of puntos) {
-        const peso = 1 / (punto.distancia * punto.distancia);
-        sumaPonderada += punto.ozono * peso;
-        sumaPesos += peso;
-    }
-    return Number((sumaPonderada / sumaPesos).toFixed(2));
+    return interpolar(Number(latitud), Number(longitud), puntos);
 }
 
 function aLugar(fila, ozonoActual) {
@@ -254,38 +250,14 @@ class Lugares {
         return lugar;
     }
 
+    // -----------------------------------------------------------------------
+    // ahora: Date --> medicionesRecientes() --> [ { latitud, longitud, ozono, valor } ]
+    // What it does: the ozone measurements of the last 24 hours ready to
+    //               interpolate, the same ones the map uses (T009).
+    // -----------------------------------------------------------------------
     async medicionesRecientes(ahora = new Date()) {
-        const desde = new Date(ahora.getTime() - EDAD_MAXIMA_MEDICION_MS);
-        const [filas] = await this.conexion.execute(
-            `SELECT m.idSensor, m.valorMedicion AS ozono,
-                    ST_Y(m.ubicacion) AS latitud, ST_X(m.ubicacion) AS longitud,
-                    m.fechaHora, m.idMedicion
-               FROM Mediciones m
-               JOIN Contaminantes c ON c.idContaminante = m.idContaminante
-              WHERE UPPER(c.nombre) IN ('O3', 'OZONO')
-                AND m.fechaHora >= ? AND m.fechaHora <= ?
-                AND NOT EXISTS (
-                    SELECT 1 FROM Mediciones m2
-                     WHERE m2.idSensor = m.idSensor
-                       AND m2.idContaminante = m.idContaminante
-                       AND m2.fechaHora >= ? AND m2.fechaHora <= ?
-                       AND (m2.fechaHora > m.fechaHora
-                            OR (m2.fechaHora = m.fechaHora AND m2.idMedicion > m.idMedicion))
-                )
-              ORDER BY m.fechaHora DESC, m.idMedicion DESC`,
-            [desde, ahora, desde, ahora]);
-
-        const porSensor = new Map();
-        for (const fila of filas) {
-            if (!porSensor.has(Number(fila.idSensor))) {
-                porSensor.set(Number(fila.idSensor), {
-                    ozono: Number(fila.ozono),
-                    latitud: Number(fila.latitud),
-                    longitud: Number(fila.longitud)
-                });
-            }
-        }
-        return [...porSensor.values()];
+        const { puntos } = await this.logica.mapa.puntosProcesados('O3', EDAD_MAXIMA_MEDICION_MS / 3600000, ahora);
+        return puntos.map((p) => ({ latitud: p.latitud, longitud: p.longitud, valor: p.valor, ozono: p.valor }));
     }
 }
 
