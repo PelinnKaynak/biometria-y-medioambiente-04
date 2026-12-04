@@ -408,6 +408,23 @@
 
     <!-- Ayuda (T043) -->
     <string name="perfil_ayuda">Ayuda</string>
+
+    <!-- Entrar con huella (T023 · H002) -->
+    <string name="perfil_huella">Entrar con huella</string>
+    <string name="huella_entrar_boton">Entrar con huella</string>
+    <string name="huella_entrar_titulo">Entrar en AERIS</string>
+    <string name="huella_entrar_subtitulo">Pon el dedo en el lector</string>
+    <string name="huella_entrar_subtitulo_nombre">Entrar como %1$s</string>
+    <string name="huella_activar_titulo">Activar la huella</string>
+    <string name="huella_activar_subtitulo">Pon el dedo para entrar así la próxima vez</string>
+    <string name="huella_usar_contrasena">Usar contraseña</string>
+    <string name="huella_ofrecer_titulo">¿Entrar con huella la próxima vez?</string>
+    <string name="huella_ofrecer_texto">Podrás entrar en AERIS con tu huella, sin escribir la contraseña. Tu huella no sale del móvil: AERIS no la ve ni la guarda. Puedes quitarla cuando quieras en Perfil.</string>
+    <string name="huella_ofrecer_si">Activar</string>
+    <string name="huella_ofrecer_no">Ahora no</string>
+    <string name="huella_anulada">Las huellas de este móvil han cambiado. Entra con tu contraseña y vuelve a activarla en Perfil.</string>
+    <string name="huella_error">No se ha podido usar la huella. Entra con tu contraseña.</string>
+    <string name="huella_no_se_puede_preparar">No se ha podido preparar la huella en este móvil.</string>
     <string name="mi_sensor_ayuda">¿Algún problema con tu sensor? Cuéntanoslo  &gt;</string>
     <string name="ayuda_titulo">Ayuda</string>
     <string name="ayuda_subtitulo">Resuelve tus dudas o cuéntanos un problema y te responderemos aquí.</string>

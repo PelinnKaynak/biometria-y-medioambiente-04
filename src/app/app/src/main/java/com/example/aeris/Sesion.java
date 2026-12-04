@@ -73,9 +73,11 @@ public class Sesion {
     // -----------------------------------------------------------------------
     // contexto: Context, nombre: Text, correo: Text --> cambiarDatos() --x
     // What it does: updates the saved name and email after «Editar mis datos»
-    //               (T010). The token does not change.
+    //               (T010). The token does not change. If this phone has the
+    //               fingerprint of this account, it follows the new email (T023).
     // -----------------------------------------------------------------------
     public static void cambiarDatos(Context contexto, String nombre, String correo) {
+        CajaHuella.cambiarCuenta(contexto, correoActual(contexto), correo, nombre);
         preferencias(contexto).edit()
                 .putString(CLAVE_NOMBRE, nombre)
                 .putString(CLAVE_CORREO, correo)
@@ -119,7 +121,8 @@ public class Sesion {
     // contexto: Context --> cerrar() --x
     // What it does: forgets the session (log out) and stops receiving the
     //               sensor's measurements. The server keeps nothing, so
-    //               deleting the token is enough.
+    //               deleting the token is enough. The fingerprint of this
+    //               phone (CajaHuella) is kept, to enter with it next time.
     // -----------------------------------------------------------------------
     public static void cerrar(Context contexto) {
         ServicioMediciones.parar(contexto);

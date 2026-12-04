@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Pantalla de inicio de sesión (Figma: «login»). Tarea T003 · historia H002.
-     «Entrar con huella» no está: no entra en este sprint. -->
+     «Entrar con huella» (T023): solo se ve si este móvil tiene la huella activada. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -171,6 +171,38 @@
             android:layout_marginTop="12dp"
             android:indeterminateTint="@color/violeta"
             android:visibility="gone" />
+
+        <!-- Entrar con huella (T023, Figma: «boton Entrar con huella»). Oculto si
+             este móvil no tiene la huella activada o no tiene lector -->
+        <LinearLayout
+            android:id="@+id/botonHuella"
+            android:layout_width="260dp"
+            android:layout_height="44dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/fondo_boton_secundario"
+            android:clickable="true"
+            android:contentDescription="@string/huella_entrar_boton"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_huella" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="@string/huella_entrar_boton"
+                android:textColor="@color/violeta"
+                android:textSize="16sp"
+                android:textFontWeight="600" />
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="wrap_content"

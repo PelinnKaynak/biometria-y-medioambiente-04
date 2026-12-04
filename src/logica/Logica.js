@@ -5,7 +5,8 @@
 //              recuperación de la contraseña, y el aviso de alertas del
 //              perfil, la edición de los datos y la foto (T010), y la
 //              vinculación de sensores confirmada por correo (T005), y los
-//              datos de la página Mi cuenta (T024). Las incidencias (T041)
+//              datos de la página Mi cuenta (T024). El inicio de sesión con
+//              huella (T023) está en Huellas.js. Las incidencias (T041)
 //              están en Incidencias.js, las mediciones (T017) en
 //              Mediciones.js, los nodos del panel (T021) en Nodos.js y los
 //              lugares (T046) en Lugares.js. Es la única parte que habla con
@@ -31,6 +32,7 @@ const { Nodos } = require('./Nodos');
 const { Lugares } = require('./Lugares');
 const { Mapa } = require('./Mapa');
 const { Usuarios } = require('./Usuarios');
+const { Huellas } = require('./Huellas');
 const MiCuenta = require('./MiCuenta');
 
 function obtenerRoles(usuario) {
@@ -64,7 +66,8 @@ const ESTADO_RECHAZADA = 'rechazada';
 //              CREDENCIALES_INCORRECTAS, TOKEN_NO_VALIDO,
 //              SENSOR_NO_REGISTRADO, SENSOR_YA_VINCULADO, SIN_SOLICITUD,
 //              INCIDENCIA_NO_EXISTE, SENSOR_NO_ES_TUYO, SIN_SENSOR, SIN_MEDICIONES,
-//              USUARIO_NO_EXISTE, NO_PUEDE_QUITAR_ADMIN_PROPIO, NO_PUEDE_DARSE_DE_BAJA }
+//              USUARIO_NO_EXISTE, NO_PUEDE_QUITAR_ADMIN_PROPIO, NO_PUEDE_DARSE_DE_BAJA,
+//              HUELLA_NO_VALIDA }
 // ---------------------------------------------------------------------------
 class ErrorLogica extends Error {
     // datos: campos que se añaden a la respuesta de error (p. ej. disponibleDesde)
@@ -135,6 +138,7 @@ class Logica {
         this.lugares = new Lugares(this);             // T046: CRUD y exposición interpolada.
         this.mapa = new Mapa(this);                   // T009: mapa de puntos e interpolado.
         this.usuarios = new Usuarios(this);           // T027: gestión de cuentas del panel.
+        this.huellas = new Huellas(this);             // T023: entrar con la huella del móvil.
     }
 
     // -----------------------------------------------------------------------

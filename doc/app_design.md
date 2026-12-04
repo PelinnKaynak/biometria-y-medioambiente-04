@@ -180,7 +180,7 @@ Guarda en `SharedPreferences` el correo y los datos de sesión que devuelve el s
 
 ## 2. Inicio de sesión y recuperación de contraseña (T003 · H002)
 
-Pantallas de Figma: «login», «recuperar contraseña» y «correo enviado». «Entrar con huella» no se hace en este sprint.
+Pantallas de Figma: «login», «recuperar contraseña» y «correo enviado». «Entrar con huella» se añade en T023 (apartado 3h).
 
 ```text
 BienvenidaActivity --> LoginActivity
@@ -989,6 +989,41 @@ InicioActivity (MODIFICADA): onResume(), cargarPrevision(), mostrarPrevision(), 
 - **Tests (`PrevisionTest`):** lectura del JSON (datos, inválido, horas incorrectas), niveles con `NivelOzono` frente al de la API, mejor momento (de día, horas no consecutivas, sin franja diurna, una sola hora), `diasDesdeHoy()`, y las respuestas 200, 400, 503, 504 y sin conexión. **`PrevisionRobustezTest`:** caducidad a los 30 minutos (límite exacto y reloj atrasado), `vigente()`, campos `null` y «null», una sola petición compartida entre varias pantallas (también si falla el transporte o un callback), y la diferencia entre servicio ocupado, caído y desactivado.
 
 ---
+
+## 3h. Entrar con huella (T023 · H002)
+
+Pantallas de Figma: «login» (capa «boton Entrar con huella») y «perfil». La huella **nunca sale del móvil**: Android la comprueba con `BiometricPrompt` y, si es correcta, deja usar una clave AES del Android Keystore. Con esa clave se cifra una clave aleatoria de la app (la «TextoHuella» del esquema del profesor). El servidor solo guarda el SHA-256 de la clave aleatoria, unido al usuario que la activó (tabla `Huellas`), y así sabe de quién es cuando la app entra con ella.
+
+```text
+Activar (con la sesión abierta: después de entrar con la contraseña, o interruptor de Perfil)
+  ActivadorHuella.activar() --> CajaHuella.cifradorParaGuardar()      (clave del Keystore, solo con huella)
+                            --> DialogoHuella.pedir()                 (ventana de Android: poner el dedo)
+                            --> ClaveHuella.generar() + CajaHuella.cifrar()
+                            --> LogicaFakeHuella.activar() --> POST /activarHuella { clave, dispositivo }
+                            --> CajaHuella.guardar()                  (clave cifrada, correo, nombre, idHuella)
+Entrar (login)
+  LoginActivity --> CajaHuella.cifradorParaAbrir() --> DialogoHuella.pedir() --> CajaHuella.abrir()
+                --> LogicaFakeHuella.entrar() --> POST /entrarConHuella { clave }
+                --> Sesion.iniciar(correo de la huella) --> InicioActivity
+Quitar (Perfil)
+  PerfilActivity --> CajaHuella.borrar() + LogicaFakeHuella.desactivar() --> POST /desactivarHuella { idHuella }
+```
+
+### Clases (NUEVAS)
+
+- **`ClaveHuella`** (sin Android, con tests): `generar()` da 32 bytes de `SecureRandom` en base64url sin `=` (43 caracteres); `esValida()` usa el mismo formato que el servidor.
+- **`LogicaFakeHuella`**: `activar(token, clave, dispositivo)`, `entrar(clave)` y `desactivar(token, idHuella)`, con `notificarActivar()` y `notificarEntrar()` (201/200 bien, 401 sesión caducada o huella que ya no vale, 0 sin conexión).
+- **`CajaHuella`**: guarda la clave cifrada (AES/GCM) y su IV, el correo, el nombre y el `idHuella` en `SharedPreferences` (`huella_aeris`), **aparte de `Sesion`**. La clave del Keystore exige la huella en cada uso (`setUserAuthenticationRequired`, `AUTH_BIOMETRIC_STRONG`) y Android la anula si se añade una huella nueva al móvil (`setInvalidatedByBiometricEnrollment`): entonces `cifradorParaAbrir()` lanza `HuellaAnulada`, se borra todo y se pide la contraseña. `hayLector()` dice si el móvil tiene un lector de clase fuerte con algún dedo guardado.
+- **`DialogoHuella`**: muestra la ventana de Android con el botón «Usar contraseña». Un dedo que no coincide solo da un aviso en esa ventana; cancelar no es un error.
+- **`ActivadorHuella`**: los pasos de activar. Si algo falla después de crear la clave del Keystore, se borra todo, para que no quede una clave a medias.
+
+### Qué se ve
+
+- **Login:** «Entrar con huella» (botón secundario con el icono, debajo de «Acceder») solo si este móvil tiene la huella activada y un lector. Al abrir el login se pide el dedo directamente; «Usar contraseña» cierra la ventana y se escribe la contraseña. El subtítulo dice con qué cuenta se entra («Entrar como Pelin»).
+- **Después de entrar con la contraseña**, la primera vez que esa cuenta entra en este móvil se pregunta «¿Entrar con huella la próxima vez?» (solo una vez; luego se cambia en Perfil).
+- **Perfil:** fila «Entrar con huella» con interruptor, debajo de «Notificaciones», oculta si el móvil no tiene lector. Encenderlo pide el dedo; apagarlo no (va por `idHuella`).
+- **Cerrar sesión no quita la huella**, para poder entrar con ella la próxima vez. Se quita con el interruptor de Perfil. Si el usuario cambia su correo en «Editar mis datos», la huella sigue al correo nuevo (`Sesion.cambiarDatos()`).
+- Si el servidor responde que la huella ya no vale (contraseña cambiada o 30 días sin usarla), se borra del móvil, se oculta el botón y se muestra el mensaje del servidor.
 
 ## 4. Aclaraciones del diseño
 

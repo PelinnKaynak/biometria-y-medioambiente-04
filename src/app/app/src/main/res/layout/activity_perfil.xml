@@ -148,6 +148,27 @@
                     app:trackTint="@color/interruptor_pista" />
             </LinearLayout>
 
+            <!-- Entrar con huella (T023). Oculta si el móvil no tiene lector de huellas -->
+            <LinearLayout
+                android:id="@+id/opcionHuella"
+                style="@style/AERIS.Fila"
+                android:paddingEnd="8dp"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/AERIS.FilaTexto"
+                    android:text="@string/perfil_huella" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/interruptorHuella"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/perfil_huella"
+                    app:thumbTint="@color/blanco"
+                    app:trackDecorationTint="@android:color/transparent"
+                    app:trackTint="@color/interruptor_pista" />
+            </LinearLayout>
+
             <LinearLayout
                 android:id="@+id/opcionUmbral"
                 style="@style/AERIS.Fila">

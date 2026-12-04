@@ -2,7 +2,7 @@
 -- usuarios.sql
 -- Proyecto AERIS - SenseTech (Equipo 04)
 -- Crea la base de datos del proyecto y sus tablas: Usuarios,
--- Contaminantes, Sensores, Mediciones, Incidencias y Lugares.
+-- Contaminantes, Sensores, Mediciones, Incidencias, Lugares y Huellas.
 -- Sigue el diagrama de la BD en Figma. Diseño en doc/bd_design.md.
 -- Motor: MySQL / MariaDB (XAMPP)
 -- ---------------------------------------------------------------
@@ -265,6 +265,29 @@ CREATE TABLE IF NOT EXISTS Avisos (
         FOREIGN KEY (idUsuario) REFERENCES Usuarios(idUsuario)
         ON DELETE CASCADE,
     CONSTRAINT ck_avisos_tipo CHECK (tipo IN ('personal', 'lugar'))
+) ENGINE = InnoDB;
+
+-- ---------------------------------------------------------------
+-- Tabla: Huellas (T023 · H002)
+-- Móviles con «Entrar con huella» activado. La huella nunca sale
+-- del móvil: aquí solo está el SHA-256 de la clave aleatoria que
+-- el móvil guarda en el Keystore y abre con la huella.
+-- huellaContrasena: si la contraseña cambia, la huella deja de valer.
+-- ---------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS Huellas (
+    idHuella INT NOT NULL AUTO_INCREMENT,
+    idUsuario INT NOT NULL,
+    claveHash CHAR(64) NOT NULL,
+    dispositivo VARCHAR(100) NOT NULL,
+    huellaContrasena CHAR(16) NOT NULL,
+    fechaAlta DATETIME(3) NOT NULL,
+    ultimoUso DATETIME(3) NOT NULL,
+    PRIMARY KEY (idHuella),
+    UNIQUE KEY uq_huellas_clave (claveHash),
+    KEY ix_huellas_usuario (idUsuario),
+    CONSTRAINT fk_huellas_usuario
+        FOREIGN KEY (idUsuario) REFERENCES Usuarios(idUsuario)
+        ON DELETE CASCADE
 ) ENGINE = InnoDB;
 
 -- ---------------------------------------------------------------

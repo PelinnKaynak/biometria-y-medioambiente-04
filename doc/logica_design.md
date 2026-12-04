@@ -191,6 +191,7 @@ ErrorLogica    = ( codigo: Texto, mensaje: Texto, campos: Lista<Texto> )
   - `test_mi_cuenta.js`: datos de la página Mi cuenta (T024).
   - `test_lugares.js`: CRUD, privacidad, límite e interpolación de lugares (T046).
   - `test_mapa.js`: suavizado, combinación de sensores cercanos, interpolación hasta 50 m, rejilla del mapa interpolado y última medición de cada sensor (T009).
+  - `test_huellas.js`: activar, entrar y quitar la huella, solo el hash en la BD, caducidad de 30 días, cambio de contraseña, cuenta dada de baja, máximo de 5 móviles y aislamiento entre usuarios (T023).
   - `test_incidencias.js`: incidencias (T041).
   - `test_mediciones.js`: mediciones (T017).
   - `test_nodos.js`: nodos del panel de administración (T021) y detección de nodos inactivos (T022).
@@ -302,6 +303,18 @@ ErrorLogica    = ( codigo: Texto, mensaje: Texto, campos: Lista<Texto> )
   Nodo = ( id, portador, ultimaMedicion: Fecha | null, bateria: N | null,
            latitud: R | null, longitud: R | null, necesitaCalibrar: V/F,
            estado: ACTIVO | INACTIVO | CALIBRAR )
+```
+
+- **Entrar con huella (T023 · H002):** está en `Huellas.js` (clase `Huellas`) y se usa como `logica.huellas.activar(…)`, `entrar(…)`, `desactivar(…)` y `listar(…)`. La huella no sale nunca del móvil: el móvil la comprueba con `BiometricPrompt` y abre con ella una clave aleatoria (32 bytes en base64url) guardada en el Android Keystore. Aquí solo se guarda el **SHA-256** de esa clave (tabla `Huellas`). Basta un hash rápido, sin scrypt, porque la clave es aleatoria de 256 bits y no se puede adivinar como una contraseña; además permite buscar al usuario por el hash.
+  - `activar()` une la clave al usuario de la sesión (es `altaUsuario(TextoHuella, idUsuario)` del esquema del profesor). Si ya existía la misma clave, la sustituye. Como mucho 5 móviles por usuario: con el sexto se borra el que lleva más tiempo sin usarse.
+  - `entrar()` busca de quién es la clave y abre su sesión con `crearSesion()` (es `comprobarContraseña(TextoHuella)`). Da `HUELLA_NO_VALIDA` (401) si la clave no existe, la cuenta no está activa, la contraseña ha cambiado desde que se activó (se guarda `huellaContrasena`, como el campo `h` de los tokens) o lleva **30 días sin usarse**; en los dos últimos casos se borra la fila. Cada entrada actualiza `ultimoUso`.
+  - `desactivar()` va por `idHuella` (la app lo guarda al activarla), así se puede quitar sin pedir el dedo. Solo borra las del propio usuario.
+
+```text
+  idUsuario: N, clave: Texto, dispositivo: Texto --> huellas.activar() --> ( idHuella, fechaAlta )   | DATOS_NO_VALIDOS
+  clave: Texto                                   --> huellas.entrar() --> SesionIniciada            | HUELLA_NO_VALIDA
+  idUsuario: N, idHuella: N                      --> huellas.desactivar() -->                       | DATOS_NO_VALIDOS
+  idUsuario: N                                   --> huellas.listar() --> Lista<( idHuella, dispositivo, fechaAlta, ultimoUso )>
 ```
 
 - **Mapa ambiental (T009 · H007, H008, H010, H014, H022):** está en `Mapa.js` (clase `Mapa`) y se usa como `logica.mapa.ultimasMediciones(…)` y `logica.mapa.interpolado(…)`. Las dos consultas son públicas, así que nunca devuelven el usuario, el correo ni el número de serie del sensor: cada punto lleva el `id` de la medición, no el del sensor.

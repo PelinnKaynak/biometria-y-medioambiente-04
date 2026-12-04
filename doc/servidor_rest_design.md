@@ -20,6 +20,10 @@ Todas las peticiones y respuestas son JSON (`Content-Type: application/json`). L
 |---|---|---|
 | `POST /registrarUsuario` | `{ nombre, apellidos, correo, contrasena }` | **201** `{ idUsuario, token, rol, nombre }` · **400** `{ error, campos }` (si falla la contraseña, también `mensajeContrasena` con las normas, T001) · **409** correo ya registrado |
 | `POST /iniciarSesion` | `{ correo, contrasena }` | **200** `{ idUsuario, token, rol, nombre }` · **401** correo o contraseña incorrectos |
+| `POST /activarHuella` 🔒 | `{ clave, dispositivo }` | **201** `{ idHuella, fechaAlta }` · **400** `{ error, campos }` · **401** — une la clave aleatoria del móvil al usuario de la sesión (T023) |
+| `POST /entrarConHuella` | `{ clave }` | **200** `{ idUsuario, token, rol, nombre }` · **401** la huella ya no vale (clave desconocida, 30 días sin usarla o contraseña cambiada): hay que entrar con la contraseña (T023) |
+| `POST /desactivarHuella` 🔒 | `{ idHuella }` | **204** quitada (también si no estaba o es de otro usuario) · **400** · **401** — interruptor «Entrar con huella» de Perfil (T023) |
+| `GET /huellas` 🔒 | — | **200** `[ { idHuella, dispositivo, fechaAlta, ultimoUso } ]` · **401** — móviles con la huella activada, sin la clave (T023) |
 | `GET /usuarioActual` 🔒 | — | **200** `{ idUsuario, nombre, apellidos, correo, rol, fechaAlta, alertas, premiumHasta, foto, sensor, numeroSerie }` · **401** — `sensor` (nombre) y `numeroSerie` del sensor vinculado, o `null` (T017) |
 | `GET /miSensor` 🔒 | — | **200** `{ nombre, numeroSerie, bateria, ultimaConexion }` · **404** sin sensor · **401** — información del sensor de la cuenta (T011); batería y última conexión pueden ser `null` |
 | `DELETE /miSensor` 🔒 | — | **204** desvinculado · **404** sin sensor · **401** — quita la asociación y, si era su último sensor, pone `esPortador` a falso (T011) |
@@ -174,6 +178,7 @@ servidor.get('/usuarios', requiereSesion(logica, ['administrador', 'tecnico']), 
 ## 2. Aclaraciones del diseño
 
 - **Cerrar sesión:** no hay ruta; el cliente borra su token (las sesiones son tokens firmados, ver `logica_design.md`).
+- **Entrar con huella (T023):** la huella **nunca llega al servidor**. El móvil la comprueba con `BiometricPrompt` y, si es correcta, abre una clave aleatoria de 256 bits guardada en el Android Keystore. El servidor solo recibe esa clave y guarda su SHA-256 en la tabla `Huellas`, unido al usuario que la activó con su sesión abierta. Así sabe de quién es: `POST /entrarConHuella` busca el hash y abre la sesión de ese usuario, como `/iniciarSesion`. Es el esquema del profesor: `obtenerHuella()` lo hace el móvil, `altaUsuario(TextoHuella, idUsuario)` es `/activarHuella` y `comprobarContraseña(TextoHuella)` es `/entrarConHuella`.
 - **Configuración** en `src/servidor_rest/.env` (copiar de `.env.ejemplo`; `.env` no se sube a GitHub): puerto, conexión a MySQL, `CLAVE_TOKENS` (clave secreta que firma los tokens; sin ella se usa una de desarrollo y se avisa en la consola), URL de la página de restablecer contraseña y SMTP.
 - **Páginas estáticas:** el servidor sirve la carpeta `src/web_publica` (`express.static`). Por ahora solo `restablecer.html` (ver `web_publica_design.md`).
 - **Sin SMTP** (`SMTP_HOST` vacío) el correo de recuperación se muestra en la consola del servidor en lugar de enviarse. Así se puede probar en local sin una cuenta de correo.
