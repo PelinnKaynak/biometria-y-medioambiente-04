@@ -879,6 +879,33 @@ IncidenciaActivity    onCreate(), onResume(), cargarMensajes(), pintarMensajes()
 - **Quitado:** `ProximamenteActivity.Seccion.AYUDA` y sus textos, que solo servían de pantalla provisional hasta esta tarea (se comprobó que no quedaban más referencias).
 - **Tests:** `AyudaTest` cubre la lectura de incidencias y mensajes (también con campos `null` o «null»), `quienEs()`, el validador y las respuestas de `LogicaFakeAyuda` (200, 201, 400, 401, 404, sin conexión y otros códigos) para las cuatro operaciones, y el JSON que se envía (sin `idSensor`).
 
+## Alertas en el móvil (T021 · H015)
+
+```text
+ReceptorArranque (móvil encendido / app actualizada) --> PlanArranque.para()
+    --> TrabajadorAlertas.programar()          (con sesión)
+    --> ServicioMediciones.iniciar()           (con sesión, sensor, permisos y «Permitir todo el tiempo»)
+InicioActivity.onResume()  --> TrabajadorAlertas.programar()
+ServicioMediciones (medición enviada) / PerfilActivity (interruptor) --> TrabajadorAlertas.comprobarYa()
+TrabajadorAlertas (WorkManager, cada 15 min) --> RevisionAlertas.revisar()
+    --> GET /usuarioActual (alertas) --> GET /avisos?desdeId=<último visto>
+    --> NotificacionesAlertas.mostrar() --(tocar)--> InicioActivity + MapaAvisoActivity (marca leído)
+Sesion.cerrar() --> TrabajadorAlertas.cancelar()
+```
+
+```text
+Resultado ∈ { HECHO, REINTENTAR, SIN_SESION }
+  servidor, memoria, notificador, fin --> RevisionAlertas.revisar() -->
+  avisos: [Aviso], ultimo: Z, leidos: {Text} --> paraNotificar() --x --> [Aviso]
+  haySesion, haySensor, permisosMedir, ubicacionSiempre: B --> PlanArranque.para() --x --> ( alertas: B, mediciones: B )
+```
+
+- **Sin push:** el móvil pregunta al servidor. Con la app cerrada la alerta puede tardar 15 minutos o más (ahorro de batería de Android); midiendo con el sensor, llega tras enviar la medición.
+- **Qué se notifica:** los avisos posteriores al último visto y no leídos, como mucho 5. La primera vez no se notifican los atrasados. Con las alertas desactivadas, ninguna.
+- **Reinicio:** WorkManager conserva la búsqueda. Las mediciones necesitan además la ubicación «Permitir todo el tiempo» (se explica y se pide una vez en Inicio). Empiezan cuando el usuario desbloquea el móvil.
+- **Límites:** si el usuario fuerza la detención de la app, Android no deja trabajar nada hasta que se abra. La sesión caduca a los 30 días.
+- **Tests:** `AlertasMovilTest.java`.
+
 ## 3c. Previsión de ozono de 48 horas (T032)
 
 Pantalla nueva que se abre desde la fila «Mejor hora para salir» de Inicio. Usa el estilo de «Editar mis datos» (`ScrollView`, botón volver, título 28 sp, tarjetas blancas `fondo_tarjeta`) y no lleva barra de navegación porque no es una pestaña. La fila de Inicio (`filaPrevision`) enseña el pico de la previsión y, si los datos son simulados, lo dice («Datos simulados · Pico de …»); si no se puede cargar, deja su texto por defecto y es `PrevisionActivity` quien explica el error.
@@ -989,6 +1016,26 @@ InicioActivity (MODIFICADA): onResume(), cargarPrevision(), mostrarPrevision(), 
 - **Tests (`PrevisionTest`):** lectura del JSON (datos, inválido, horas incorrectas), niveles con `NivelOzono` frente al de la API, mejor momento (de día, horas no consecutivas, sin franja diurna, una sola hora), `diasDesdeHoy()`, y las respuestas 200, 400, 503, 504 y sin conexión. **`PrevisionRobustezTest`:** caducidad a los 30 minutos (límite exacto y reloj atrasado), `vigente()`, campos `null` y «null», una sola petición compartida entre varias pantallas (también si falla el transporte o un callback), y la diferencia entre servicio ocupado, caído y desactivado.
 
 ---
+
+### Clima, lista hora a hora y recomendación (T020 · H025, H036)
+
+```text
+Clima       = ( temperatura: R, humedad: R | NaN, viento: R | NaN, cielo: EstadoCielo | null )   // °C, %, km/h
+EstadoCielo ∈ { DESPEJADO, POCO_NUBOSO, NUBLADO, NIEBLA, LLOVIZNA, LLUVIA, NIEVE, TORMENTA }
+Hora        = ( fecha: LocalDateTime, ozono: R, clima: Clima | null )
+
+  codigo: Z                     --> EstadoCielo.desdeCodigo() --x        (código de tiempo WMO)
+  EstadoCielo | null            <--
+                                --> PrevisionOzono.hayClima() --x
+  B                             <--
+                                --> PrevisionOzono.convieneLimitarAireLibre() --x    (todas las horas Malo o Muy malo)
+  B                             <--
+```
+
+- **Lista «Hora a hora»:** debajo de la gráfica, una fila por hora (`item_hora_prevision.xml`) con la hora, el punto del color del nivel, el ozono con el nombre del nivel y el clima; un título por día (`item_dia_prevision.xml`). La gráfica pasa a titularse «Gráfica de ozono».
+- **Sin clima:** la hora se muestra con «Clima no disponible»; si ninguna lo tiene, la tarjeta avisa de ello. El ozono no depende del clima.
+- **Recomendación:** si todas las horas son Malo o Muy malo (más de 180 µg/m³), aparece «Limita el tiempo al aire libre».
+- **Tests:** `PrevisionClimaTest.java`.
 
 ## 3h. Entrar con huella (T023 · H002)
 

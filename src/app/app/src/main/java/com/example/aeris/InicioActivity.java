@@ -24,6 +24,8 @@ import android.animation.ValueAnimator;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import androidx.appcompat.app.AlertDialog;
+import android.content.pm.PackageManager;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
@@ -68,12 +70,27 @@ public class InicioActivity extends AppCompatActivity {
     private final Handler temporizador = new Handler(Looper.getMainLooper());
     private final Runnable refrescarTextos = this::refrescarTextos;
 
+    // Alertas (T021): permiso de notificaciones (una vez cada vez que se abre la app)
+    // y «Permitir todo el tiempo» la ubicación (se explica y se pide una sola vez)
+    private static final String CLAVE_UBICACION_SIEMPRE = "ubicacionSiemprePedida";
+    private static boolean notificacionesPedidas = false;
+    private boolean quiereUbicacionSiempre = false;
+    private final ActivityResultLauncher<String> pedirNotificaciones =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), concedido -> {
+                if (quiereUbicacionSiempre) {
+                    pedirUbicacionSiempre();
+                }
+            });
+    private final ActivityResultLauncher<String> pedirUbicacionDeFondo =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), concedido -> { });
+
     // Los permisos para medir se piden una vez cada vez que se abre la app
     private static boolean permisosPedidos = false;
     private final ActivityResultLauncher<String[]> pedirPermisos =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), respuesta -> {
                 if (PermisosMedicion.concedidos(this)) {
                     ServicioMediciones.iniciar(this);
+                    pedirUbicacionSiempre();
                 } else {
                     Toast.makeText(this, R.string.inicio_sin_permisos_medicion, Toast.LENGTH_LONG).show();
                 }
@@ -244,6 +261,7 @@ public class InicioActivity extends AppCompatActivity {
         cargarMediciones();
         cargarSensor();
         cargarAvisosServidor();
+        TrabajadorAlertas.programar(this);       // alertas con la app cerrada (T021)
         cargarResumenPrevision();
         temporizador.postDelayed(refrescarTextos, REFRESCO_TEXTOS);
     }
@@ -387,6 +405,7 @@ public class InicioActivity extends AppCompatActivity {
                 boolean primeraRespuesta = tieneSensor == null;
                 recordarSensor(datos.tieneSensor());
                 Sesion.guardarNumeroSerie(InicioActivity.this, datos.numeroSerie);
+                Sesion.guardarAlertas(InicioActivity.this, datos.alertas);
                 empezarAMedir(datos.tieneSensor() && !datos.numeroSerie.isEmpty());
                 tieneSensor = LogicaFakeInicio.tieneSensor(datos.tieneSensor());
                 mostrarSensor(primeraRespuesta);
@@ -419,12 +438,57 @@ public class InicioActivity extends AppCompatActivity {
     private void empezarAMedir(boolean conSensor) {
         if (!conSensor) {
             ServicioMediciones.parar(this);
+            pedirPermisoNotificaciones();
         } else if (PermisosMedicion.concedidos(this)) {
             ServicioMediciones.iniciar(this);
+            quiereUbicacionSiempre = true;
+            if (!pedirPermisoNotificaciones()) {
+                pedirUbicacionSiempre();
+            }
         } else if (!permisosPedidos) {
             permisosPedidos = true;
+            notificacionesPedidas = true;       // van en la misma petición
             pedirPermisos.launch(PermisosMedicion.aPedir(Build.VERSION.SDK_INT));
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // --> pedirPermisoNotificaciones() --x
+    // B <--
+    // What it does: with alerts on and without the notification permission
+    //               (Android 13+), asks for it. True if it is asking. T021
+    // -----------------------------------------------------------------------
+    private boolean pedirPermisoNotificaciones() {
+        if (notificacionesPedidas || Build.VERSION.SDK_INT < 33 || !Sesion.alertas(this)
+                || ContextCompat.checkSelfPermission(this, PermisosMedicion.NOTIFICACIONES)
+                == PackageManager.PERMISSION_GRANTED) {
+            return false;
+        }
+        notificacionesPedidas = true;
+        pedirNotificaciones.launch(PermisosMedicion.NOTIFICACIONES);
+        return true;
+    }
+
+    // -----------------------------------------------------------------------
+    // --> pedirUbicacionSiempre() -->
+    // What it does: explains why and asks «Permitir todo el tiempo», so the
+    //               measurements go on after restarting the phone. Only once
+    //               on this phone. T021
+    // -----------------------------------------------------------------------
+    private void pedirUbicacionSiempre() {
+        SharedPreferences preferencias = getSharedPreferences(PREFERENCIAS, MODE_PRIVATE);
+        if (isFinishing() || PermisosMedicion.ubicacionSiempre(this)
+                || preferencias.getBoolean(CLAVE_UBICACION_SIEMPRE, false)) {
+            return;
+        }
+        preferencias.edit().putBoolean(CLAVE_UBICACION_SIEMPRE, true).apply();
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.ubicacion_siempre_titulo)
+                .setMessage(R.string.ubicacion_siempre_texto)
+                .setPositiveButton(R.string.ubicacion_siempre_continuar,
+                        (dialogo, boton) -> pedirUbicacionDeFondo.launch(PermisosMedicion.UBICACION_SIEMPRE))
+                .setNegativeButton(R.string.ubicacion_siempre_ahora_no, null)
+                .show();
     }
 
     // -----------------------------------------------------------------------

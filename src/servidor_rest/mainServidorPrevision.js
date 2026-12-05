@@ -3,11 +3,12 @@
 
 const express = require('express');
 const { cargarRutasPrevision } = require('./RutasPrevision');
+const { ServicioClima } = require('./ClimaPrevision');
 
 const servidor = express();
 
 servidor.use(express.json());
-cargarRutasPrevision(servidor);
+cargarRutasPrevision(servidor, { clima: new ServicioClima() });
 
 servidor.get('/', (peticion, respuesta) => {
     respuesta.json({

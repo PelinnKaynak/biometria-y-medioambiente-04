@@ -25,6 +25,8 @@ import org.osmdroid.util.GeoPoint;
 import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.Marker;
 
+import java.util.Collections;
+
 // MapaAvisoActivity class: the map centered on the zone of one aviso.
 public class MapaAvisoActivity extends AppCompatActivity {
 
@@ -32,6 +34,8 @@ public class MapaAvisoActivity extends AppCompatActivity {
     public static final String EXTRA_LONGITUD = "longitud";
     public static final String EXTRA_ZONA = "zona";
     public static final String EXTRA_TEXTO = "texto";
+    // clave del aviso que hay que marcar como leído (al venir de una notificación, T021)
+    public static final String EXTRA_CLAVE_LEIDO = "claveLeido";
 
     private static final double ZOOM = 15.0;
 
@@ -59,6 +63,10 @@ public class MapaAvisoActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Intent intent = getIntent();
+        String claveLeido = intent.getStringExtra(EXTRA_CLAVE_LEIDO);
+        if (claveLeido != null) {
+            AvisosLeidos.marcar(this, Collections.singletonList(claveLeido));
+        }
         if (!intent.hasExtra(EXTRA_LATITUD) || !intent.hasExtra(EXTRA_LONGITUD)) {
             finish();
             return;

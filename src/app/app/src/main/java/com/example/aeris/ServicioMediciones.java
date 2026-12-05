@@ -308,6 +308,8 @@ public class ServicioMediciones extends Service {
                             cola.quitarPrimero();
                             guardarCola();
                             sendBroadcast(new Intent(ACCION_MEDICION_GUARDADA).setPackage(getPackageName()));
+                            // el servidor crea la alerta al guardar la medición (T021)
+                            TrabajadorAlertas.comprobarYa(this);
                             enviarPendientes();
                             break;
                         case DESCARTAR:

@@ -505,13 +505,41 @@
         <item>Mañana</item>
         <item>Pasado</item>
     </string-array>
-    <string name="prevision_grafica_titulo">Hora a hora</string>
+    <string name="prevision_grafica_titulo">Gráfica de ozono</string>
     <string name="prevision_grafica_ayuda">Toca o arrastra por la gráfica para ver cada hora.</string>
     <string name="prevision_grafica_seleccion">%1$s %2$s · %3$d µg/m³ · %4$s</string>
     <string name="prevision_grafica_descripcion">Gráfica de ozono previsto en %1$s para las próximas 48 horas. Pico de %2$d µg/m³, %3$s a las %4$s. Mejor momento para salir: %5$s.</string>
     <string name="prevision_leyenda_titulo">NIVELES</string>
     <string name="prevision_pie_modelo">Modelo: %1$s</string>
     <string name="prevision_pie_observacion">Última observación utilizada: %1$s</string>
+
+    <!-- Lista hora a hora, clima y recomendación (T020) -->
+    <string name="prevision_horas_titulo">Hora a hora</string>
+    <string name="prevision_hora_ozono">%1$d µg/m³ · %2$s</string>
+    <string name="prevision_clima_temperatura">%1$d °C</string>
+    <string name="prevision_clima_viento">viento %1$d km/h</string>
+    <string name="prevision_clima_humedad">humedad %1$d %%</string>
+    <string name="prevision_clima_sin_datos">Clima no disponible</string>
+    <string name="prevision_clima_no_disponible">Ahora mismo no se puede mostrar el clima.</string>
+    <string name="prevision_pie_clima">Clima: previsión de Open-Meteo.com</string>
+    <string name="prevision_limitar_titulo">Limita el tiempo al aire libre</string>
+    <string name="prevision_limitar_texto">En todas las horas previstas el aire es malo o muy malo. Evita el ejercicio intenso en la calle y pasa fuera el menor tiempo posible.</string>
+    <string name="cielo_despejado">Despejado</string>
+    <string name="cielo_poco_nuboso">Poco nuboso</string>
+    <string name="cielo_nublado">Nublado</string>
+    <string name="cielo_niebla">Niebla</string>
+    <string name="cielo_llovizna">Llovizna</string>
+    <string name="cielo_lluvia">Lluvia</string>
+    <string name="cielo_nieve">Nieve</string>
+    <string name="cielo_tormenta">Tormenta</string>
+
+    <!-- Alertas en el móvil (T021) -->
+    <string name="alertas_canal">Alertas de contaminación</string>
+    <string name="alertas_canal_descripcion">Avisos cuando el aire empeora donde estás o en tus lugares.</string>
+    <string name="ubicacion_siempre_titulo">Seguir midiendo tras reiniciar</string>
+    <string name="ubicacion_siempre_texto">Para que tu sensor siga midiendo después de reiniciar el móvil sin abrir AERIS, en la siguiente pantalla elige «Permitir todo el tiempo» para la ubicación.</string>
+    <string name="ubicacion_siempre_continuar">Continuar</string>
+    <string name="ubicacion_siempre_ahora_no">Ahora no</string>
 
     <!-- Resumen de la previsión en la fila «Mejor hora para salir» de Inicio (T032) -->
     <string name="prevision_inicio_chip">Datos simulados</string>

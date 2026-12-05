@@ -25,6 +25,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Alertas y mediciones tras reiniciar el móvil sin abrir la app (T021) -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <!-- Entrar con huella (T023): la ventana del sistema para poner el dedo -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-feature
@@ -158,6 +161,16 @@
             android:name=".ServicioMediciones"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- Al encender el móvil vuelve a buscar alertas y a medir (T021) -->
+        <receiver
+            android:name=".ReceptorArranque"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Comparte con la app de cámara el fichero donde guarda la foto de perfil (T010) -->
         <provider

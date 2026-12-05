@@ -78,6 +78,23 @@ public class Aviso {
     }
 
     // -----------------------------------------------------------------------
+    // idServidor() --x
+    // Z <--
+    // What it does: the idAviso of an aviso of the server (from its key
+    //               «AVISO:idAviso»), or 0 for the local ones. T021
+    // -----------------------------------------------------------------------
+    public long idServidor() {
+        if (clave == null || !clave.startsWith("AVISO:")) {
+            return 0;
+        }
+        try {
+            return Long.parseLong(clave.substring("AVISO:".length()));
+        } catch (NumberFormatException claveRara) {
+            return 0;
+        }
+    }
+
+    // -----------------------------------------------------------------------
     // tieneZona() --x
     // B <--
     // What it does: true if the aviso has coordinates, so the map can be
