@@ -275,7 +275,7 @@ InicioActivity: ver la sección 3c (T006)
 
 ## 3. Perfil, editar mis datos y barra de navegación (T010)
 
-Pantalla de Figma «perfil» y componente «barra navegacion». La barra está en las pantallas principales (Inicio, Información y Perfil). Mapa sigue abriendo la pantalla provisional `ProximamenteActivity` (T006); «Mis datos» abre `MisDatosActivity` (T007).
+Pantalla de Figma «perfil» y componente «barra navegacion». La barra está en las pantallas principales (Inicio, Información y Perfil). Mapa abre `MapaActivity` (T013; antes la pantalla provisional `ProximamenteActivity`); «Mis datos» abre `MisDatosActivity` (T007).
 
 ```text
 InicioActivity <--barra--> PerfilActivity
@@ -421,7 +421,7 @@ Pestanya     ∈ { INICIO, MAPA, MIS_DATOS, INFO, PERFIL }
                                     |    B <--
                                     |
                                     |    pestanya: Pestanya --> pantallaDe() --x
-                                    |    Class <--          (Mapa: ProximamenteActivity, T006; Mis datos: MisDatosActivity, T007)
+                                    |    Class <--          (Mapa: MapaActivity, T013; Mis datos: MisDatosActivity, T007)
                                     |
                                     -------------------------------------------------
 ```
@@ -525,7 +525,7 @@ InicioActivity --(campana)--> panel de notificaciones (avisos del servidor + «S
 InicioActivity --(onResume)--> LogicaFakeAvisos.obtenerAvisos()           (GET /avisos?desdeId=, T008)
 InicioActivity --(pulsar un aviso con zona)--> MapaAvisoActivity            (OpenStreetMap centrado en el aviso, T008)
 InicioActivity --(tocar una de las últimas mediciones)--> elegir() (esa medición pasa al arco)
-barra «Mapa» --> ProximamenteActivity
+barra «Mapa» --> MapaActivity   (T013; antes ProximamenteActivity)
 barra «Mis datos» --> MisDatosActivity
 ```
 
@@ -1024,6 +1024,34 @@ Quitar (Perfil)
 - **Perfil:** fila «Entrar con huella» con interruptor, debajo de «Notificaciones», oculta si el móvil no tiene lector. Encenderlo pide el dedo; apagarlo no (va por `idHuella`).
 - **Cerrar sesión no quita la huella**, para poder entrar con ella la próxima vez. Se quita con el interruptor de Perfil. Si el usuario cambia su correo en «Editar mis datos», la huella sigue al correo nuevo (`Sesion.cambiarDatos()`).
 - Si el servidor responde que la huella ya no vale (contraseña cambiada o 30 días sin usarla), se borra del móvil, se oculta el botón y se muestra el mensaje del servidor.
+
+## 3i. Pantalla Mapa (T013 · H007, H008, H010, H014)
+
+Pantalla de Figma: «mapa». La página sigue el diseño (título, selector, mapa en una tarjeta redondeada, leyenda y «Tu zona ahora»); el mapa en sí es OpenStreetMap con osmdroid, como `MapaAvisoActivity`. La capa interpolada llega con T014 y el mapa sin cuenta con T015.
+
+```text
+BarraNavegacion («Mapa») --> MapaActivity
+MapaActivity --> LogicaFakeMapa.obtenerMediciones(escala) --> PeticionarioREST --> GET /mediciones?contaminante=<codigo>&horas=24   (pública, T009)
+             --> MedicionMapa.listaDesdeJSON() --> un punto por sensor, del color de EscalaMapa.nivel(valor)
+             --> MedicionMapa.masCercana(ubicación, 2 km) --> «Tu zona ahora»
+```
+
+### Clases (NUEVAS)
+
+- **`EscalaMapa`** (enum, sin Android, con tests): lo que se puede ver en el mapa —los seis contaminantes y la temperatura— con su código para el servidor, su nombre, su unidad y los límites de sus cuatro niveles. El ozono usa los de `NivelOzono` (100, 180, 240). Los demás: Bueno hasta el valor de la OMS, Moderado hasta el máximo legal, Malo hasta el umbral de alerta y Muy malo por encima. La temperatura: Frío (≤ 15 °C), Templado (≤ 25), Calor (≤ 32) y Mucho calor. `enTexto()` da el valor con su unidad («122 µg/m³», «0,4 mg/m³»).
+- **`MedicionMapa`** (sin Android, con tests): un punto de `GET /mediciones` (`id` de la medición, `lat`, `lon`, `valor`, `unidad`, `tipo`, `fecha`, `municipio`), sin ningún dato del portador. `listaDesdeJSON()` salta los puntos sin posición o valor válidos; `masCercana()` busca la medición más cercana a un punto (haversine, como `Mapa.js`); `fechaEnTexto()` y `actualizadaEnTexto()` dan la fecha en la zona horaria del móvil.
+- **`LogicaFakeMapa`**: `obtenerMediciones(escala)` y `notificar()`: 200 → lista (vacía si no hay mediciones recientes); 0 → sin conexión; otro código → error. Para la temperatura, un 400 también cuenta como «todavía no hay mediciones», porque el servidor la aceptará cuando los sensores la envíen (T018).
+- **`MapaActivity`**: la pantalla.
+
+### Qué se ve
+
+- **Selector:** el chip del contaminante (abre la lista de los seis) y «Temperatura». El elegido va en violeta y el otro blanco con borde. Al cambiar, el mapa muestra solo eso y la leyenda cambia (Bueno … Muy malo, o Frío … Mucho calor).
+- **Mapa:** se abre centrado en Gandia y, si el usuario da la ubicación, se centra en él la primera vez que se sabe dónde está (punto azul de osmdroid). El botón «Mi ubicación» vuelve a centrarlo, o pide el permiso si no lo dio. Cada medición es un punto redondo del color de su nivel con borde blanco. Al tocarlo se abre la ficha: valor y nivel, fecha y hora, y si viene de un sensor ciudadano o de una estación oficial (T033), con el municipio. Tocar un sitio vacío la cierra. Tocar el mapa no mueve la página.
+- **Sin mediciones:** un aviso encima del mapa («No hay mediciones de ozono en las últimas 24 horas»).
+- **Sin conexión:** el mensaje y «Reintentar» debajo del mapa; la app no se cierra y conserva los puntos que tenía.
+- **Tu zona ahora:** la medición más cercana al usuario, a menos de 2 km, con el municipio, el valor, el nivel y cuándo se tomó. Sin ubicación o sin mediciones cerca, lo dice.
+- **Actualización:** se vuelven a pedir las mediciones al abrir la pantalla y cada 5 minutos mientras se ve.
+- `MapaAvisoActivity.userAgent()` pasa a ser estático para que lo usen las dos pantallas de mapa (OpenStreetMap bloquea las apps sin un User-Agent propio).
 
 ## 4. Aclaraciones del diseño
 

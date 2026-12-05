@@ -248,7 +248,7 @@ public class InicioTest {
             assertNotNull(pestanya.name(), BarraNavegacion.pantallaDe(pestanya));
         }
         assertEquals(InicioActivity.class, BarraNavegacion.pantallaDe(BarraNavegacion.Pestanya.INICIO));
-        assertEquals(ProximamenteActivity.class, BarraNavegacion.pantallaDe(BarraNavegacion.Pestanya.MAPA));
+        assertEquals(MapaActivity.class, BarraNavegacion.pantallaDe(BarraNavegacion.Pestanya.MAPA));
         assertEquals(MisDatosActivity.class, BarraNavegacion.pantallaDe(BarraNavegacion.Pestanya.MIS_DATOS));
         assertEquals(ProximamenteActivity.Seccion.MAPA,
                 ProximamenteActivity.seccionDe(BarraNavegacion.Pestanya.MAPA));

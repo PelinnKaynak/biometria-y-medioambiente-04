@@ -111,6 +111,11 @@
             android:name=".SeleccionarUbicacionActivity"
             android:exported="false" />
 
+        <!-- Pantalla Mapa de la barra de navegación (T013) -->
+        <activity
+            android:name=".MapaActivity"
+            android:exported="false" />
+
         <!-- Mapa mínimo de un aviso del panel de notificaciones (T008) -->
         <activity
             android:name=".MapaAvisoActivity"
