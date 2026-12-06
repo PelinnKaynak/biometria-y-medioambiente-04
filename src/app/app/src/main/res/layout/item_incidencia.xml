@@ -83,6 +83,29 @@
         tools:text="La luz parpadea en azul y no consigo conectarlo con el móvil." />
 
     <LinearLayout
+        android:id="@+id/bloqueRespuestaIncidencia"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/fondo_aviso_ok"
+        android:orientation="vertical"
+        android:padding="10dp"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <TextView
+            android:id="@+id/textoRespuestaIncidencia"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:lineSpacingMultiplier="1.15"
+            android:maxLines="2"
+            android:textColor="@color/verde_ok"
+            android:textSize="12sp"
+            tools:text="Respuesta: Reinicia el sensor manteniendo pulsado el botón." />
+    </LinearLayout>
+
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"

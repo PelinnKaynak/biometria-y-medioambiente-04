@@ -827,7 +827,7 @@ MisDatosActivity.onResume()
 - El día se calcula en la zona horaria del dispositivo y se envía al servidor como un intervalo semiabierto. El servidor admite hasta 26 horas para cubrir cambios de horario y devuelve todas las mediciones O3 de ese usuario con sus coordenadas.
 - **Tests:** `MisDatosTest` cubre el análisis del JSON, la distancia, la media y el estado vacío; `LogicaFakeMisDatosTest` cubre las respuestas de la API. Las pruebas del servidor verifican el aislamiento de datos, el intervalo y el caso sin sensor.
 
-## 3g. Pantalla Ayuda (T043)
+## 3g. Pantalla Ayuda (T043 · T019 · H038 · H039)
 
 Dos pantallas: `AyudaActivity` (preguntas frecuentes, formulario y «Mis incidencias») e `IncidenciaActivity` (la conversación de una incidencia). No usan ninguna tabla ni ruta propias: reutilizan las incidencias de T041 (`/crearIncidencia`, `/misIncidencias`) y la conversación de este mismo T043 (`/mensajesIncidencia`, `/enviarMensajeIncidencia`; ver `servidor_rest_design.md`, `logica_design.md` y `bd_design.md`). Siempre con el token de la sesión.
 
@@ -845,7 +845,7 @@ IncidenciaActivity --(«Enviar»)--> ValidadorIncidencia.validarMensaje() --> Lo
 ### Tipos
 
 ```text
-Incidencia        = ( idIncidencia: N, tipo, asunto, descripcion, estado, tieneRespuesta: B, fechaCreacionMs: Z, numeroSerie )
+Incidencia        = ( idIncidencia: N, tipo, asunto, descripcion, estado, tieneRespuesta: B, respuesta: Text, fechaCreacionMs: Z, fechaRespuestaMs: Z, numeroSerie )
                     tipo ∈ { sensor, datos, cuenta, otra }    estado ∈ { abierta, en curso, resuelta }
 MensajeIncidencia = ( idMensaje: N, texto, fechaMs: Z, delUsuario: B, autorNombre, autorRol )
 ```
@@ -869,7 +869,8 @@ IncidenciaActivity    onCreate(), onResume(), cargarMensajes(), pintarMensajes()
 
 ### Qué se ve
 
-- **Ayuda:** abajo del título, tres secciones. **Preguntas frecuentes:** las **cinco de la página Ayuda de la web** (T042), con el mismo texto, en las tarjetas desplegables de Información (`item_tema_informacion.xml`, cerradas al abrir; se abren con la misma animación y la flecha que gira). **Enviar una incidencia:** cuatro opciones «¿De qué trata?» (Sensor, Mediciones, Cuenta, Otra consulta; por defecto «Sensor», como en la web), asunto (hasta 120 caracteres) y mensaje (hasta 2000), con los errores debajo de cada campo y «Incidencia enviada» al terminar. **Mis incidencias:** una tarjeta por incidencia con su tipo, su estado (Abierta en rojo, En curso en amarillo, Resuelta en verde, como en la web), un trozo del mensaje, la fecha y «Con respuesta» si el equipo ha contestado. La más nueva primero.
+- **Ayuda:** abajo del título, tres secciones. **Preguntas frecuentes:** las **cinco de la página Ayuda de la web** (T042), con el mismo texto, en las tarjetas desplegables de Información (`item_tema_informacion.xml`, cerradas al abrir; se abren con la misma animación y la flecha que gira). **Enviar una incidencia:** cuatro opciones «¿De qué trata?» (Sensor, Mediciones, Cuenta, Otra consulta; por defecto «Sensor», como en la web), asunto (hasta 120 caracteres) y mensaje (hasta 2000), con los errores debajo de cada campo y «Incidencia enviada» al terminar. **Mis incidencias:** una tarjeta por incidencia con su tipo, su estado (Abierta en rojo, En curso en amarillo, Resuelta en verde, como en la web), un trozo del mensaje, la fecha, «Con respuesta» y un resumen de la respuesta del técnico si el equipo ha contestado. La más nueva primero.
+- **Avisos de respuesta (T019):** cuando un técnico responde a una incidencia, `InicioActivity` consulta también `GET /misIncidencias` y convierte las incidencias con respuesta en avisos (`Aviso.desdeIncidencias()`, tipo `RESPUESTA_INCIDENCIA`, clave `INCIDENCIA:<id>:<fechaRespuestaMs|hash>`), mostrándolos en la campana de notificaciones (insignia + punto violeta si no está leída) y abriendo `IncidenciaActivity` al pulsar el aviso. En `AyudaActivity`, si se entra desde Perfil sin pasar sensor, se consulta `GET /miSensor` para pre-rellenar el sensor vinculado en los tipos «Sensor» y «Mediciones».
 - **Sensor preseleccionado:** desde Mi sensor (o desde Vincular sensor) el tipo llega elegido y la pantalla baja sola al formulario. Desde Mi sensor, mientras el tipo sea «Sensor» o «Mediciones», sale una línea «Sensor: nombre · número de serie». La app **no envía** el sensor: el servidor ya adjunta el sensor del usuario a las incidencias de esos dos tipos (`POST /crearIncidencia` sin `idSensor`), y a las de «Cuenta» u «Otra» no les pone ninguno. La app tampoco recibe el `idSensor` (solo el nombre y el número de serie), y en el sistema un usuario solo tiene un sensor.
 - **Conversación:** la **descripción** es el primer mensaje (violeta, a la derecha, «Tú»); después los mensajes por orden: los del usuario a la derecha y los del equipo en blanco a la izquierda, con «Marc (técnico)» o «Alba (administrador)» y la fecha. Si el equipo aún no ha contestado, una nota dice que se está revisando. Abajo, la caja para escribir (una o varias líneas, hasta 2000 caracteres) y «Enviar».
 - **Reabrir:** si la incidencia estaba «Resuelta» y el usuario escribe, el servidor la pasa a «Abierta» y la etiqueta cambia al enviar el mensaje. Los mensajes del usuario no mandan correo; cada respuesta del equipo manda uno solo al usuario (lo hace el servidor).

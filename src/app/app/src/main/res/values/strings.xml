@@ -493,6 +493,7 @@
     <string name="ayuda_estado_en_curso">En curso</string>
     <string name="ayuda_estado_resuelta">Resuelta</string>
     <string name="ayuda_con_respuesta">Con respuesta</string>
+    <string name="ayuda_respuesta_resumen">Respuesta: %1$s</string>
     <string name="ayuda_ver_conversacion">Ver la conversación  &gt;</string>
 
     <!-- Conversación de una incidencia (T043) -->
