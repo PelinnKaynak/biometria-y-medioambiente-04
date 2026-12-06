@@ -277,9 +277,9 @@
     <string name="bienvenida_registrarte">Registrarte</string>
     <string name="bienvenida_ver_mapa"><u>Ver el mapa sin cuenta</u></string>
 
-    <!-- Mapa sin cuenta (provisional) -->
-    <string name="mapa_titulo">Mapa del aire</string>
-    <string name="mapa_texto">Aquí podrás ver el mapa de la calidad del aire de tu ciudad sin crear una cuenta. El mapa llega en su propia tarea.</string>
+    <!-- Mapa sin cuenta (T015): tarjeta para crear una cuenta o entrar -->
+    <string name="mapa_sin_cuenta_titulo">¿Quieres medir tu propio aire?</string>
+    <string name="mapa_sin_cuenta_texto">Con una cuenta puedes vincular tu sensor, ver tus mediciones y recibir alertas cuando el aire empeore.</string>
 
     <!-- Información (T009) -->
     <string name="info_titulo">Información</string>

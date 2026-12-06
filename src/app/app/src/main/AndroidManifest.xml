@@ -70,10 +70,6 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".MapaSinCuentaActivity"
-            android:exported="false" />
-
-        <activity
             android:name=".RegistroActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
@@ -111,7 +107,7 @@
             android:name=".SeleccionarUbicacionActivity"
             android:exported="false" />
 
-        <!-- Pantalla Mapa de la barra de navegación (T013) -->
+        <!-- Pantalla Mapa de la barra de navegación (T013) y mapa sin cuenta (T015) -->
         <activity
             android:name=".MapaActivity"
             android:exported="false" />

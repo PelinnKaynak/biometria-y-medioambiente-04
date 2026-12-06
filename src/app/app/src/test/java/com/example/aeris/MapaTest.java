@@ -4,6 +4,7 @@
 //              de cada contaminante y de la temperatura (EscalaMapa), lectura
 //              de GET /mediciones (MedicionMapa), medición más cercana y
 //              respuesta según el código del servidor (LogicaFakeMapa).
+//              T015: con cuenta o sin cuenta (ModoMapa).
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       05/12/2026
 // ---------------------------------------------------------------------------
@@ -208,5 +209,52 @@ public class MapaTest {
         LogicaFakeMapa.notificar(EscalaMapa.OZONO, 500, "", r2);
         assertEquals("error", r2.llamado);
         assertTrue(r2.mensaje.contains("500"));
+    }
+    // ---------------------------------------------------------------------
+    // T015 · Mapa sin cuenta (ModoMapa)
+    // ---------------------------------------------------------------------
+
+    @Test
+    public void desdeLaBienvenida_sinCuenta() {
+        assertSame(ModoMapa.SIN_CUENTA, ModoMapa.elegir(true, false));
+        assertSame(ModoMapa.SIN_CUENTA, ModoMapa.elegir(true, true));   // lo pide la bienvenida
+    }
+
+    @Test
+    public void desdeLaBarraConSesion_conCuenta() {
+        assertSame(ModoMapa.CON_CUENTA, ModoMapa.elegir(false, true));
+    }
+
+    @Test
+    public void sinSesionGuardada_siempreSinCuenta() {
+        assertSame(ModoMapa.SIN_CUENTA, ModoMapa.elegir(false, false));  // sesión caducada: sin barra
+    }
+
+    @Test
+    public void sinCuenta_sinBarraConVolverYAccesoACuenta() {
+        assertFalse(ModoMapa.SIN_CUENTA.muestraBarra());
+        assertTrue(ModoMapa.SIN_CUENTA.muestraVolver());
+        assertTrue(ModoMapa.SIN_CUENTA.muestraAccesoCuenta());
+    }
+
+    @Test
+    public void conCuenta_conBarraSinVolverNiAccesoACuenta() {
+        assertTrue(ModoMapa.CON_CUENTA.muestraBarra());
+        assertFalse(ModoMapa.CON_CUENTA.muestraVolver());
+        assertFalse(ModoMapa.CON_CUENTA.muestraAccesoCuenta());
+    }
+
+    @Test
+    public void sinCuenta_laPeticionNoLlevaDatosDelPortador() {
+        String url = LogicaFakeMapa.url(EscalaMapa.OZONO, 24);
+        assertTrue(url.endsWith("/mediciones?contaminante=O3&horas=24"));   // solo contaminante y horas
+        List<MedicionMapa> lista = MedicionMapa.listaDesdeJSON(
+                "[{\"id\":1,\"lat\":38.99,\"lon\":-0.16,\"valor\":80,\"unidad\":\"µg/m³\",\"tipo\":\"sensor\","
+                + "\"fecha\":\"2026-12-06T10:00:00.000Z\",\"idUsuario\":7,\"correo\":\"a@b.es\",\"numeroSerie\":\"092021010920\"}]");
+        assertEquals(1, lista.size());
+        for (java.lang.reflect.Field campo : MedicionMapa.class.getDeclaredFields()) {
+            String nombre = campo.getName().toLowerCase();
+            assertFalse(nombre, nombre.contains("usuario") || nombre.contains("correo") || nombre.contains("serie"));
+        }
     }
 }

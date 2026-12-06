@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Pantalla Mapa (Figma: «mapa»). Tarea T013 · H007, H008, H010, H014.
      Título, selector (contaminante / temperatura), mapa con un punto por sensor,
-     leyenda de niveles y «Tu zona ahora». La capa interpolada llega con T014. -->
+     leyenda de niveles y «Tu zona ahora». La capa interpolada llega con T014.
+     Sin cuenta (T015): sin la barra, con «volver» y con la tarjeta
+     «Registrarte / Iniciar sesión» (ModoMapa). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -28,13 +30,35 @@
             android:paddingEnd="20dp"
             android:paddingBottom="24dp">
 
-            <TextView
-                android:layout_width="wrap_content"
+            <!-- Título; sin cuenta lleva delante «volver» a la bienvenida -->
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/mapa_pantalla_titulo"
-                android:textColor="@color/texto_principal"
-                android:textSize="28sp"
-                android:textStyle="bold" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/botonVolverMapa"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="12dp"
+                    android:background="@drawable/fondo_boton_volver"
+                    android:clickable="true"
+                    android:contentDescription="@string/volver_descripcion"
+                    android:focusable="true"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_volver"
+                    android:visibility="gone"
+                    tools:visibility="visible" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mapa_pantalla_titulo"
+                    android:textColor="@color/texto_principal"
+                    android:textSize="28sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <!-- Selector: contaminante (abre la lista) y temperatura -->
             <LinearLayout
@@ -305,6 +329,64 @@
                     android:visibility="gone"
                     tools:text="Actualizado hoy a las 11:42"
                     tools:visibility="visible" />
+            </LinearLayout>
+
+            <!-- Sin cuenta: invitación a crear una cuenta o a entrar (T015) -->
+            <LinearLayout
+                android:id="@+id/accesoCuentaMapa"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/fondo_tarjeta"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mapa_sin_cuenta_titulo"
+                    android:textColor="@color/texto_principal"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:lineSpacingExtra="2dp"
+                    android:text="@string/mapa_sin_cuenta_texto"
+                    android:textColor="@color/texto_cuerpo"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/botonRegistrarteMapa"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/fondo_boton_principal"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:text="@string/bienvenida_registrarte"
+                    android:textColor="@color/blanco"
+                    android:textFontWeight="600"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/botonIniciarSesionMapa"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/fondo_boton_secundario"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:text="@string/bienvenida_iniciar_sesion"
+                    android:textColor="@color/violeta"
+                    android:textFontWeight="600"
+                    android:textSize="16sp" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

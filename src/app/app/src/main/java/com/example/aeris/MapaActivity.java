@@ -8,7 +8,10 @@
 //              ahora». Se abre centrada en la ubicación del usuario (o en
 //              Gandia si no la da) y se actualiza cada 5 minutos mientras se
 //              ve. La capa interpolada llega con T014.
-//              Diseño en doc/app_design.md. Tarea T013 · H007, H008, H010, H014.
+//              También es el mapa sin cuenta (T015): desde la bienvenida se
+//              abre sin la barra, con «volver» y con la tarjeta para
+//              registrarse o iniciar sesión (ModoMapa).
+//              Diseño en doc/app_design.md. Tarea T013, T015 · H007, H008, H010, H014.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       05/12/2026
 // Copyright:   (c) 2026 Equipo 04 - Proyecto Biometría y Medio Ambiente, EPSG-UPV
@@ -16,6 +19,8 @@
 package com.example.aeris;
 
 import android.annotation.SuppressLint;
+import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -69,6 +74,7 @@ public class MapaActivity extends AppCompatActivity {
     private final Handler temporizador = new Handler(Looper.getMainLooper());
     private final Runnable recargar = this::cargarMediciones;
 
+    private ModoMapa modo = ModoMapa.CON_CUENTA;
     private EscalaMapa escala = EscalaMapa.OZONO;
     private EscalaMapa ultimoContaminante = EscalaMapa.OZONO;
     private List<MedicionMapa> mediciones = new ArrayList<>();
@@ -89,6 +95,16 @@ public class MapaActivity extends AppCompatActivity {
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), this::alResponderUbicacion);
 
     // -----------------------------------------------------------------------
+    // contexto: Context --> intentSinCuenta() --x
+    // Intent <--
+    // What it does: the Intent that opens the map without an account (from
+    //               the welcome screen).
+    // -----------------------------------------------------------------------
+    public static Intent intentSinCuenta(Context contexto) {
+        return new Intent(contexto, MapaActivity.class).putExtra(ModoMapa.EXTRA_SIN_CUENTA, true);
+    }
+
+    // -----------------------------------------------------------------------
     // onCreate() -->       (lo llama Android al abrir la pantalla)
     // -----------------------------------------------------------------------
     @Override
@@ -97,7 +113,8 @@ public class MapaActivity extends AppCompatActivity {
         // OpenStreetMap bloquea (403) las apps sin un User-Agent que las identifique
         Configuration.getInstance().setUserAgentValue(MapaAvisoActivity.userAgent(this));
         setContentView(R.layout.activity_mapa);
-        BarraNavegacion.conectar(this, BarraNavegacion.Pestanya.MAPA);
+        modo = ModoMapa.elegir(getIntent().getBooleanExtra(ModoMapa.EXTRA_SIN_CUENTA, false), Sesion.haySesion(this));
+        prepararModo();
 
         chipContaminante = findViewById(R.id.chipContaminante);
         textoChipContaminante = findViewById(R.id.textoChipContaminante);
@@ -129,6 +146,27 @@ public class MapaActivity extends AppCompatActivity {
         } else {
             pedirUbicacion.launch(new String[] {
                     PermisosMedicion.UBICACION_PRECISA, PermisosMedicion.UBICACION_APROXIMADA });
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // prepararModo() -->
+    // What it does: with an account, the bottom bar with «Mapa» marked.
+    //               Without one, no bar: «volver» to the welcome screen and
+    //               the card to register or log in. The map is the same.
+    // -----------------------------------------------------------------------
+    private void prepararModo() {
+        findViewById(R.id.barraNavegacion).setVisibility(modo.muestraBarra() ? View.VISIBLE : View.GONE);
+        findViewById(R.id.botonVolverMapa).setVisibility(modo.muestraVolver() ? View.VISIBLE : View.GONE);
+        findViewById(R.id.accesoCuentaMapa).setVisibility(modo.muestraAccesoCuenta() ? View.VISIBLE : View.GONE);
+        if (modo.muestraBarra()) {
+            BarraNavegacion.conectar(this, BarraNavegacion.Pestanya.MAPA);
+        } else {
+            findViewById(R.id.botonVolverMapa).setOnClickListener(vista -> finish());
+            findViewById(R.id.botonRegistrarteMapa).setOnClickListener(vista ->
+                    startActivity(new Intent(this, RegistroActivity.class)));
+            findViewById(R.id.botonIniciarSesionMapa).setOnClickListener(vista ->
+                    startActivity(new Intent(this, LoginActivity.class)));
         }
     }
 
