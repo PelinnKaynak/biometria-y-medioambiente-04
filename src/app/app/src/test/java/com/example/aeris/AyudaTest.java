@@ -365,4 +365,54 @@ public class AyudaTest {
         LogicaFakeAyuda.notificarEnvio(503, "", otro);
         assertTrue(otro.unico().contains("503"));
     }
+
+    // ---- Avisos de respuestas a incidencias (T019) -------------------------
+
+    @Test
+    public void incidencia_leeRespuestaYFechaRespuesta() {
+        Incidencia conRespuesta = Incidencia.desdeJSON(JSON_INCIDENCIA);
+        assertNotNull(conRespuesta);
+        assertEquals("Reinícialo", conRespuesta.respuesta);
+        assertEquals(Instant.parse("2026-11-19T11:00:00Z").toEpochMilli(), conRespuesta.fechaRespuestaMs);
+        assertFalse(conRespuesta.claveAvisoRespuesta().isEmpty());
+
+        Incidencia sinRespuesta = Incidencia.desdeJSON("{\"idIncidencia\":8,\"tipo\":\"otra\","
+                + "\"asunto\":\"Duda\",\"estado\":\"abierta\",\"respuesta\":null}");
+        assertNotNull(sinRespuesta);
+        assertEquals("", sinRespuesta.respuesta);
+        assertEquals(0, sinRespuesta.fechaRespuestaMs);
+        assertEquals("", sinRespuesta.claveAvisoRespuesta());
+    }
+
+    @Test
+    public void avisosDeIncidencias_avisaSoloSiHayRespuestaYDetectaNuevas() {
+        Incidencia respondida = Incidencia.desdeJSON(JSON_INCIDENCIA);
+        Incidencia sinResponder = Incidencia.desdeJSON("{\"idIncidencia\":8,\"tipo\":\"cuenta\","
+                + "\"asunto\":\"Foto\",\"estado\":\"abierta\",\"respuesta\":null}");
+        List<Incidencia> lista = new ArrayList<>();
+        lista.add(respondida);
+        lista.add(sinResponder);
+
+        List<Aviso> avisos = Aviso.desdeIncidencias(lista);
+        assertEquals(1, avisos.size());
+
+        Aviso aviso = avisos.get(0);
+        assertEquals(Aviso.Tipo.RESPUESTA_INCIDENCIA, aviso.tipo);
+        assertTrue(aviso.esIncidencia());
+        assertEquals(7, aviso.incidencia.idIncidencia);
+        assertTrue(aviso.texto.contains("No conecta"));
+        assertTrue(aviso.texto.contains("Reinícialo"));
+
+        java.util.Set<String> leidos = new java.util.HashSet<>();
+        assertEquals(1, Aviso.cuantosSinLeer(avisos, leidos));
+        leidos.add(aviso.clave);
+        assertEquals(0, Aviso.cuantosSinLeer(avisos, leidos));
+
+        // Si el técnico vuelve a responder más tarde, la clave cambia y vuelve a avisar
+        Incidencia nuevaRespuesta = Incidencia.desdeJSON("{\"idIncidencia\":7,\"tipo\":\"sensor\","
+                + "\"asunto\":\"No conecta\",\"estado\":\"resuelta\",\"respuesta\":\"Ya está actualizado\","
+                + "\"fechaRespuesta\":\"2026-11-20T09:00:00.000Z\"}");
+        List<Aviso> nuevos = Aviso.desdeIncidencias(java.util.Collections.singletonList(nuevaRespuesta));
+        assertEquals(1, Aviso.cuantosSinLeer(nuevos, leidos));
+    }
 }

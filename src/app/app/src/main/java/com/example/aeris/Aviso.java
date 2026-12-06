@@ -28,7 +28,7 @@ import java.util.Set;
 public class Aviso {
 
     // Tipos de aviso
-    public enum Tipo { CONTAMINACION, BATERIA, DESCONECTADO }
+    public enum Tipo { CONTAMINACION, BATERIA, DESCONECTADO, RESPUESTA_INCIDENCIA }
 
     // A partir de aquí el ozono «ha superado el límite» (umbral de información, µg/m³)
     static final double UMBRAL_INFORMACION = 180;
@@ -41,6 +41,7 @@ public class Aviso {
     public final String zona;       // nombre de la zona (null si no se sabe)
     public final Double latitud;    // null si el aviso no tiene coordenadas
     public final Double longitud;
+    public final Incidencia incidencia;   // null si no es una respuesta a incidencia (T019)
 
     // -----------------------------------------------------------------------
     // tipo: Tipo, titulo: Text, texto: Text, momento: Z --> constructor()
@@ -66,6 +67,11 @@ public class Aviso {
     // -----------------------------------------------------------------------
     public Aviso(Tipo tipo, String titulo, String texto, long momento, String clave,
                  String zona, Double latitud, Double longitud) {
+        this(tipo, titulo, texto, momento, clave, zona, latitud, longitud, null);
+    }
+
+    public Aviso(Tipo tipo, String titulo, String texto, long momento, String clave,
+                 String zona, Double latitud, Double longitud, Incidencia incidencia) {
         this.tipo = tipo;
         this.titulo = titulo;
         this.texto = texto;
@@ -75,6 +81,38 @@ public class Aviso {
         this.zona = zona;
         this.latitud = validas ? latitud : null;
         this.longitud = validas ? longitud : null;
+        this.incidencia = incidencia;
+    }
+
+    // -----------------------------------------------------------------------
+    // esIncidencia() --x   B <--
+    // What it does: true if the notification comes from a technician reply
+    //               to an incidence, so tapping it opens IncidenciaActivity.
+    // -----------------------------------------------------------------------
+    public boolean esIncidencia() {
+        return incidencia != null;
+    }
+
+    // -----------------------------------------------------------------------
+    // incidencias: [Incidencia] --> desdeIncidencias() --x   [Aviso] <--
+    // What it does: creates one notification for each incidence that has a
+    //               reply from the support team, using a unique key per reply.
+    // -----------------------------------------------------------------------
+    public static List<Aviso> desdeIncidencias(List<Incidencia> incidencias) {
+        List<Aviso> avisos = new ArrayList<>();
+        if (incidencias == null) {
+            return avisos;
+        }
+        for (Incidencia item : incidencias) {
+            if (item == null || !item.tieneRespuesta) {
+                continue;
+            }
+            long momento = item.fechaRespuestaMs > 0 ? item.fechaRespuestaMs : item.fechaCreacionMs;
+            String texto = item.asunto + ": " + item.respuesta;
+            avisos.add(new Aviso(Tipo.RESPUESTA_INCIDENCIA, "Respuesta a tu incidencia",
+                    texto, momento, item.claveAvisoRespuesta(), null, null, null, item));
+        }
+        return avisos;
     }
 
     // -----------------------------------------------------------------------
