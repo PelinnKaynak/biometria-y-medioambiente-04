@@ -173,7 +173,7 @@
     <string name="barra_mapa">Mapa</string>
 
     <!-- Pantalla Mapa (T013) -->
-    <string name="mapa_titulo">Mapa</string>
+    <string name="mapa_pantalla_titulo">Mapa</string>
     <string name="mapa_temperatura">Temperatura</string>
     <string name="mapa_elegir_contaminante">Elegir el contaminante del mapa</string>
     <string name="mapa_descripcion">Mapa con las mediciones de los sensores</string>
