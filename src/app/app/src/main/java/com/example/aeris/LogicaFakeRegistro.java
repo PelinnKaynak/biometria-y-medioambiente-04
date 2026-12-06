@@ -26,6 +26,7 @@ public class LogicaFakeRegistro {
     //   emulador       -> http://10.0.2.2:8080 (el ordenador que ejecuta el emulador)
     //   teléfono real  -> http://<IPv4 del ordenador en la misma Wi-Fi>:8080
     static final String URL_SERVIDOR = BuildConfig.URL_SERVIDOR;
+    static final String URL_POLITICA_PRIVACIDAD = URL_SERVIDOR + "/privacidad.html";
 
     static final int CODIGO_CREADO = 201;
     static final int CODIGO_DATOS_NO_VALIDOS = 400;
@@ -59,17 +60,18 @@ public class LogicaFakeRegistro {
     }
 
     // -----------------------------------------------------------------------
-    // nombre: Text, apellidos: Text, correo: Text, contrasena: Text --> registrarUsuario() -->
+    // nombre: Text, apellidos: Text, correo: Text, contrasena: Text,
+    // privacidadAceptada: B --> registrarUsuario() -->
     // (misma firma que registrarUsuario() de la lógica de negocio del servidor)
     //
     // What it does: makes the JSON and sends it with POST /registrarUsuario.
     //               Calls registrado(), correoYaRegistrado() or error() at the end.
     // -----------------------------------------------------------------------
     public void registrarUsuario(String nombre, String apellidos, String correo, String contrasena,
-                                 final RespuestaRegistro respuesta) {
+                                 boolean privacidadAceptada, final RespuestaRegistro respuesta) {
         String cuerpo;
         try {
-            cuerpo = crearJSON(nombre, apellidos, correo, contrasena);
+            cuerpo = crearJSON(nombre, apellidos, correo, contrasena, privacidadAceptada);
         } catch (JSONException error) {
             respuesta.error("No se pudo preparar la petición.");
             return;
@@ -82,21 +84,34 @@ public class LogicaFakeRegistro {
                 (codigo, cuerpoRespuesta) -> notificarResultado(codigo, cuerpoRespuesta, respuesta));
     }
 
+    public void registrarUsuario(String nombre, String apellidos, String correo, String contrasena,
+                                 final RespuestaRegistro respuesta) {
+        registrarUsuario(nombre, apellidos, correo, contrasena, true, respuesta);
+    }
+
     // -----------------------------------------------------------------------
-    // nombre: Text, apellidos: Text, correo: Text, contrasena: Text --> crearJSON() --x
+    // nombre: Text, apellidos: Text, correo: Text, contrasena: Text,
+    // privacidadAceptada: B --> crearJSON() --x
     // Text <--
-    // What it does: builds {"nombre", "apellidos", "correo", "contrasena"}.
+    // What it does: builds {"nombre", "apellidos", "correo", "contrasena", "privacidadAceptada"}.
     //               The email is saved in lower case and without spaces.
     //               The password is sent as it is: the server encrypts it (T016).
     // -----------------------------------------------------------------------
-    static String crearJSON(String nombre, String apellidos, String correo, String contrasena)
+    static String crearJSON(String nombre, String apellidos, String correo, String contrasena,
+                            boolean privacidadAceptada)
             throws JSONException {
         JSONObject json = new JSONObject();
         json.put("nombre", nombre.trim());
         json.put("apellidos", apellidos.trim());
         json.put("correo", normalizarCorreo(correo));
         json.put("contrasena", contrasena);
+        json.put("privacidadAceptada", privacidadAceptada);
         return json.toString();
+    }
+
+    static String crearJSON(String nombre, String apellidos, String correo, String contrasena)
+            throws JSONException {
+        return crearJSON(nombre, apellidos, correo, contrasena, true);
     }
 
     // -----------------------------------------------------------------------

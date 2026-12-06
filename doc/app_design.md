@@ -28,9 +28,9 @@ MapaSinCuentaActivity:  onCreate()        (provisional)
 
 ---
 
-## 1. Registro de usuario (T002 · H001)
+## 1. Registro de usuario (T002 · H001 · T004)
 
-La pantalla de registro solo muestra datos y reacciona a los toques. Las comprobaciones están en `ValidadorRegistro` y la llamada al servidor en `LogicaFakeRegistro`, que ofrece la misma firma que `registrarUsuario()` de la lógica de negocio del servidor (`logica_design.md`).
+La pantalla de registro solo muestra datos y reacciona a los toques. Las comprobaciones están en `ValidadorRegistro` y la llamada al servidor en `LogicaFakeRegistro`, que ofrece la misma firma que `registrarUsuario()` de la lógica de negocio del servidor (`logica_design.md`). En T004 se añade la casilla obligatoria de aceptación de la política de privacidad, el enlace para consultarla y el envío de `privacidadAceptada` al servidor.
 
 ```text
 RegistroActivity --> ValidadorRegistro.validar()
@@ -44,7 +44,7 @@ RegistroActivity --> ValidadorRegistro.validar()
 ResultadoRegistro = { REGISTRADO, CORREO_YA_REGISTRADO, ERROR }
 
 ErroresFormulario = Lista<( campo: Text, mensaje: Text )>
-    campo ∈ { "nombre", "apellidos", "correo", "contrasena", "confirmacion" }
+    campo ∈ { "nombre", "apellidos", "correo", "contrasena", "confirmacion", "privacidad" }
 
 RespuestaREST = ( codigo: Z, cuerpo: Text )
 ```
@@ -64,6 +64,7 @@ RespuestaREST = ( codigo: Z, cuerpo: Text )
   correo: Text                      |
   contrasena: Text                  |
   confirmacion: Text                |
+  privacidadAceptada: B             |
   ErroresFormulario             <-- |
                                     |
                                     |    texto: Text --> estaVacio() --x
@@ -91,7 +92,7 @@ RespuestaREST = ( codigo: Z, cuerpo: Text )
                                     | CODIGO_CORREO_YA_REGISTRADO: Z
                                     |
                                     |
-                                    |    nombre: Text, apellidos: Text, correo: Text, contrasena: Text --> crearJSON() --x
+                                    |    nombre: Text, apellidos: Text, correo: Text, contrasena: Text, privacidadAceptada: B --> crearJSON() --x
                                     |    Text <--
                                     |
                                     |    codigo: Z --> interpretarCodigo() --x
@@ -107,6 +108,7 @@ RespuestaREST = ( codigo: Z, cuerpo: Text )
   apellidos: Text                   |
   correo: Text                      |
   contrasena: Text                  |
+  privacidadAceptada: B             |
                                     |
                                     -------------------------------------------------
 ```
@@ -125,6 +127,8 @@ RespuestaREST = ( codigo: Z, cuerpo: Text )
                                     |    campo: EditText, etiquetaError: TextView --> limpiarError() -->
                                     |
                                     |    enviando: B --> mostrarEnviando() -->
+                                    |
+                                    |    abrirPoliticaPrivacidad() -->
                                     |
                                     |    abrirVincularSensor() -->
                                     |

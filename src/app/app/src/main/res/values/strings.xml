@@ -17,6 +17,10 @@
     <string name="registro_ya_tienes_cuenta">¿Ya tienes cuenta?</string>
     <string name="registro_inicia_sesion"><u>Inicia sesión</u></string>
     <string name="registro_enviando">Creando la cuenta…</string>
+    <string name="registro_acepto_privacidad">He leído y acepto la política de privacidad</string>
+    <string name="registro_politica_privacidad">política de privacidad</string>
+    <string name="registro_privacidad_titulo">Política de privacidad</string>
+    <string name="registro_privacidad_sin_navegador">No se encontró un navegador para abrir la página. Puedes consultarla en %1$s</string>
 
     <!-- Vincular sensor (pantalla provisional hasta T005) -->
     <string name="vincular_titulo">Vincular sensor</string>
