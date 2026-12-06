@@ -94,7 +94,8 @@ test("restablecerContrasena() con 400 y campos marca la contraseña", async () =
 });
 
 describe("registrarUsuario()", () => {
-    const datos = { nombre: "Marta", apellidos: "Ribes", correo: "Marta@Correo.es", contrasena: "aeris2026" };
+    const datos = { nombre: "Marta", apellidos: "Ribes", correo: "Marta@Correo.es", contrasena: "aeris2026",
+        privacidadAceptada: true };
 
     test("hace POST /registrarUsuario y guarda la sesión", async () => {
         fetch.mockReturnValue(respuestaFalsa(201, { idUsuario: 9, token: "t9", rol: "portador", nombre: "Marta" }));
@@ -119,6 +120,13 @@ describe("registrarUsuario()", () => {
         const r = await new LogicaReal("").registrarUsuario(datos);
         expect(r).toMatchObject({ correcto: false, error: "La contraseña debe tener al menos 8 caracteres…",
             campos: ["contrasena"] });
+    });
+
+    test("con 400 por la privacidad marca la casilla y explica el motivo (T003)", async () => {
+        fetch.mockReturnValue(respuestaFalsa(400, { error: "Datos de registro no válidos", campos: ["privacidadAceptada"] }));
+        const r = await new LogicaReal("").registrarUsuario({ ...datos, privacidadAceptada: false });
+        expect(r).toMatchObject({ correcto: false, campos: ["privacidad"],
+            error: "Para crear la cuenta tienes que aceptar la política de privacidad" });
     });
 
     test("con 400 devuelve los campos que marca el servidor", async () => {

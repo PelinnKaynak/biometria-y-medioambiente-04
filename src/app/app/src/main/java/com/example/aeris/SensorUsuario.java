@@ -9,6 +9,7 @@ import java.time.format.DateTimeParseException;
 public final class SensorUsuario {
 
     static final long UMBRAL_CONEXION_MS = 24L * 60L * 60L * 1000L;
+    static final String TEXTO_SIN_DATO = "—";
 
     public final String nombre;
     public final String numeroSerie;
@@ -50,6 +51,15 @@ public final class SensorUsuario {
         } catch (JSONException | DateTimeParseException error) {
             return null;
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // --> textoBateria() --> Text
+    // What it does: what the screen shows as battery: «73 %», or «—» if the
+    //               server does not have the battery level yet (T017).
+    // -----------------------------------------------------------------------
+    public String textoBateria() {
+        return bateria == null ? TEXTO_SIN_DATO : bateria + " %";
     }
 
     public boolean estaConectado(long ahoraMs) {

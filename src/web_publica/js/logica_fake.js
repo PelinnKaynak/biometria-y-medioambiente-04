@@ -74,7 +74,8 @@ class LogicaFake {
   // datos: DatosRegistro --> registrarUsuario() -->
   //       r: ResultadoRegistro <--
   //
-  // DatosRegistro = ( nombre: Text, apellidos: Text, correo: Text, contrasena: Text )
+  // DatosRegistro = ( nombre: Text, apellidos: Text, correo: Text, contrasena: Text,
+  //                   privacidadAceptada: B )
   // ResultadoRegistro = ( correcto: B, usuario: Usuario, error: Text,
   //                       campos: [ Text ], correoRepetido: B )
   //
@@ -84,6 +85,11 @@ class LogicaFake {
   async registrarUsuario(datos) {
     await esperar(this.retardo_ms);
     const correo = datos.correo.trim().toLowerCase();
+    if (datos.privacidadAceptada !== true) {
+      return { correcto: false, usuario: null,
+        error: "Para crear la cuenta tienes que aceptar la política de privacidad",
+        campos: ["privacidad"], correoRepetido: false };
+    }
     if (this.usuarios.some(u => u.credenciales.correo === correo)) {
       return { correcto: false, usuario: null, error: "Ya hay una cuenta con ese correo",
         campos: ["correo"], correoRepetido: true };

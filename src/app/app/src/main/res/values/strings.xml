@@ -194,8 +194,6 @@
     <string name="mi_sensor_datos_titulo">Datos del sensor</string>
     <string name="mi_sensor_identificador">Identificador</string>
     <string name="mi_sensor_bateria">Batería</string>
-    <string name="mi_sensor_bateria_formato">%1$d %%</string>
-    <string name="mi_sensor_bateria_no_disponible">No disponible</string>
     <string name="mi_sensor_ultima_sincronizacion">Última sincronización</string>
     <string name="mi_sensor_sin_sincronizacion">Sin sincronización</string>
     <string name="mi_sensor_luz_titulo">Luz del sensor</string>

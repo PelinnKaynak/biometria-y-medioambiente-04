@@ -31,8 +31,8 @@ describe('Logica (incidencias)', function () {
 
     beforeEach(async function () {
         await vaciarTablas(logica.conexion);
-        pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
-        ana = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Aire2026!');
+        pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!', true);
+        ana = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Aire2026!', true);
         const [r] = await logica.conexion.execute(
             'INSERT INTO Sensores (numeroSerie, sensibilidad, correoCompra, idUsuario) VALUES (?, ?, ?, ?)',
             ['092021010920', -44.75, 'pkaynak@upv.edu.es', pelin.idUsuario]);
@@ -346,7 +346,7 @@ describe('Logica (incidencias)', function () {
         assert.ok(correos[0].texto.includes('Reinícialo con el botón'));
 
         // con estado indicado, se respeta; y un administrador también puede
-        const carla = await logica.registrarUsuario('Carla', 'Ruiz', 'carla@aeris.es', 'Aire2026!');
+        const carla = await logica.registrarUsuario('Carla', 'Ruiz', 'carla@aeris.es', 'Aire2026!', true);
         await hacerDelEquipo(carla.idUsuario, 'administrador');
         await incidencias.enviarMensaje(i.idIncidencia, carla.idUsuario, 'Pásate por el taller', 'en curso');
         assert.strictEqual(await estadoDe(i.idIncidencia), 'en curso');
@@ -380,7 +380,7 @@ describe('Logica (incidencias)', function () {
     it('quien no envió la incidencia ni es del equipo no puede leerla ni escribir en ella', async function () {
         const i = await incidencias.crear(pelin.idUsuario, 'otra', 'Asunto', 'Privado');
         await incidencias.enviarMensaje(i.idIncidencia, pelin.idUsuario, 'Un detalle');
-        const carla = await logica.registrarUsuario('Carla', 'Ruiz', 'carla@aeris.es', 'Aire2026!');
+        const carla = await logica.registrarUsuario('Carla', 'Ruiz', 'carla@aeris.es', 'Aire2026!', true);
         const noExiste = (e) => e.codigo === 'INCIDENCIA_NO_EXISTE';
 
         await assert.rejects(incidencias.listarMensajes(i.idIncidencia, carla.idUsuario), noExiste);

@@ -93,7 +93,7 @@ class LogicaReal {
   // datos: DatosRegistro --> registrarUsuario() -->
   //       r: ResultadoRegistro <--
   //
-  // POST /registrarUsuario { nombre, apellidos, correo, contrasena }
+  // POST /registrarUsuario { nombre, apellidos, correo, contrasena, privacidadAceptada }
   //   201 { idUsuario, token, rol, esAdministrador, esTecnico, esPortador, nombre }
   //   400 { error, campos } · 409 { error } (correo ya registrado)
   // --------------------------------------------------------
@@ -106,8 +106,13 @@ class LogicaReal {
     if (respuesta.status === 409) return fallo("Ya hay una cuenta con ese correo", ["correo"], true);
     if (respuesta.status === 400) {
       const cuerpo = await respuesta.json();
+      // El campo del servidor «privacidadAceptada» es la casilla «privacidad» de la web (T003)
+      const campos = (cuerpo.campos || []).map(c => c === "privacidadAceptada" ? "privacidad" : c);
+      if (campos.length === 1 && campos[0] === "privacidad") {
+        return fallo("Para crear la cuenta tienes que aceptar la política de privacidad", campos);
+      }
       // Si falla la contraseña, el servidor manda el texto de las normas (T001)
-      return fallo(cuerpo.mensajeContrasena || "Revisa los datos marcados", cuerpo.campos || []);
+      return fallo(cuerpo.mensajeContrasena || "Revisa los datos marcados", campos);
     }
     if (!respuesta.ok) return fallo("Ha habido un error. Inténtalo de nuevo");
 

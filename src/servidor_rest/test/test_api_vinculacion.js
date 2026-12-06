@@ -60,7 +60,7 @@ describe('API REST de vinculación del sensor', function () {
         await vaciarTablas(logica.conexion);
         await logica.conexion.execute('INSERT INTO Sensores (numeroSerie, sensibilidad, correoCompra) VALUES (?, ?, ?)',
             [SERIE, -44.75, 'pkaynak@upv.edu.es']);
-        token = (await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!')).token;
+        token = (await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!', true)).token;
     });
 
     after(async function () {
@@ -85,7 +85,7 @@ describe('API REST de vinculación del sensor', function () {
         assert.strictEqual((await peticion('POST', '/solicitarVinculacion', { numeroSerie: 'abc', sensibilidad: 1 })).codigo, 400);
         assert.strictEqual((await peticion('POST', '/solicitarVinculacion', { numeroSerie: '111111111111', sensibilidad: 1 })).codigo, 404);
 
-        const otra = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Aire2026!');
+        const otra = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Aire2026!', true);
         await logica.conexion.execute('UPDATE Sensores SET idUsuario = ?', [otra.idUsuario]);
         assert.strictEqual((await peticion('POST', '/solicitarVinculacion', { numeroSerie: SERIE, sensibilidad: 1 })).codigo, 409);
     });

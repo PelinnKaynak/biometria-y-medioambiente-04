@@ -56,11 +56,12 @@ const CODIGOS_HTTP = {
 // ---------------------------------------------------------------------------
 function cargarReglasREST(servidor, logica) {
 
-    // POST /registrarUsuario  { nombre, apellidos, correo, contrasena }
+    // POST /registrarUsuario  { nombre, apellidos, correo, contrasena, privacidadAceptada }
+    //   privacidadAceptada debe ser true (T003); si no, 400 con "privacidadAceptada" en campos
     //   201 { idUsuario, token, rol, nombre } · 400 { error, campos } · 409 { error }
     servidor.post('/registrarUsuario', envolver(async (peticion, respuesta) => {
-        const { nombre, apellidos, correo, contrasena } = peticion.body;
-        const sesion = await logica.registrarUsuario(nombre, apellidos, correo, contrasena);
+        const { nombre, apellidos, correo, contrasena, privacidadAceptada } = peticion.body;
+        const sesion = await logica.registrarUsuario(nombre, apellidos, correo, contrasena, privacidadAceptada);
         respuesta.status(201).json(sesion);
     }));
 
@@ -98,6 +99,27 @@ function cargarReglasREST(servidor, logica) {
     //   200 [ { idHuella, dispositivo, fechaAlta, ultimoUso } ] móviles con la huella activada · 401
     servidor.get('/huellas', requiereSesion(logica), envolver(async (peticion, respuesta) => {
         respuesta.status(200).json(await logica.huellas.listar(peticion.usuario.idUsuario));
+    }));
+
+    // GET /contaminantes  (pública, T010 · H021)
+    //   200 [ { codigo, nombre, formula, descripcion, fuentes, efectosSalud, efectosMedioambiente,
+    //           valorRecomendado, periodoRecomendado, maximoLegal, periodoMaximo, unidad, loMideAeris } ]
+    servidor.get('/contaminantes', envolver(async (peticion, respuesta) => {
+        respuesta.status(200).json(await logica.contaminantes.listar());
+    }));
+
+    // GET /umbralAlerta  (Authorization: Bearer <token>)  T010 · H015
+    //   200 { modo, valor, recomendado, maximo, unidad } · 401
+    servidor.get('/umbralAlerta', requiereSesion(logica), envolver(async (peticion, respuesta) => {
+        respuesta.status(200).json(await logica.contaminantes.obtenerUmbral(peticion.usuario.idUsuario));
+    }));
+
+    // POST /umbralAlerta  { modo: "recomendado" | "maximo" | "personalizado", valor? }  (Bearer)
+    //   "personalizado" necesita valor: número > 0 y no mayor que el máximo.
+    //   200 { modo, valor, recomendado, maximo, unidad } · 400 { error, campos: ["modo" | "valor"] } · 401
+    servidor.post('/umbralAlerta', requiereSesion(logica), envolver(async (peticion, respuesta) => {
+        const { modo, valor } = peticion.body || {};
+        respuesta.status(200).json(await logica.contaminantes.guardarUmbral(peticion.usuario.idUsuario, modo, valor));
     }));
 
     // GET /usuarioActual  (Authorization: Bearer <token>)

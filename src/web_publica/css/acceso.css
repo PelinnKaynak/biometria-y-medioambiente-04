@@ -317,6 +317,17 @@
 .normas-contrasena li { white-space: nowrap; }
 .normas-contrasena li.cumple { color: #2E7D5B; }
 
+.fila-privacidad {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 4px 0 14px;
+  font-size: 14px;
+}
+.fila-privacidad input { margin-top: 3px; flex: none; }
+.fila-privacidad label { margin: 0; font-weight: 500; }
+.fila-privacidad input.error { outline: 2px solid #B3261E; outline-offset: 1px; }
+
 .ayuda {
   margin: -4px 0 12px;
   color: var(--texto-suave);
