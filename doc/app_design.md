@@ -1029,9 +1029,9 @@ Quitar (Perfil)
 - **Cerrar sesión no quita la huella**, para poder entrar con ella la próxima vez. Se quita con el interruptor de Perfil. Si el usuario cambia su correo en «Editar mis datos», la huella sigue al correo nuevo (`Sesion.cambiarDatos()`).
 - Si el servidor responde que la huella ya no vale (contraseña cambiada o 30 días sin usarla), se borra del móvil, se oculta el botón y se muestra el mensaje del servidor.
 
-## 3i. Pantalla Mapa (T013 · H007, H008, H010, H014)
+## 3i. Pantalla Mapa (T013, T014, T015 · H007, H008, H010, H014, H022)
 
-Pantalla de Figma: «mapa». La página sigue el diseño (título, selector, mapa en una tarjeta redondeada, leyenda y «Tu zona ahora»); el mapa en sí es OpenStreetMap con osmdroid, como `MapaAvisoActivity`. La capa interpolada llega con T014. La misma pantalla es el mapa sin cuenta (T015).
+Pantalla de Figma: «mapa». La página sigue el diseño (título, selector, mapa en una tarjeta redondeada, leyenda y «Tu zona ahora»); el mapa en sí es OpenStreetMap con osmdroid, como `MapaAvisoActivity`. Debajo de los puntos va la capa interpolada (T014). La misma pantalla es el mapa sin cuenta (T015).
 
 ```text
 BarraNavegacion («Mapa») --> MapaActivity                                   (ModoMapa.CON_CUENTA)
@@ -1039,12 +1039,16 @@ BienvenidaActivity («Ver el mapa sin cuenta») --> MapaActivity.intentSinCuenta
 MapaActivity --> LogicaFakeMapa.obtenerMediciones(escala) --> PeticionarioREST --> GET /mediciones?contaminante=<codigo>&horas=24   (pública, T009)
              --> MedicionMapa.listaDesdeJSON() --> un punto por sensor, del color de EscalaMapa.nivel(valor)
              --> MedicionMapa.masCercana(ubicación, 2 km) --> «Tu zona ahora»
+             --> LogicaFakeMapa.obtenerInterpolado(escala, zona visible) --> GET /mapa/interpolado?contaminante=…&latMin=…&latMax=…&lngMin=…&lngMax=…&horas=24   (pública, T009)
+             --> MapaInterpolado.desdeJSON() --> CapaInterpolada (celdas de 10 m, solo a menos de 50 m de una medición)
 ```
 
 ### Clases (NUEVAS)
 
 - **`EscalaMapa`** (enum, sin Android, con tests): lo que se puede ver en el mapa —los seis contaminantes y la temperatura— con su código para el servidor, su nombre, su unidad y los límites de sus cuatro niveles. El ozono usa los de `NivelOzono` (100, 180, 240). Los demás: Bueno hasta el valor de la OMS, Moderado hasta el máximo legal, Malo hasta el umbral de alerta y Muy malo por encima. La temperatura: Frío (≤ 15 °C), Templado (≤ 25), Calor (≤ 32) y Mucho calor. `enTexto()` da el valor con su unidad («122 µg/m³», «0,4 mg/m³»).
 - **`MedicionMapa`** (sin Android, con tests): un punto de `GET /mediciones` (`id` de la medición, `lat`, `lon`, `valor`, `unidad`, `tipo`, `fecha`, `municipio`), sin ningún dato del portador. `listaDesdeJSON()` salta los puntos sin posición o valor válidos; `masCercana()` busca la medición más cercana a un punto (haversine, como `Mapa.js`); `fechaEnTexto()` y `actualizadaEnTexto()` dan la fecha en la zona horaria del móvil.
+- **`MapaInterpolado`** (sin Android, con tests, T014): la respuesta de `GET /mapa/interpolado` (`unidad`, `radioM`, `tamanoCeldaM` y las celdas `{lat, lon, valor}`, que son el centro de cada cuadrado). `desdeJSON()` salta las celdas sin posición o valor válidos; `altoGrados()` y `anchoGrados(lat)` dan el tamaño de una celda en grados con la misma rejilla que `Mapa.js` (111 320 m por grado; el ancho depende de la latitud para que sean cuadrados de 10 m); `celdaEn(lat, lon)` dice qué celda hay en un punto (`null` fuera de la zona coloreada); `zonaParaPedir()` ordena la zona visible y da `null` si un lado pasa de 0,5° (el servidor respondería 400).
+- **`CapaInterpolada`** (T014): `Overlay` de osmdroid que pinta cada celda como un rectángulo del color de su nivel con un 55 % de opacidad (al menos 1 px). Se añade antes que los puntos, así queda debajo de ellos.
 - **`LogicaFakeMapa`**: `obtenerMediciones(escala)` y `notificar()`: 200 → lista (vacía si no hay mediciones recientes); 0 → sin conexión; otro código → error. Para la temperatura, un 400 también cuenta como «todavía no hay mediciones», porque el servidor la aceptará cuando los sensores la envíen (T018).
 - **`ModoMapa`** (enum, sin Android, con tests, T015): `CON_CUENTA` o `SIN_CUENTA`. `elegir(pedidoSinCuenta, haySesion)` da `SIN_CUENTA` si lo pide la bienvenida (extra `mapaSinCuenta`) o si no hay sesión guardada; `muestraBarra()`, `muestraVolver()` y `muestraAccesoCuenta()` dicen qué partes se ven.
 - **`MapaActivity`**: la pantalla. `intentSinCuenta()` la abre sin cuenta. Sustituye a la pantalla provisional `MapaSinCuentaActivity`, que se borra.
@@ -1058,6 +1062,11 @@ MapaActivity --> LogicaFakeMapa.obtenerMediciones(escala) --> PeticionarioREST -
 - **Tu zona ahora:** la medición más cercana al usuario, a menos de 2 km, con el municipio, el valor, el nivel y cuándo se tomó. Sin ubicación o sin mediciones cerca, lo dice.
 - **Actualización:** se vuelven a pedir las mediciones al abrir la pantalla y cada 5 minutos mientras se ve.
 - **Sin cuenta (T015 · H007):** se ven los mismos puntos, leyenda, ficha, «Mi ubicación» y «Tu zona ahora» (la ubicación es la del móvil, no hace falta cuenta). `GET /mediciones` es pública y la app no envía el token, así que no hay ningún dato del portador. No sale la barra de navegación (sus pestañas necesitan cuenta): en su lugar, «volver» junto al título (vuelve a la bienvenida) y, debajo de «Tu zona ahora», la tarjeta «¿Quieres medir tu propio aire?» con «Registrarte» y «Iniciar sesión». Al entrar o registrarse se cierran la bienvenida y el mapa (`FLAG_ACTIVITY_CLEAR_TASK`). Funciona igual que el mapa sin cuenta de la web (T035).
+- **Capa interpolada (T014 · H014, H022):** colorea la zona alrededor de las mediciones con el valor que estima el servidor (inverso de la distancia al cuadrado con las mediciones a menos de 50 m, ya suavizadas y combinadas, T009). Más allá de 50 m de cualquier medición no se pinta nada. Usa los mismos colores que los puntos y cambia con el selector. Se pide la zona que se ve: al abrir el mapa, cuando deja de moverse o de hacer zoom (400 ms después), al cambiar de contaminante y cada 5 minutos con los puntos. Con el mapa muy lejos (zoom menor de 13) no se pide y no se pinta. Sin conexión se queda con las celdas que tenía. Para la temperatura el servidor todavía responde 400 (T018) y la capa sale vacía.
+- **Valor estimado:** al tocar la zona coloreada (fuera de un punto) se abre la misma ficha que la de un punto con «≈ 95 µg/m³ · Bueno», «Valor estimado (capa interpolada)» y «Calculado con las mediciones a menos de 50 m». Tocar un punto sigue abriendo la ficha de su medición.
+- **Mostrar u ocultar la capa:** botón redondo con el icono de las capas encima de «Mi ubicación». Violeta con el icono blanco cuando se ve; blanco con el icono violeta cuando está oculta. Debajo de la leyenda, mientras se ve, una nota explica que la zona coloreada es una estimación y que solo llega a 50 m de cada medición. Empieza visible.
+- **Igual que la web (T036):** misma ruta, mismos colores, mismo radio de 50 m, mismo valor estimado al pulsar y el mismo botón para mostrarla u ocultarla.
+- **Datos emulados para probar:** `src/bd/datos_emulados_mapa.sql` añade sensores `EMU-…` con mediciones de ozono de la última hora en Gandia y la playa (el sensor real está estropeado). Se borra con la parte final del mismo fichero.
 - `MapaAvisoActivity.userAgent()` pasa a ser estático para que lo usen las dos pantallas de mapa (OpenStreetMap bloquea las apps sin un User-Agent propio).
 
 ## 4. Aclaraciones del diseño

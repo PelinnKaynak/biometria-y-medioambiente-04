@@ -7,11 +7,13 @@
 //              botón «Mi ubicación», la ficha de cada punto y «Tu zona
 //              ahora». Se abre centrada en la ubicación del usuario (o en
 //              Gandia si no la da) y se actualiza cada 5 minutos mientras se
-//              ve. La capa interpolada llega con T014.
+//              ve. Debajo de los puntos, la capa interpolada (T014): la zona
+//              a menos de 50 m de una medición, coloreada con el valor que
+//              estima el servidor (GET /mapa/interpolado); se puede ocultar.
 //              También es el mapa sin cuenta (T015): desde la bienvenida se
 //              abre sin la barra, con «volver» y con la tarjeta para
 //              registrarse o iniciar sesión (ModoMapa).
-//              Diseño en doc/app_design.md. Tarea T013, T015 · H007, H008, H010, H014.
+//              Diseño en doc/app_design.md. Tarea T013, T014, T015 · H007, H008, H010, H014, H022.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       05/12/2026
 // Copyright:   (c) 2026 Equipo 04 - Proyecto Biometría y Medio Ambiente, EPSG-UPV
@@ -42,8 +44,13 @@ import androidx.core.content.ContextCompat;
 import androidx.core.widget.ImageViewCompat;
 
 import org.osmdroid.config.Configuration;
+import org.osmdroid.events.DelayedMapListener;
 import org.osmdroid.events.MapEventsReceiver;
+import org.osmdroid.events.MapListener;
+import org.osmdroid.events.ScrollEvent;
+import org.osmdroid.events.ZoomEvent;
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
+import org.osmdroid.util.BoundingBox;
 import org.osmdroid.util.GeoPoint;
 import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.MapEventsOverlay;
@@ -65,6 +72,8 @@ public class MapaActivity extends AppCompatActivity {
     static final double RADIO_ZONA_M = 2000;            // «Tu zona ahora»: la medición más cercana a menos de 2 km
     static final long CADA_5_MINUTOS_MS = 5 * 60 * 1000;
     static final int TAMANO_PUNTO_DP = 16;
+    static final double ZOOM_MINIMO_CAPA = 13.0;        // más lejos, las celdas de 10 m no se verían
+    static final long ESPERA_TRAS_MOVER_MS = 400;       // pide la capa cuando el mapa deja de moverse
 
     // Contaminantes del selector, en el orden de «Información»
     static final EscalaMapa[] CONTAMINANTES = {
@@ -80,6 +89,9 @@ public class MapaActivity extends AppCompatActivity {
     private List<MedicionMapa> mediciones = new ArrayList<>();
     private final List<Marker> puntos = new ArrayList<>();
     private boolean centradaEnElUsuario = false;
+    private CapaInterpolada capa;
+    private boolean capaVisible = true;
+    private int peticionCapa = 0;                       // solo vale la respuesta de la última petición
 
     private MapView mapa;
     private MyLocationNewOverlay miUbicacion;
@@ -87,7 +99,8 @@ public class MapaActivity extends AppCompatActivity {
     private TextView textoChipContaminante, chipTemperatura, avisoMapa, error;
     private TextView valorFicha, fechaFicha, origenFicha;
     private TextView tituloZona, valorZona, actualizadoZona;
-    private ImageView flechaChip;
+    private ImageView flechaChip, botonCapa;
+    private TextView notaCapa;
     private ProgressBar progreso;
 
     // Pide la ubicación al abrir el mapa; sin ella el mapa se queda en Gandia
@@ -131,16 +144,20 @@ public class MapaActivity extends AppCompatActivity {
         tituloZona = findViewById(R.id.tituloZonaMapa);
         valorZona = findViewById(R.id.valorZonaMapa);
         actualizadoZona = findViewById(R.id.actualizadoZonaMapa);
+        botonCapa = findViewById(R.id.botonCapaInterpolada);
+        notaCapa = findViewById(R.id.notaCapaMapa);
 
         chipContaminante.setOnClickListener(this::elegirContaminante);
         chipTemperatura.setOnClickListener(vista -> cambiarEscala(EscalaMapa.TEMPERATURA));
         findViewById(R.id.botonReintentarMapa).setOnClickListener(vista -> cargarMediciones());
         findViewById(R.id.botonMiUbicacion).setOnClickListener(vista -> irAMiUbicacion());
+        botonCapa.setOnClickListener(vista -> cambiarCapa());
         fichaMapa.setOnClickListener(vista -> fichaMapa.setVisibility(View.GONE));
 
         prepararMapa();
         pintarSelector();
         pintarLeyenda();
+        pintarBotonCapa();
         if (tieneUbicacion()) {
             activarMiUbicacion();
         } else {
@@ -174,8 +191,10 @@ public class MapaActivity extends AppCompatActivity {
     // prepararMapa() -->
     // What it does: OpenStreetMap tiles, zoom with two fingers, centred on
     //               Gandia until the user's location arrives. Touching the
-    //               map does not scroll the page, and a tap on an empty spot
-    //               closes the card of a point.
+    //               map does not scroll the page. A tap on the coloured zone
+    //               shows its estimated value; on an empty spot it closes the
+    //               card. The interpolated layer goes under the points and is
+    //               asked again when the map stops moving.
     // -----------------------------------------------------------------------
     @SuppressLint("ClickableViewAccessibility")
     private void prepararMapa() {
@@ -195,7 +214,13 @@ public class MapaActivity extends AppCompatActivity {
         mapa.getOverlays().add(new MapEventsOverlay(new MapEventsReceiver() {
             @Override
             public boolean singleTapConfirmedHelper(GeoPoint punto) {
-                fichaMapa.setVisibility(View.GONE);
+                MapaInterpolado.Celda celda = capaVisible
+                        ? capa.mapa().celdaEn(punto.getLatitude(), punto.getLongitude()) : null;
+                if (celda != null) {
+                    mostrarFichaEstimada(celda);
+                } else {
+                    fichaMapa.setVisibility(View.GONE);
+                }
                 return true;
             }
 
@@ -204,6 +229,22 @@ public class MapaActivity extends AppCompatActivity {
                 return false;
             }
         }));
+        capa = new CapaInterpolada(valor -> colorNivel(escala.nivel(valor)));
+        mapa.getOverlays().add(capa);                   // antes que los puntos: queda debajo
+        mapa.addMapListener(new DelayedMapListener(new MapListener() {
+            @Override
+            public boolean onScroll(ScrollEvent evento) {
+                cargarInterpolado();
+                return false;
+            }
+
+            @Override
+            public boolean onZoom(ZoomEvent evento) {
+                cargarInterpolado();
+                return false;
+            }
+        }, ESPERA_TRAS_MOVER_MS));
+        mapa.addOnFirstLayoutListener((vista, izquierda, arriba, derecha, abajo) -> cargarInterpolado());
     }
 
     // -----------------------------------------------------------------------
@@ -247,6 +288,7 @@ public class MapaActivity extends AppCompatActivity {
     private void cargarMediciones() {
         temporizador.removeCallbacks(recargar);
         progreso.setVisibility(View.VISIBLE);
+        cargarInterpolado();
         final EscalaMapa pedida = escala;
         logica.obtenerMediciones(pedida, new LogicaFakeMapa.Respuesta() {
             @Override
@@ -273,6 +315,92 @@ public class MapaActivity extends AppCompatActivity {
                 temporizador.postDelayed(recargar, CADA_5_MINUTOS_MS);
             }
         });
+    }
+
+    // -----------------------------------------------------------------------
+    // cargarInterpolado() -->
+    // What it does: GET /mapa/interpolado of the visible zone. With the layer
+    //               hidden it does nothing; with the map too far away (zoom
+    //               under 13 or a side over 0,5°) it clears the layer. Without
+    //               connection it keeps the cells it had (the points already
+    //               show the message).
+    // -----------------------------------------------------------------------
+    private void cargarInterpolado() {
+        if (capa == null || !capaVisible || isFinishing()) {
+            return;
+        }
+        final int peticion = ++peticionCapa;
+        BoundingBox caja = mapa.getBoundingBox();
+        MapaInterpolado.Zona zona = mapa.getZoomLevelDouble() < ZOOM_MINIMO_CAPA ? null
+                : MapaInterpolado.zonaParaPedir(caja.getLatSouth(), caja.getLatNorth(), caja.getLonWest(), caja.getLonEast());
+        if (zona == null) {
+            capa.cambiar(MapaInterpolado.vacio());
+            mapa.invalidate();
+            return;
+        }
+        final EscalaMapa pedida = escala;
+        logica.obtenerInterpolado(pedida, zona, new LogicaFakeMapa.RespuestaInterpolado() {
+            @Override
+            public void interpoladoObtenido(EscalaMapa escalaRespuesta, MapaInterpolado nuevo) {
+                if (isFinishing() || peticion != peticionCapa || escalaRespuesta != escala) {
+                    return;                             // ya se ha pedido otra zona u otra escala
+                }
+                capa.cambiar(nuevo);
+                mapa.invalidate();
+            }
+
+            @Override
+            public void error(String mensaje) {
+                // se queda con las celdas que tenía; el error ya lo enseñan los puntos
+            }
+        });
+    }
+
+    // -----------------------------------------------------------------------
+    // cambiarCapa() -->
+    // What it does: the button on the map shows or hides the interpolated
+    //               layer. Hidden, the map only has the points.
+    // -----------------------------------------------------------------------
+    private void cambiarCapa() {
+        capaVisible = !capaVisible;
+        capa.setEnabled(capaVisible);
+        pintarBotonCapa();
+        fichaMapa.setVisibility(View.GONE);
+        if (capaVisible) {
+            cargarInterpolado();
+        } else {
+            peticionCapa++;                             // descarta la respuesta que esté en camino
+        }
+        mapa.invalidate();
+    }
+
+    // -----------------------------------------------------------------------
+    // pintarBotonCapa() -->
+    // What it does: violet with a white icon when the layer is seen; white
+    //               with a violet icon when it is hidden. The note under the
+    //               legend only while it is seen.
+    // -----------------------------------------------------------------------
+    private void pintarBotonCapa() {
+        int blanco = ContextCompat.getColor(this, R.color.blanco);
+        int violeta = ContextCompat.getColor(this, R.color.violeta);
+        botonCapa.setBackgroundResource(capaVisible ? R.drawable.fondo_boton_capa_activo : R.drawable.fondo_boton_mi_ubicacion);
+        ImageViewCompat.setImageTintList(botonCapa, ColorStateList.valueOf(capaVisible ? blanco : violeta));
+        botonCapa.setContentDescription(getString(capaVisible ? R.string.mapa_ocultar_capa : R.string.mapa_mostrar_capa));
+        notaCapa.setVisibility(capaVisible ? View.VISIBLE : View.GONE);
+    }
+
+    // -----------------------------------------------------------------------
+    // celda: MapaInterpolado.Celda --> mostrarFichaEstimada() -->
+    // What it does: the card of the coloured zone: «≈ 95 µg/m³ · Bueno», that
+    //               it is an estimate and from how far the measurements are.
+    // -----------------------------------------------------------------------
+    private void mostrarFichaEstimada(MapaInterpolado.Celda celda) {
+        valorFicha.setText(getString(R.string.mapa_ficha_valor_estimado, escala.enTexto(celda.valor),
+                getString(nombreNivel(escala.nivel(celda.valor)))));
+        valorFicha.setTextColor(ContextCompat.getColor(this, R.color.texto_principal));
+        fechaFicha.setText(R.string.mapa_ficha_estimado);
+        origenFicha.setText(getString(R.string.mapa_ficha_estimado_origen, Math.round(capa.mapa().radioM)));
+        fichaMapa.setVisibility(View.VISIBLE);
     }
 
     // -----------------------------------------------------------------------
@@ -355,6 +483,7 @@ public class MapaActivity extends AppCompatActivity {
             ultimoContaminante = nueva;
         }
         mediciones = new ArrayList<>();
+        capa.cambiar(MapaInterpolado.vacio());          // los colores de la otra escala no sirven
         pintarSelector();
         pintarLeyenda();
         pintarPuntos();

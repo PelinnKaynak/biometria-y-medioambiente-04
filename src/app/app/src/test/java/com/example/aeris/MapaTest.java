@@ -5,6 +5,8 @@
 //              de GET /mediciones (MedicionMapa), medición más cercana y
 //              respuesta según el código del servidor (LogicaFakeMapa).
 //              T015: con cuenta o sin cuenta (ModoMapa).
+//              T014: capa interpolada (MapaInterpolado y
+//              LogicaFakeMapa.notificarInterpolado()).
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       05/12/2026
 // ---------------------------------------------------------------------------
@@ -256,5 +258,145 @@ public class MapaTest {
             String nombre = campo.getName().toLowerCase();
             assertFalse(nombre, nombre.contains("usuario") || nombre.contains("correo") || nombre.contains("serie"));
         }
+    }
+    // ---------------------------------------------------------------------
+    // T014 · Capa interpolada (MapaInterpolado)
+    // ---------------------------------------------------------------------
+
+    private static final String INTERPOLADO =
+            "{\"contaminante\":\"O3\",\"unidad\":\"µg/m³\",\"radioM\":50,\"tamanoCeldaM\":10,\"celdas\":["
+            + "{\"lat\":38.99695,\"lon\":-0.16645,\"valor\":95.5},"
+            + "{\"lat\":38.99704,\"lon\":-0.16645,\"valor\":190},"
+            + "{\"lat\":\"x\",\"lon\":-0.16645,\"valor\":80},"
+            + "{\"lat\":38.99704,\"lon\":-0.16645}]}";
+
+    private static class ApuntadoCapa implements LogicaFakeMapa.RespuestaInterpolado {
+        String llamado = "";
+        String mensaje = "";
+        MapaInterpolado mapa;
+        @Override public void interpoladoObtenido(EscalaMapa escala, MapaInterpolado mapa) {
+            llamado = "interpoladoObtenido"; this.mapa = mapa;
+        }
+        @Override public void error(String mensaje) { llamado = "error"; this.mensaje = mensaje; }
+    }
+
+    @Test
+    public void interpolado_leeLasCeldasYSaltaLasNoValidas() {
+        MapaInterpolado m = MapaInterpolado.desdeJSON(INTERPOLADO);
+        assertNotNull(m);
+        assertEquals(2, m.celdas.size());
+        assertEquals(50, m.radioM, 1e-9);
+        assertEquals(10, m.tamanoCeldaM, 1e-9);
+        assertEquals("µg/m³", m.unidad);
+        assertEquals(95.5, m.celdas.get(0).valor, 1e-9);
+        assertNull(MapaInterpolado.desdeJSON("[]"));
+        assertNull(MapaInterpolado.desdeJSON("no es json"));
+    }
+
+    @Test
+    public void interpolado_sinCeldas_mapaVacio() {
+        MapaInterpolado m = MapaInterpolado.desdeJSON(
+                "{\"contaminante\":\"O3\",\"unidad\":\"µg/m³\",\"radioM\":50,\"tamanoCeldaM\":10,\"celdas\":[]}");
+        assertNotNull(m);
+        assertTrue(m.celdas.isEmpty());
+        assertTrue(MapaInterpolado.vacio().celdas.isEmpty());
+    }
+
+    @Test
+    public void celdaEn_dentroDeUnaCelda_suValor() {
+        MapaInterpolado m = MapaInterpolado.desdeJSON(INTERPOLADO);
+        MapaInterpolado.Celda c = m.celdaEn(38.99697, -0.16643);     // a unos 2 m del centro
+        assertNotNull(c);
+        assertEquals(95.5, c.valor, 1e-9);
+        assertEquals(190, m.celdaEn(38.99706, -0.16646).valor, 1e-9);
+    }
+
+    @Test
+    public void celdaEn_fueraDeLaZonaColoreada_null() {
+        MapaInterpolado m = MapaInterpolado.desdeJSON(INTERPOLADO);
+        assertNull(m.celdaEn(38.99800, -0.16645));                   // unos 100 m más al norte
+        assertNull(m.celdaEn(38.99695, -0.16500));                   // unos 125 m más al este
+        assertNull(MapaInterpolado.vacio().celdaEn(38.99695, -0.16645));
+    }
+
+    @Test
+    public void celdas_sonCuadradosDe10Metros() {
+        MapaInterpolado m = MapaInterpolado.vacio();
+        double metrosAlto = m.altoGrados() * MapaInterpolado.METROS_POR_GRADO;
+        double metrosAncho = m.anchoGrados(39) * MapaInterpolado.METROS_POR_GRADO * Math.cos(Math.toRadians(39));
+        assertEquals(10, metrosAlto, 1e-6);
+        assertEquals(10, metrosAncho, 1e-6);
+        assertTrue(m.anchoGrados(39) > m.altoGrados());               // en Gandia un grado de longitud es más corto
+    }
+
+    @Test
+    public void zonaParaPedir_laZonaVisibleOrdenada() {
+        MapaInterpolado.Zona z = MapaInterpolado.zonaParaPedir(38.99, 39.01, -0.18, -0.15);
+        assertNotNull(z);
+        assertEquals(38.99, z.latMin, 1e-9);
+        assertEquals(39.01, z.latMax, 1e-9);
+        assertEquals(-0.18, z.lngMin, 1e-9);
+        assertEquals(-0.15, z.lngMax, 1e-9);
+        MapaInterpolado.Zona alReves = MapaInterpolado.zonaParaPedir(39.01, 38.99, -0.15, -0.18);
+        assertEquals(38.99, alReves.latMin, 1e-9);
+        assertEquals(-0.18, alReves.lngMin, 1e-9);
+    }
+
+    @Test
+    public void zonaParaPedir_demasiadoLejosOVacia_null() {
+        assertNull(MapaInterpolado.zonaParaPedir(38.5, 39.2, -0.2, -0.1));   // 0,7° de alto
+        assertNull(MapaInterpolado.zonaParaPedir(38.9, 39.0, -0.8, -0.1));   // 0,7° de ancho
+        assertNull(MapaInterpolado.zonaParaPedir(39.0, 39.0, -0.2, -0.1));   // sin alto
+        assertNotNull(MapaInterpolado.zonaParaPedir(38.8, 39.3, -0.4, 0.1)); // justo 0,5°
+    }
+
+    @Test
+    public void urlInterpolado_conPuntoDecimalYElCodigoCodificado() {
+        MapaInterpolado.Zona z = new MapaInterpolado.Zona(38.99, 39.01, -0.18, -0.15);
+        java.util.Locale antes = java.util.Locale.getDefault();
+        java.util.Locale.setDefault(new java.util.Locale("es", "ES"));    // en español la coma es decimal
+        try {
+            String url = LogicaFakeMapa.urlInterpolado(EscalaMapa.PM25, z, 24);
+            assertTrue(url, url.endsWith("/mapa/interpolado?contaminante=PM2.5&latMin=38.990000&latMax=39.010000"
+                    + "&lngMin=-0.180000&lngMax=-0.150000&horas=24"));
+        } finally {
+            java.util.Locale.setDefault(antes);
+        }
+    }
+
+    @Test
+    public void notificarInterpolado_200_celdas() {
+        ApuntadoCapa r = new ApuntadoCapa();
+        LogicaFakeMapa.notificarInterpolado(EscalaMapa.OZONO, 200, INTERPOLADO, r);
+        assertEquals("interpoladoObtenido", r.llamado);
+        assertEquals(2, r.mapa.celdas.size());
+
+        ApuntadoCapa malo = new ApuntadoCapa();
+        LogicaFakeMapa.notificarInterpolado(EscalaMapa.OZONO, 200, "[]", malo);
+        assertEquals("error", malo.llamado);
+    }
+
+    @Test
+    public void notificarInterpolado_temperaturaNoAceptada_sinCeldas() {
+        ApuntadoCapa r = new ApuntadoCapa();
+        LogicaFakeMapa.notificarInterpolado(EscalaMapa.TEMPERATURA, 400, "{\"error\":\"x\"}", r);
+        assertEquals("interpoladoObtenido", r.llamado);
+        assertTrue(r.mapa.celdas.isEmpty());
+
+        ApuntadoCapa r2 = new ApuntadoCapa();
+        LogicaFakeMapa.notificarInterpolado(EscalaMapa.OZONO, 400, "{\"error\":\"x\"}", r2);
+        assertEquals("error", r2.llamado);
+    }
+
+    @Test
+    public void notificarInterpolado_sinConexionUOtroCodigo_error() {
+        ApuntadoCapa r = new ApuntadoCapa();
+        LogicaFakeMapa.notificarInterpolado(EscalaMapa.OZONO, 0, "", r);
+        assertEquals(LogicaFakeMapa.MENSAJE_SIN_CONEXION, r.mensaje);
+
+        ApuntadoCapa r2 = new ApuntadoCapa();
+        LogicaFakeMapa.notificarInterpolado(EscalaMapa.OZONO, 503, "", r2);
+        assertEquals("error", r2.llamado);
+        assertTrue(r2.mensaje.contains("503"));
     }
 }

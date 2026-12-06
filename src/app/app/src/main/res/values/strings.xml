@@ -200,6 +200,13 @@
     <string name="mapa_temperatura_templada">Templado</string>
     <string name="mapa_temperatura_calor">Calor</string>
     <string name="mapa_temperatura_mucho_calor">Mucho calor</string>
+    <!-- Capa interpolada del mapa (T014) -->
+    <string name="mapa_mostrar_capa">Mostrar la capa interpolada</string>
+    <string name="mapa_ocultar_capa">Ocultar la capa interpolada</string>
+    <string name="mapa_nota_capa">La zona coloreada es una estimación hecha con las mediciones cercanas. Solo llega a 50 m de cada medición; más lejos no hay datos.</string>
+    <string name="mapa_ficha_valor_estimado">≈ %1$s · %2$s</string>
+    <string name="mapa_ficha_estimado">Valor estimado (capa interpolada)</string>
+    <string name="mapa_ficha_estimado_origen">Calculado con las mediciones a menos de %1$d m</string>
     <string name="barra_mis_datos">Mis datos</string>
     <string name="barra_info">Info</string>
     <string name="barra_perfil">Perfil</string>
