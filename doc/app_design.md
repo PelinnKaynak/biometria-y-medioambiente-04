@@ -13,12 +13,11 @@ BienvenidaActivity --(hay sesión guardada y GET /usuarioActual responde 200 o n
 BienvenidaActivity --(GET /usuarioActual responde 401: la contraseña cambió en otro dispositivo)--> Sesion.cerrar(), se queda en la bienvenida
 BienvenidaActivity --«Iniciar sesión»--> LoginActivity
                    --«Registrarte»----> RegistroActivity
-                   --«Ver el mapa sin cuenta»--> MapaSinCuentaActivity   (provisional hasta la tarea del mapa)
+                   --«Ver el mapa sin cuenta»--> MapaActivity sin cuenta (T015, sección 3i)
 ```
 
 ```text
 BienvenidaActivity:     onCreate(), comprobarSesion(), abrirInicio()
-MapaSinCuentaActivity:  onCreate()        (provisional)
 ```
 
 - Arriba, degradado `verde_suave → fondo` (`fondo_bienvenida.xml`) con el logo; abajo, título, texto y botones, como en Figma.
@@ -1032,10 +1031,11 @@ Quitar (Perfil)
 
 ## 3i. Pantalla Mapa (T013 · H007, H008, H010, H014)
 
-Pantalla de Figma: «mapa». La página sigue el diseño (título, selector, mapa en una tarjeta redondeada, leyenda y «Tu zona ahora»); el mapa en sí es OpenStreetMap con osmdroid, como `MapaAvisoActivity`. La capa interpolada llega con T014 y el mapa sin cuenta con T015.
+Pantalla de Figma: «mapa». La página sigue el diseño (título, selector, mapa en una tarjeta redondeada, leyenda y «Tu zona ahora»); el mapa en sí es OpenStreetMap con osmdroid, como `MapaAvisoActivity`. La capa interpolada llega con T014. La misma pantalla es el mapa sin cuenta (T015).
 
 ```text
-BarraNavegacion («Mapa») --> MapaActivity
+BarraNavegacion («Mapa») --> MapaActivity                                   (ModoMapa.CON_CUENTA)
+BienvenidaActivity («Ver el mapa sin cuenta») --> MapaActivity.intentSinCuenta()  (ModoMapa.SIN_CUENTA)
 MapaActivity --> LogicaFakeMapa.obtenerMediciones(escala) --> PeticionarioREST --> GET /mediciones?contaminante=<codigo>&horas=24   (pública, T009)
              --> MedicionMapa.listaDesdeJSON() --> un punto por sensor, del color de EscalaMapa.nivel(valor)
              --> MedicionMapa.masCercana(ubicación, 2 km) --> «Tu zona ahora»
@@ -1046,7 +1046,8 @@ MapaActivity --> LogicaFakeMapa.obtenerMediciones(escala) --> PeticionarioREST -
 - **`EscalaMapa`** (enum, sin Android, con tests): lo que se puede ver en el mapa —los seis contaminantes y la temperatura— con su código para el servidor, su nombre, su unidad y los límites de sus cuatro niveles. El ozono usa los de `NivelOzono` (100, 180, 240). Los demás: Bueno hasta el valor de la OMS, Moderado hasta el máximo legal, Malo hasta el umbral de alerta y Muy malo por encima. La temperatura: Frío (≤ 15 °C), Templado (≤ 25), Calor (≤ 32) y Mucho calor. `enTexto()` da el valor con su unidad («122 µg/m³», «0,4 mg/m³»).
 - **`MedicionMapa`** (sin Android, con tests): un punto de `GET /mediciones` (`id` de la medición, `lat`, `lon`, `valor`, `unidad`, `tipo`, `fecha`, `municipio`), sin ningún dato del portador. `listaDesdeJSON()` salta los puntos sin posición o valor válidos; `masCercana()` busca la medición más cercana a un punto (haversine, como `Mapa.js`); `fechaEnTexto()` y `actualizadaEnTexto()` dan la fecha en la zona horaria del móvil.
 - **`LogicaFakeMapa`**: `obtenerMediciones(escala)` y `notificar()`: 200 → lista (vacía si no hay mediciones recientes); 0 → sin conexión; otro código → error. Para la temperatura, un 400 también cuenta como «todavía no hay mediciones», porque el servidor la aceptará cuando los sensores la envíen (T018).
-- **`MapaActivity`**: la pantalla.
+- **`ModoMapa`** (enum, sin Android, con tests, T015): `CON_CUENTA` o `SIN_CUENTA`. `elegir(pedidoSinCuenta, haySesion)` da `SIN_CUENTA` si lo pide la bienvenida (extra `mapaSinCuenta`) o si no hay sesión guardada; `muestraBarra()`, `muestraVolver()` y `muestraAccesoCuenta()` dicen qué partes se ven.
+- **`MapaActivity`**: la pantalla. `intentSinCuenta()` la abre sin cuenta. Sustituye a la pantalla provisional `MapaSinCuentaActivity`, que se borra.
 
 ### Qué se ve
 
@@ -1056,6 +1057,7 @@ MapaActivity --> LogicaFakeMapa.obtenerMediciones(escala) --> PeticionarioREST -
 - **Sin conexión:** el mensaje y «Reintentar» debajo del mapa; la app no se cierra y conserva los puntos que tenía.
 - **Tu zona ahora:** la medición más cercana al usuario, a menos de 2 km, con el municipio, el valor, el nivel y cuándo se tomó. Sin ubicación o sin mediciones cerca, lo dice.
 - **Actualización:** se vuelven a pedir las mediciones al abrir la pantalla y cada 5 minutos mientras se ve.
+- **Sin cuenta (T015 · H007):** se ven los mismos puntos, leyenda, ficha, «Mi ubicación» y «Tu zona ahora» (la ubicación es la del móvil, no hace falta cuenta). `GET /mediciones` es pública y la app no envía el token, así que no hay ningún dato del portador. No sale la barra de navegación (sus pestañas necesitan cuenta): en su lugar, «volver» junto al título (vuelve a la bienvenida) y, debajo de «Tu zona ahora», la tarjeta «¿Quieres medir tu propio aire?» con «Registrarte» y «Iniciar sesión». Al entrar o registrarse se cierran la bienvenida y el mapa (`FLAG_ACTIVITY_CLEAR_TASK`). Funciona igual que el mapa sin cuenta de la web (T035).
 - `MapaAvisoActivity.userAgent()` pasa a ser estático para que lo usen las dos pantallas de mapa (OpenStreetMap bloquea las apps sin un User-Agent propio).
 
 ## 4. Aclaraciones del diseño
