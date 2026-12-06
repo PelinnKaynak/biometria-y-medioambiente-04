@@ -247,6 +247,30 @@
     </style>
 
     <!-- Forma de círculo para la foto de perfil (ShapeableImageView) -->
+    <!-- Leyenda del mapa (T013): punto de color y nombre del nivel -->
+    <style name="AERIS.MapaLeyendaItem" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+
+    <style name="AERIS.MapaLeyendaPunto" parent="">
+        <item name="android:layout_width">12dp</item>
+        <item name="android:layout_height">12dp</item>
+        <item name="android:background">@drawable/fondo_punto_nivel</item>
+    </style>
+
+    <style name="AERIS.MapaLeyendaTexto" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">5dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/texto_principal</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+
     <style name="AERIS.FormaCirculo" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">50%</item>

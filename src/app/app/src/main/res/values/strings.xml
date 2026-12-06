@@ -175,6 +175,31 @@
     <!-- Barra de navegación inferior (T010) -->
     <string name="barra_inicio">Inicio</string>
     <string name="barra_mapa">Mapa</string>
+
+    <!-- Pantalla Mapa (T013) -->
+    <string name="mapa_pantalla_titulo">Mapa</string>
+    <string name="mapa_temperatura">Temperatura</string>
+    <string name="mapa_elegir_contaminante">Elegir el contaminante del mapa</string>
+    <string name="mapa_descripcion">Mapa con las mediciones de los sensores</string>
+    <string name="mapa_mi_ubicacion">Centrar el mapa en mi ubicación</string>
+    <string name="mapa_sin_datos">No hay mediciones de %1$s en las últimas 24 horas.</string>
+    <string name="mapa_sin_temperatura">Todavía no hay mediciones de temperatura de los sensores.</string>
+    <string name="mapa_sin_ubicacion_mapa">No se sabe dónde estás. Activa la ubicación del móvil.</string>
+    <string name="mapa_ficha_valor">%1$s · %2$s</string>
+    <string name="mapa_ficha_ciudadano">Sensor ciudadano</string>
+    <string name="mapa_ficha_oficial">Estación oficial</string>
+    <string name="mapa_ficha_origen">%1$s · %2$s</string>
+    <string name="mapa_zona_titulo">Tu zona ahora · %1$s</string>
+    <string name="mapa_zona_titulo_sin_nombre">Tu zona ahora</string>
+    <string name="mapa_zona_valor">%1$s: %2$s · %3$s</string>
+    <string name="mapa_zona_actualizado">Actualizado %1$s</string>
+    <string name="mapa_zona_lejos">No hay mediciones a menos de 2 km de ti.</string>
+    <string name="mapa_zona_sin_ubicacion">Activa la ubicación para ver el aire de tu zona.</string>
+    <string name="mapa_zona_cargando">Buscando tu ubicación…</string>
+    <string name="mapa_temperatura_fria">Frío</string>
+    <string name="mapa_temperatura_templada">Templado</string>
+    <string name="mapa_temperatura_calor">Calor</string>
+    <string name="mapa_temperatura_mucho_calor">Mucho calor</string>
     <string name="barra_mis_datos">Mis datos</string>
     <string name="barra_info">Info</string>
     <string name="barra_perfil">Perfil</string>

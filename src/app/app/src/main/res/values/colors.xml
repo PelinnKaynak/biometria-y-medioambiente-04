@@ -48,6 +48,11 @@
     <color name="nivel_moderado">#E2B33F</color>
     <color name="nivel_malo">#D9645F</color>
     <color name="nivel_muy_malo">#8E2F55</color>
+    <!-- Escala de la temperatura en el mapa (T013) -->
+    <color name="temperatura_frio">#4A7FC9</color>
+    <color name="temperatura_templada">#5BAA8C</color>
+    <color name="temperatura_calor">#E5A13B</color>
+    <color name="temperatura_mucho_calor">#D2504B</color>
     <!-- Inicio (T006): aviso de medición antigua -->
     <color name="aviso_fondo">#FDF5E1</color>
     <color name="aviso_texto">#8A6512</color>
