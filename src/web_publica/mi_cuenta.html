@@ -25,6 +25,39 @@
     </nav>
 
     <div class="usuario-cabecera">
+        <!-- Campana de avisos (T028): número de avisos sin leer y panel con la lista -->
+        <div class="avisos-cabecera">
+            <button id="boton-avisos" type="button" class="boton-avisos" aria-label="Avisos"
+                    aria-haspopup="dialog" aria-expanded="false" aria-controls="panel-avisos">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" stroke="currentColor" stroke-width="2"
+                          stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" stroke="currentColor" stroke-width="2"
+                          stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span id="insignia-avisos" class="insignia-avisos oculto"></span>
+            </button>
+            <section id="panel-avisos" class="panel-avisos oculto" role="dialog" aria-labelledby="titulo-avisos" tabindex="-1">
+                <div class="cabecera-avisos">
+                    <div>
+                        <h2 id="titulo-avisos">Avisos</h2>
+                        <p id="resumen-avisos" class="resumen-avisos"></p>
+                    </div>
+                    <div class="acciones-avisos">
+                        <button id="marcar-leidos" type="button" class="marcar-leidos">Marcar todos como leídos</button>
+                        <button id="cerrar-avisos" type="button" class="cerrar-avisos" aria-label="Cerrar los avisos">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <ol id="lista-avisos" class="lista-avisos"></ol>
+                <p id="sin-avisos" class="sin-avisos oculto">No tienes avisos. Te avisaremos cuando el ozono supere tu umbral.</p>
+                <p id="error-avisos" class="aviso-error oculto" role="alert"></p>
+                <p class="nota-avisos">Te avisamos cuando el ozono supera tu umbral (180 µg/m³) donde estás o en tus lugares. El umbral se cambia desde la app.</p>
+            </section>
+        </div>
         <span id="avatar" class="avatar" aria-hidden="true"></span>
         <span id="nombre-cabecera" class="nombre-cabecera"></span>
         <a href="login.html" class="salir" data-salir>Salir</a>
@@ -34,6 +67,7 @@
         </button>
     </div>
 </header>
+<div id="velo-avisos" class="velo-avisos oculto"></div>
 
 <main class="contenido-cuenta">
 
@@ -303,6 +337,7 @@
 <script src="js/configuracion.js"></script>
 <script src="js/validacion.js"></script>
 <script src="js/roles.js"></script>
+<script src="js/avisos_cuenta.js"></script>
 <script src="js/mi_cuenta.js"></script>
 </body>
 </html>

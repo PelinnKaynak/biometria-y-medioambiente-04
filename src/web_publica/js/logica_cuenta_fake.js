@@ -51,6 +51,7 @@ class LogicaCuentaFake {
         this.estadoForzado = estadoForzado;
         this.correosOcupados = ["admin@aeris.es"];
         this.datosEditados = null;
+        this.avisos = crearAvisosPrueba(ahora);
     }
 
     // --------------------------------------------------------
@@ -281,6 +282,50 @@ class LogicaCuentaFake {
         guardarEnSesion({ nombre: this.datosEditados.nombre, correo });
         return { correcto: true, perfil: { ...this.datosEditados }, error: "", campos: [] };
     }
+
+    // --------------------------------------------------------
+    // obtenerAvisos() --> r: ResultadoAvisos <--                       (T028)
+    //
+    // ResultadoAvisos = ( correcto: B, avisos: [ Aviso ], error: Text, sinSesion: B )
+    // Aviso = ( idAviso: N, tipo: "personal" | "lugar", contaminante: Text,
+    //           valor: R, unidad: Text, zona: Text, latitud: R, longitud: R,
+    //           fechaCreacion: Text, leido: B )
+    // Como GET /avisos, con «leido» (que dará la T012).
+    // --------------------------------------------------------
+    async obtenerAvisos() {
+        await esperarCuenta(this.retardo_ms);
+        if (!this.usuarioActual()) return { correcto: false, avisos: [], error: "No has iniciado sesión", sinSesion: true };
+        return { correcto: true, avisos: this.avisos.map(a => ({ ...a })), error: "", sinSesion: false };
+    }
+
+    // --------------------------------------------------------
+    // ids: [ N ] --> marcarAvisosLeidos() --> r: ( correcto: B, error: Text, pendiente: B ) <--   (T028)
+    // --------------------------------------------------------
+    async marcarAvisosLeidos(ids) {
+        await esperarCuenta(this.retardo_ms);
+        for (const aviso of this.avisos) if (ids.includes(aviso.idAviso)) aviso.leido = true;
+        return { correcto: true, error: "", pendiente: false };
+    }
+}
+
+// --------------------------------------------------------
+// ahora: Fecha --> crearAvisosPrueba() --> [ Aviso ]                     (T028)
+//
+// Los mismos avisos que el diseño «Mi cuenta · avisos» de Figma:
+// dos sin leer y dos leídos, de la zona del usuario y de sus lugares.
+// --------------------------------------------------------
+function crearAvisosPrueba(ahora) {
+    const hace = minutos => new Date(ahora.getTime() - minutos * 60000).toISOString();
+    return [
+        { idAviso: 14, tipo: "personal", contaminante: "O3", valor: 214, unidad: "µg/m³", zona: "38.96812, -0.17941",
+            latitud: 38.96812, longitud: -0.17941, fechaCreacion: hace(50), leido: false },
+        { idAviso: 13, tipo: "lugar", contaminante: "O3", valor: 164, unidad: "µg/m³", zona: "Trabajo (Campus de Gandia)",
+            latitud: 38.99592, longitud: -0.16597, fechaCreacion: hace(200), leido: false },
+        { idAviso: 12, tipo: "lugar", contaminante: "O3", valor: 196, unidad: "µg/m³", zona: "Casa (Benimaclet, Valencia)",
+            latitud: 39.48667, longitud: -0.35861, fechaCreacion: hace(60 * 19), leido: true },
+        { idAviso: 11, tipo: "personal", contaminante: "O3", valor: 248, unidad: "µg/m³", zona: "39.46210, -0.32390",
+            latitud: 39.4621, longitud: -0.3239, fechaCreacion: hace(60 * 24 * 4), leido: true }
+    ];
 }
 
 // --------------------------------------------------------

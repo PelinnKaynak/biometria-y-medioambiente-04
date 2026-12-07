@@ -648,6 +648,8 @@ async function iniciarMiCuenta() {
     conectarCabecera(logica, irA);
     const estado = await cargarCuenta(logica, irA);
     if (!estado) return;
+    // Campana de avisos (avisos_cuenta.js, T028)
+    if (typeof conectarAvisos === "function") conectarAvisos(logica, irA);
 
     for (const boton of document.querySelectorAll("[data-periodo]")) {
         boton.addEventListener("click", () => cambiarPeriodo(logica, boton.dataset.periodo));

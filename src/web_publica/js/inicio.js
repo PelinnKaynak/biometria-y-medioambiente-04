@@ -327,6 +327,39 @@ function conectarMenus() {
 // --------------------------------------------------------
 // --> crearMapa() --> ( mapa: MapaLeaflet, capas: Capas ) | null
 // --------------------------------------------------------
+// --------------------------------------------------------
+// busqueda: Text --> puntoDelEnlace() --> ( lat: R, lon: R, texto: Text ) | null     (T028)
+//
+// Los avisos de Mi cuenta abren el mapa con ?lat=..&lon=..&aviso=..
+// para enseñar dónde fue. Si las coordenadas no son válidas, no hay
+// punto y el mapa se abre como siempre.
+// --------------------------------------------------------
+function puntoDelEnlace(busqueda) {
+    const parametros = new URLSearchParams(busqueda || "");
+    if (!parametros.has("lat") || !parametros.has("lon")) return null;
+    const lat = Number(parametros.get("lat"));
+    const lon = Number(parametros.get("lon"));
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+    const texto = (parametros.get("aviso") || "").trim().slice(0, 200);
+    return { lat, lon, texto };
+}
+
+// --------------------------------------------------------
+// mapa: L.Map, punto: ( lat, lon, texto ) --> marcarPuntoAviso()      (T028)
+// Centra el mapa en el punto y lo marca. El texto va como texto, no como HTML.
+// --------------------------------------------------------
+function marcarPuntoAviso(mapa, punto) {
+    mapa.setView([punto.lat, punto.lon], 15);
+    const marca = L.circleMarker([punto.lat, punto.lon], {
+        radius: 12, color: "#432E60", weight: 3, fillColor: "#D9636B", fillOpacity: 0.85
+    }).addTo(mapa);
+    if (punto.texto) {
+        const contenido = document.createElement("span");
+        contenido.textContent = punto.texto;
+        marca.bindPopup(contenido).openPopup();
+    }
+}
+
 function crearMapa() {
     if (typeof L === "undefined") return null;
     const mapa = L.map("mapa", { zoomControl: false, scrollWheelZoom: false, minZoom: ZOOM_MINIMO })
@@ -372,12 +405,17 @@ async function iniciarPaginaInicio() {
     $i("campo-buscar").addEventListener("change", () => buscar(estado, $i("campo-buscar").value, irAPunto));
 
     await cambiarContaminante(logica, estado, "O3", pintar);
+
+    // Si se viene de un aviso de Mi cuenta, se enseña dónde fue (T028)
+    const punto = puntoDelEnlace(window.location.search);
+    if (creado && punto) marcarPuntoAviso(creado.mapa, punto);
 }
 
 if (typeof module !== "undefined") {
     module.exports = {
         nivelContaminante, distanciaKm, medicionMasCercana, normalizar, buscarMunicipio, listaMunicipios,
         textoActualizado, accesoCabecera, filtrarPorTipo, pintarZona, cambiarContaminante, buscar, pintarCabecera,
+        puntoDelEnlace,
         ZONA_POR_DEFECTO, ZOOM_INICIAL, ZOOM_MINIMO, LIMITES_NIVEL, NIVELES
     };
 } else {

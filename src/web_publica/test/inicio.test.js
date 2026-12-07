@@ -197,3 +197,20 @@ describe("menú de la página del mapa", () => {
         expect(document.querySelector('#menu-inicio a[href="index.html#planes"]')).not.toBeNull();
     });
 });
+describe("puntoDelEnlace() (T028)", () => {
+    test("lee lat, lon y el texto del aviso", () => {
+        expect(inicio.puntoDelEnlace("?lat=38.96812&lon=-0.17941&aviso=Ozono+alto+en+tu+zona"))
+            .toEqual({ lat: 38.96812, lon: -0.17941, texto: "Ozono alto en tu zona" });
+    });
+
+    test("sin coordenadas o con coordenadas imposibles no hay punto", () => {
+        expect(inicio.puntoDelEnlace("")).toBeNull();
+        expect(inicio.puntoDelEnlace("?lat=39")).toBeNull();
+        expect(inicio.puntoDelEnlace("?lat=abc&lon=1")).toBeNull();
+        expect(inicio.puntoDelEnlace("?lat=95&lon=1")).toBeNull();
+    });
+
+    test("el texto se recorta a 200 caracteres", () => {
+        expect(inicio.puntoDelEnlace("?lat=1&lon=1&aviso=" + "a".repeat(300)).texto).toHaveLength(200);
+    });
+});

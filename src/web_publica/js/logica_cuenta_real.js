@@ -13,11 +13,18 @@
 //   GET  /miExposicion?periodo=mes     medias diarias de ozono
 //   GET  /estadoVinculacion            estado de la vinculación del sensor (T005)
 //   POST /reenviarCorreoVinculacion    vuelve a mandar el correo al comprador (T005)
+// Avisos de la campana (T028):
+//   GET  /avisos                 ya existe (T020); cada aviso traerá «leido» con la T012
+//   POST /marcarAvisosLeidos     propuesta para la T012: { ids: [ N ] } --> 204
 // Mientras T024 no exista, el servidor responde 404 y la
 // página muestra que todavía no hay datos del sensor.
 // ------------------------------------------------------------
 
 const sesionCuenta = typeof module !== "undefined" ? require("./logica_cuenta_fake") : window;
+
+// GET /avisos da como mucho 100 por llamada; se piden hasta 10 páginas
+const AVISOS_POR_PAGINA = 100;
+const PAGINAS_AVISOS_MAXIMAS = 10;
 
 class LogicaCuentaReal {
 
@@ -226,6 +233,49 @@ class LogicaCuentaReal {
         const perfil = await respuesta.json();
         sesionCuenta.guardarEnSesion({ nombre: perfil.nombre, correo: perfil.correo });
         return { correcto: true, perfil, error: "", campos: [] };
+    }
+
+    // --------------------------------------------------------
+    // obtenerAvisos() --> r: ResultadoAvisos <--                       (T028)
+    //
+    // GET /avisos?desdeId=N  200 [ Aviso ] (como mucho 100, del más
+    // antiguo al más nuevo) · 401
+    // Pide página tras página (desdeId = el mayor idAviso recibido)
+    // mientras lleguen llenas, como la app, para no quedarse solo con
+    // los más antiguos. Mientras la T012 no añada «leido», todos
+    // llegan como no leídos.
+    // --------------------------------------------------------
+    async obtenerAvisos() {
+        const fallo = (error, sinSesion = false) => ({ correcto: false, avisos: [], error, sinSesion });
+        const avisos = [];
+        let desdeId = 0;
+        for (let pagina = 0; pagina < PAGINAS_AVISOS_MAXIMAS; pagina++) {
+            const respuesta = await this.pedir("/avisos?desdeId=" + desdeId);
+            if (respuesta === null) return fallo("No se puede conectar con el servidor");
+            if (respuesta.status === 401) return fallo("Tu sesión ha caducado. Vuelve a iniciar sesión", true);
+            if (!respuesta.ok) return fallo("No se han podido cargar tus avisos");
+            const lista = await respuesta.json();
+            avisos.push(...lista.map(a => ({ ...a, leido: a.leido === true || a.leido === 1 })));
+            if (lista.length < AVISOS_POR_PAGINA) break;
+            desdeId = Math.max(...lista.map(a => a.idAviso));
+        }
+        return { correcto: true, avisos, error: "", sinSesion: false };
+    }
+
+    // --------------------------------------------------------
+    // ids: [ N ] --> marcarAvisosLeidos() --> r: ( correcto: B, error: Text, pendiente: B ) <--   (T028)
+    //
+    // POST /marcarAvisosLeidos { ids }  204 · 400 · 401
+    // Si el servidor todavía no tiene la ruta (404, falta la T012),
+    // devuelve pendiente: true y la página los marca solo en pantalla.
+    // --------------------------------------------------------
+    async marcarAvisosLeidos(ids) {
+        const respuesta = await this.pedir("/marcarAvisosLeidos", "POST", { ids });
+        if (respuesta === null) return { correcto: false, error: "No se puede conectar con el servidor", pendiente: false };
+        if (respuesta.status === 404) return { correcto: false, error: "", pendiente: true };
+        if (respuesta.status === 401) return { correcto: false, error: "Tu sesión ha caducado. Vuelve a iniciar sesión", pendiente: false };
+        if (!respuesta.ok) return { correcto: false, error: "No se han podido marcar como leídos", pendiente: false };
+        return { correcto: true, error: "", pendiente: false };
     }
 }
 
