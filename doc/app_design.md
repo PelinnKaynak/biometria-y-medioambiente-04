@@ -1058,6 +1058,47 @@ MapaActivity --> LogicaFakeMapa.obtenerMediciones(escala) --> PeticionarioREST -
 - **Actualización:** se vuelven a pedir las mediciones al abrir la pantalla y cada 5 minutos mientras se ve.
 - `MapaAvisoActivity.userAgent()` pasa a ser estático para que lo usen las dos pantallas de mapa (OpenStreetMap bloquea las apps sin un User-Agent propio).
 
+## 3i. Pantalla Umbral de alerta (T022 · H015)
+
+Se abre desde la fila «Umbral de alerta» de `PerfilActivity`. Permite elegir a partir de qué valor de ozono (µg/m³) el usuario recibe las alertas: el valor recomendado por la OMS, el máximo permitido legal o un valor personalizado.
+
+```text
+PerfilActivity --(fila «Umbral de alerta»)--> UmbralAlertaActivity
+UmbralAlertaActivity --(«Guardar»)--> ValidadorUmbral.validar() --> UmbralAlerta.guardar()
+InicioActivity --(aviso local)--> Aviso.calcular(..., UmbralAlerta.leerValor())
+```
+
+### Tipos
+
+```text
+ModoUmbral = { RECOMENDADO, MAXIMO_PERMITIDO, PERSONALIZADO }
+
+ConfiguracionUmbral = ( modo: ModoUmbral, valor: R )
+```
+
+### Clases
+
+```text
+UmbralAlerta          VALOR_RECOMENDADO = 100 · VALOR_MAXIMO_PERMITIDO = 180
+                      MIN_PERSONALIZADO = 1 · MAX_PERSONALIZADO = 500
+                      valorPara(modo, personalizado) --x R <--
+                      leer(contexto) --x ConfiguracionUmbral <--
+                      guardar(contexto, modo, valorPersonalizado) -->
+
+ValidadorUmbral       validar(texto: Text) --x Text | null <--
+                      parsear(texto: Text) --x R | null <--
+
+UmbralAlertaActivity  onCreate(), seleccionarModo(), pulsarGuardar()
+```
+
+### Qué se ve
+
+- **Tres opciones seleccionables:**
+  1. **Valor recomendado (`100 µg/m³`):** etiqueta en verde (`fondo_aviso_ok` / `verde_ok`) y explicación de la guía OMS (media de 8 horas para proteger la salud).
+  2. **Máximo permitido (`180 µg/m³`):** etiqueta en amarillo (`fondo_aviso_espera` / `espera_texto`) y explicación del umbral de información de la normativa europea.
+  3. **Personalizado:** campo numérico en µg/m³ (acepta valores entre `1` y `500`), con validación inmediata al guardar y mensaje de error debajo si está vacío o fuera de rango.
+- Al volver a entrar en la pantalla aparece marcada la opción y el valor guardados en `SharedPreferences` (por cuenta de usuario, por defecto «Máximo permitido» = `180 µg/m³`).
+
 ## 4. Aclaraciones del diseño
 
 - **Petición REST:** `POST /registrarUsuario` con el cuerpo `{"nombre": ..., "apellidos": ..., "correo": ..., "contrasena": ...}`. Respuestas: `201` cuenta creada, `409` el correo ya tiene cuenta, `400` datos incorrectos, `500` error del servidor. Si no hay conexión el código es `0`.
