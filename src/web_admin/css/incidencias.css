@@ -63,7 +63,7 @@
 .fila-etiquetas {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 8px;
     width: 100%;
 }
@@ -80,6 +80,19 @@
 .etiqueta-estado.abierta { background: rgba(217, 99, 107, 0.14); color: var(--malo-texto); }
 .etiqueta-estado.en-curso { background: rgba(227, 179, 65, 0.2); color: var(--moderado-texto); }
 .etiqueta-estado.resuelta { background: rgba(78, 156, 131, 0.14); color: var(--bueno-texto); }
+
+/* El estado, a la derecha; «Sin responder» junto al tipo (T025) */
+.fila-etiquetas .etiqueta-estado { margin-left: auto; }
+
+/* Lo último lo ha escrito el usuario y falta contestarle (T025) */
+.etiqueta-sin-responder {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--morado);
+    color: var(--blanco);
+    font-size: 12px;
+    font-weight: 600;
+}
 
 .asunto-lista {
     width: 100%;
@@ -100,14 +113,7 @@
     margin-bottom: 14px;
 }
 
-.detalle-incidencia h2 { overflow-wrap: anywhere; }
-.descripcion-incidencia {
-    margin: 14px 0 22px;
-    color: var(--texto-suave);
-    line-height: 1.55;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
+.detalle-incidencia h2 { margin-bottom: 18px; overflow-wrap: anywhere; }
 
 .datos-incidencia {
     display: grid;
@@ -116,8 +122,7 @@
     margin-bottom: 18px;
 }
 
-.datos-incidencia section,
-.respuesta-actual {
+.datos-incidencia section {
     min-width: 0;
     padding: 14px;
     border: 1px solid var(--borde);
@@ -125,29 +130,27 @@
     background: #FAFAFC;
 }
 
-.datos-incidencia h3,
-.respuesta-actual h3,
-.formulario-respuesta h3 {
+.datos-incidencia h3 {
     margin: 0 0 8px;
     font-size: 15px;
 }
 
-.datos-incidencia p,
-.respuesta-actual p { margin: 3px 0; overflow-wrap: anywhere; }
+.datos-incidencia p { margin: 3px 0; overflow-wrap: anywhere; }
 .texto-secundario { color: var(--texto-gris); font-size: 13px; }
-.respuesta-actual { margin-bottom: 20px; }
-.respuesta-actual p { line-height: 1.5; white-space: pre-wrap; }
 
-/* Conversación de la incidencia (T043) */
-.conversacion { margin-bottom: 20px; }
+/* Conversación de la incidencia (T043, T025): si es larga, se baja dentro de la caja */
+.conversacion { margin-bottom: 16px; }
 .conversacion h3 { margin: 0 0 10px; font-size: 15px; }
+.numero-mensajes { color: var(--texto-gris); font-weight: 400; }
 
 .lista-mensajes {
     display: flex;
     flex-direction: column;
     gap: 10px;
+    max-height: 440px;
     margin: 0;
-    padding: 0;
+    padding: 2px 4px 2px 0;
+    overflow-y: auto;
     list-style: none;
 }
 
@@ -183,10 +186,20 @@
 }
 
 .formulario-respuesta label { font-size: 14px; font-weight: 500; }
-.formulario-respuesta select.campo { height: 42px; padding: 0 12px; }
-.formulario-respuesta textarea.campo { resize: vertical; min-height: 100px; }
-.ayuda-respuesta { margin: 0 0 6px; color: var(--texto-gris); font-size: 13px; line-height: 1.4; }
-.formulario-respuesta .boton { align-self: flex-start; padding: 11px 20px; }
+.formulario-respuesta select.campo { width: auto; height: 42px; padding: 0 12px; }
+.formulario-respuesta textarea.campo { resize: vertical; min-height: 84px; }
+.ayuda-respuesta { margin: 0; color: var(--texto-gris); font-size: 13px; line-height: 1.4; }
+
+/* Estado a la izquierda y «Enviar mensaje» a la derecha (T025) */
+.pie-respuesta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.campo-estado { display: flex; align-items: center; gap: 10px; }
+.formulario-respuesta .boton { padding: 11px 20px; }
 .formulario-respuesta .boton:disabled { opacity: 0.6; cursor: wait; }
 
 @media (max-width: 900px) {
@@ -203,5 +216,7 @@
     .cabecera-incidencias-lista { padding: 15px 16px; }
     .boton-incidencia { padding: 14px 16px; }
     .mensaje { max-width: 100%; }
+    .pie-respuesta { flex-direction: column; align-items: stretch; }
+    .campo-estado { justify-content: space-between; }
     .formulario-respuesta .boton { width: 100%; }
 }

@@ -1,5 +1,7 @@
 // ------------------------------------------------------------
 // incidencias.js · gestión de incidencias del panel (T044)
+// Conversación completa con el usuario y mensajes tantas veces
+// como haga falta (T043, T025)
 // ------------------------------------------------------------
 
 const enNodeIncidencias = typeof module !== "undefined" && module.exports;
@@ -65,6 +67,13 @@ function crearBotonIncidencia(incidencia, seleccionada) {
     estado.className = "etiqueta-estado " + claseEstado(incidencia.estado);
     estado.textContent = ESTADOS_INCIDENCIA[incidencia.estado] || incidencia.estado;
     etiquetas.append(tipo, estado);
+    // Lo último lo ha escrito el usuario y nadie le ha contestado (T025)
+    if (incidencia.esperaRespuesta) {
+        const sinResponder = document.createElement("span");
+        sinResponder.className = "etiqueta-sin-responder";
+        sinResponder.textContent = "Sin responder";
+        etiquetas.insertBefore(sinResponder, estado);
+    }
 
     const asunto = document.createElement("span");
     asunto.className = "asunto-lista";
@@ -135,7 +144,6 @@ function pintarDetalleIncidencia(incidencia) {
     estado.textContent = ESTADOS_INCIDENCIA[incidencia.estado] || incidencia.estado;
     estado.className = "etiqueta-estado " + claseEstado(incidencia.estado);
     document.getElementById("asunto-incidencia").textContent = incidencia.asunto;
-    document.getElementById("descripcion-incidencia").textContent = incidencia.descripcion;
     document.getElementById("usuario-incidencia").textContent =
         [incidencia.usuario.nombre, incidencia.usuario.apellidos].filter(Boolean).join(" ");
     document.getElementById("correo-incidencia").textContent = incidencia.usuario.correo || "Sin correo";
@@ -151,15 +159,53 @@ function pintarDetalleIncidencia(incidencia) {
         ? "Última conexión: " + formatearFechaIncidencia(sensor.ultimaConexion)
         : "Última conexión: —";
 
-    // La conversación llega aparte (cargarConversacion): hasta entonces no se enseña ni la
-    // conversación ni la última respuesta, para que no parpadee una y luego la otra
-    document.getElementById("respuesta-actual-panel").classList.add("oculto");
-    document.getElementById("respuesta-actual").textContent = incidencia.respuesta || "";
-    document.getElementById("conversacion-panel").classList.add("oculto");
-    document.getElementById("lista-mensajes").replaceChildren();
+    // El resto de la conversación llega aparte (pintarConversacion); mientras tanto ya se
+    // ve lo que envió el usuario, que es su primer mensaje
+    document.getElementById("lista-mensajes").replaceChildren(crearMensajeIncidencia(mensajeInicial(incidencia)));
+    document.getElementById("numero-mensajes").textContent = "";
+    document.getElementById("error-conversacion").classList.add("oculto");
     document.getElementById("nuevo-estado").value = incidencia.estado;
     document.getElementById("texto-respuesta").value = "";
     document.getElementById("error-respuesta").classList.add("oculto");
+    actualizarBotonEnviar();
+}
+
+// ------------------------------------------------------------
+// incidencia: IncidenciaGestion --> mensajeInicial() --> Mensaje      (T025)
+// Lo que escribió el usuario al enviar la incidencia, como primer
+// mensaje de la conversación (el servidor no lo repite en la lista).
+// ------------------------------------------------------------
+function mensajeInicial(incidencia) {
+    return {
+        idMensaje: "inicial", texto: incidencia.descripcion, fecha: incidencia.fechaCreacion,
+        delUsuario: true, autor: { nombre: incidencia.usuario && incidencia.usuario.nombre, rol: "ciudadano" }
+    };
+}
+
+// ------------------------------------------------------------
+// incidencia: IncidenciaGestion --> respuestaAnterior() --> Mensaje   (T025)
+// La última respuesta guardada en la incidencia, para las de antes de
+// la conversación o si la conversación no se puede cargar.
+// ------------------------------------------------------------
+function respuestaAnterior(incidencia) {
+    return {
+        idMensaje: "respuesta", texto: incidencia.respuesta, fecha: incidencia.fechaRespuesta,
+        delUsuario: false, autor: incidencia.responsable
+    };
+}
+
+// ------------------------------------------------------------
+// actualizarBotonEnviar()                                         (T025)
+// «Enviar mensaje» si hay algo escrito; «Guardar estado» si solo se
+// ha cambiado el estado.
+// ------------------------------------------------------------
+function actualizarBotonEnviar() {
+    const incidencia = pantallaIncidencias.incidencias.find(
+        item => item.idIncidencia === pantallaIncidencias.idSeleccionada);
+    const hayTexto = document.getElementById("texto-respuesta").value.trim().length > 0;
+    const cambiaEstado = Boolean(incidencia) && document.getElementById("nuevo-estado").value !== incidencia.estado;
+    document.getElementById("boton-guardar-respuesta").textContent =
+        !hayTexto && cambiaEstado ? "Guardar estado" : "Enviar mensaje";
 }
 
 async function cargarDetalleIncidencia(logica, idIncidencia) {
@@ -220,31 +266,28 @@ function crearMensajeIncidencia(mensaje) {
 }
 
 // ------------------------------------------------------------
-// resultado: ResultadoMensajes, incidencia: IncidenciaGestion --> pintarConversacion()   (T043)
+// resultado: ResultadoMensajes, incidencia: IncidenciaGestion --> pintarConversacion()   (T043, T025)
 //
-// Enseña la conversación debajo de lo que escribió el usuario (la descripción es el
-// primer mensaje). Como la conversación ya incluye las respuestas del equipo, no se
-// repite «Respuesta enviada»; solo se enseña esa si no hay conversación (no se pudo
-// cargar o es una incidencia anterior a la conversación).
+// La conversación entera, de la más antigua a la más nueva: primero lo que
+// envió el usuario y después todos los mensajes. Si la incidencia es de antes
+// de la conversación (tiene respuesta pero ningún mensaje) o la conversación
+// no se puede cargar, se enseña al menos la última respuesta del equipo.
+// Baja hasta el último mensaje.
 // ------------------------------------------------------------
 function pintarConversacion(resultado, incidencia) {
-    const panel = document.getElementById("conversacion-panel");
     const lista = document.getElementById("lista-mensajes");
     const error = document.getElementById("error-conversacion");
-    const respuestaPanel = document.getElementById("respuesta-actual-panel");
-    lista.replaceChildren();
-    error.classList.add("oculto");
-
-    if (!resultado.correcto) {
-        error.textContent = "No se ha podido cargar la conversación: " + resultado.error;
-        error.classList.remove("oculto");
-        panel.classList.remove("oculto");
-        respuestaPanel.classList.toggle("oculto", !incidencia.respuesta);
-        return;
+    const mensajes = [mensajeInicial(incidencia)];
+    if (resultado.correcto) mensajes.push(...resultado.mensajes);
+    if ((!resultado.correcto || resultado.mensajes.length === 0) && incidencia.respuesta) {
+        mensajes.push(respuestaAnterior(incidencia));
     }
-    for (const mensaje of resultado.mensajes) lista.appendChild(crearMensajeIncidencia(mensaje));
-    panel.classList.toggle("oculto", resultado.mensajes.length === 0);
-    respuestaPanel.classList.toggle("oculto", resultado.mensajes.length > 0 || !incidencia.respuesta);
+    lista.replaceChildren(...mensajes.map(crearMensajeIncidencia));
+    document.getElementById("numero-mensajes").textContent = "(" + mensajes.length + ")";
+
+    error.classList.toggle("oculto", resultado.correcto);
+    error.textContent = resultado.correcto ? "" : "No se ha podido cargar la conversación: " + resultado.error;
+    lista.scrollTop = lista.scrollHeight;
 }
 
 async function enviarRespuestaIncidencia(evento, logica) {
@@ -257,7 +300,7 @@ async function enviarRespuestaIncidencia(evento, logica) {
         item => item.idIncidencia === pantallaIncidencias.idSeleccionada);
     if (!incidencia) return;
     if (!respuesta && estado === incidencia.estado) {
-        error.textContent = "Escribe una respuesta o cambia el estado antes de guardar.";
+        error.textContent = "Escribe un mensaje o cambia el estado antes de guardar.";
         error.classList.remove("oculto");
         return;
     }
@@ -274,12 +317,15 @@ async function enviarRespuestaIncidencia(evento, logica) {
         return;
     }
 
+    // Se vuelve a cargar todo (la lista, por si cambia el estado y deja de ser
+    // «Sin responder», y la conversación con el mensaje nuevo) y se deja listo
+    // para escribir otro mensaje
     await cargarIncidencias(logica);
     await comunIncidencias.actualizarContadorIncidencias(logica);
     mostrarAvisoIncidencias("aviso-ok", respuesta
         ? (resultado.modoDemo
-            ? "Respuesta guardada en datos de prueba; no se envió correo."
-            : "La respuesta se guardó en Ayuda y se envió por correo.")
+            ? "Mensaje guardado en datos de prueba; no se envió correo."
+            : "Mensaje enviado. También le llega por correo.")
         : "Se actualizó el estado de la incidencia.");
 }
 
@@ -295,8 +341,18 @@ function iniciarPantallaIncidencias() {
         const boton = evento.target.closest(".boton-incidencia");
         if (boton) cargarDetalleIncidencia(logica, Number(boton.dataset.id));
     });
-    document.getElementById("formulario-respuesta").addEventListener("submit", evento => {
+    const formulario = document.getElementById("formulario-respuesta");
+    formulario.addEventListener("submit", evento => {
         enviarRespuestaIncidencia(evento, logica);
+    });
+    document.getElementById("texto-respuesta").addEventListener("input", actualizarBotonEnviar);
+    document.getElementById("nuevo-estado").addEventListener("change", actualizarBotonEnviar);
+    // Ctrl + Enter (o Cmd + Enter) envía el mensaje
+    document.getElementById("texto-respuesta").addEventListener("keydown", evento => {
+        if (evento.key === "Enter" && (evento.ctrlKey || evento.metaKey)) {
+            evento.preventDefault();
+            formulario.requestSubmit();
+        }
     });
     cargarIncidencias(logica);
 }
@@ -306,7 +362,8 @@ if (enNodeIncidencias) {
         pantallaIncidencias, formatearFechaIncidencia, crearBotonIncidencia,
         pintarListaIncidencias, cargarIncidencias, cargarDetalleIncidencia,
         pintarDetalleIncidencia, enviarRespuestaIncidencia, claseEstado,
-        etiquetaAutorMensaje, crearMensajeIncidencia, pintarConversacion
+        etiquetaAutorMensaje, crearMensajeIncidencia, pintarConversacion,
+        mensajeInicial, respuestaAnterior, actualizarBotonEnviar
     };
 } else {
     document.addEventListener("DOMContentLoaded", iniciarPantallaIncidencias);

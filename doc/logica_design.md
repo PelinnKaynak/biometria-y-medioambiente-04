@@ -257,6 +257,7 @@ ErrorLogica    = ( codigo: Texto, mensaje: Texto, campos: Lista<Texto> )
                          --> incidencias.responder() --> IncidenciaGestion       | DATOS_NO_VALIDOS, INCIDENCIA_NO_EXISTE
   Incidencia = ( idIncidencia, tipo, asunto, descripcion, estado, respuesta, responsable ( nombre, rol ) | null, fechaCreacion, fechaRespuesta, sensor | null )
   IncidenciaGestion = Incidencia + usuario ( idUsuario, nombre, apellidos, correo ) + datos del sensor
+                      + esperaRespuesta: V/F (T025)
 
   Conversación (T043):
   idIncidencia: N, idUsuario: N
@@ -268,7 +269,7 @@ ErrorLogica    = ( codigo: Texto, mensaje: Texto, campos: Lista<Texto> )
   Mensaje = ( idMensaje, idIncidencia, texto, fecha, autor ( idUsuario, nombre, rol ) | null, delUsuario: V/F )
 ```
 
-- **Conversación de cada incidencia (T043):** tabla `MensajesIncidencia` (ver `bd_design.md`). La descripción de la incidencia es el primer mensaje del usuario y no se repite en la tabla; el resto va por orden de `fecha` y `idMensaje`. `delUsuario` es V si lo escribió quien envió la incidencia (en la app, «Tú») y F si lo escribió el equipo. `autor` es `null` si la cuenta del autor se borró.
+- **Conversación de cada incidencia (T043):** tabla `MensajesIncidencia` (ver `bd_design.md`). La descripción de la incidencia es el primer mensaje del usuario y no se repite en la tabla; el resto va por orden de `fecha` y `idMensaje`. `delUsuario` es V si lo escribió quien envió la incidencia (en la app, «Tú») y F si lo escribió el equipo. `autor` es `null` si la cuenta del autor se borró. Para el panel, `IncidenciaGestion` lleva además `esperaRespuesta` (T025): es V si la incidencia no está resuelta y lo último es del usuario, es decir, no hay ningún mensaje ni respuesta todavía o el último mensaje es suyo. Cambiar solo el estado no cuenta como contestar. El panel enseña la conversación entera con la descripción como primer mensaje, y el técnico puede escribir tantas veces como haga falta: cada mensaje va por `POST /responderIncidencia` con el estado que tenga elegido, así que no se marca como resuelta sin querer.
   - **Quién puede leer y escribir:** quien envió la incidencia y los técnicos y administradores (los roles se leen de la BD, no se fía de quien llama). Para cualquier otro, o si no existe, `INCIDENCIA_NO_EXISTE` (404): nadie puede averiguar qué incidencias existen.
   - **Mensaje del usuario:** se guarda como suyo y, si la incidencia estaba «resuelta», vuelve a «abierta» (si estaba «en curso» o «abierta» no cambia). No manda correo y el `estado` que se envíe se ignora: solo el equipo lo cambia. Una persona del equipo que escribe en una incidencia suya cuenta como usuario.
   - **Mensaje del equipo:** es la respuesta de siempre. `enviarMensaje()` de un técnico o administrador y `responder()` con `respuesta` usan **la misma vía**, `responderConMensaje()`: en una sola transacción actualizan `respuesta`, `idResponsable`, `fechaRespuesta` y `estado` de la incidencia (lo que siguen usando la web y el panel) y añaden el mensaje a la conversación; después se manda **un solo correo** al usuario. Así una respuesta nunca se avisa dos veces. Un cambio de estado sin respuesta no añade mensaje ni manda correo.

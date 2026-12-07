@@ -72,7 +72,7 @@ Todas las peticiones y respuestas son JSON (`Content-Type: application/json`). L
 👑 = solo administradores.
 
 `Incidencia = { idIncidencia, tipo, asunto, descripcion, estado, respuesta, responsable: { nombre, rol } | null, fechaCreacion, fechaRespuesta, sensor: { idSensor, numeroSerie } | null }` — `responsable` es quien respondió (para «Respuesta de Marc (técnico)»).
-`IncidenciaGestion = Incidencia + usuario: { idUsuario, nombre, apellidos, correo }`, en `responsable` también `idUsuario` y, en `sensor`, también `nombre, estado, bateria, ultimaConexion, necesitaCalibracion`.
+`IncidenciaGestion = Incidencia + usuario: { idUsuario, nombre, apellidos, correo }`, en `responsable` también `idUsuario` y, en `sensor`, también `nombre, estado, bateria, ultimaConexion, necesitaCalibracion`. También lleva `esperaRespuesta`: `true` si no está resuelta y lo último lo ha escrito el usuario (no hay mensajes ni respuesta, o el último mensaje es suyo). Es la etiqueta «Sin responder» del panel (T025).
 `Aviso = { idAviso, tipo: 'personal' \| 'lugar', contaminante, valor, unidad, zona, latitud, longitud, fechaCreacion }` — `zona`: nombre del lugar («Casa (Gandía)») o, en los personales, las coordenadas en texto; `fechaCreacion` en ISO (UTC). No hay «leído»: la app lo guarda en el teléfono (T008).
 `Mensaje = { idMensaje, idIncidencia, texto, fecha, autor: { idUsuario, nombre, rol } | null, delUsuario }` — `fecha` en ISO (UTC); `delUsuario` es `true` si lo escribió quien envió la incidencia («Tú» en la app) y `false` si lo escribió el equipo; `autor` es `null` si su cuenta se borró.
 Los tests automáticos de las rutas REST están en `src/servidor_rest/test/test_api.js`; usan la base de pruebas `aeris_test` y no envían correos.

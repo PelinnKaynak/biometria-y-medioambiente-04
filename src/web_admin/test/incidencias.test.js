@@ -62,7 +62,7 @@ test("no guarda una respuesta vacía si tampoco cambia el estado", async () => {
     await incidencias.enviarRespuestaIncidencia(eventoFalso(), logica);
 
     expect(document.getElementById("error-respuesta").textContent)
-        .toBe("Escribe una respuesta o cambia el estado antes de guardar.");
+        .toBe("Escribe un mensaje o cambia el estado antes de guardar.");
     expect((await logica.obtenerIncidencia(101)).incidencia.respuesta).toBeNull();
 });
 
@@ -78,7 +78,7 @@ test("responder guarda el texto y estado, y actualiza el contador del menú", as
         respuesta: "Estamos revisando el sensor.", estado: "en curso"
     });
     expect(document.getElementById("aviso-ok").textContent)
-        .toBe("Respuesta guardada en datos de prueba; no se envió correo.");
+        .toBe("Mensaje guardado en datos de prueba; no se envió correo.");
     await comun.actualizarContadorIncidencias(logica);
     expect(document.getElementById("contador-incidencias").textContent).toBe("1");
 });
@@ -103,52 +103,86 @@ test("la lógica fake también bloquea a los portadores", async () => {
     expect(resultado.incidencias).toEqual([]);
 });
 
-// --- Conversación de cada incidencia (T043) ---------------------------------
+// --- Conversación de cada incidencia (T043, T025) ----------------------------
 
 const mensajesPintados = () => [...document.querySelectorAll("#lista-mensajes .mensaje")];
+const autores = () => mensajesPintados().map(m => m.querySelector("strong").textContent);
+const textos = () => mensajesPintados().map(m => m.querySelector(".texto-mensaje").textContent);
 
-test("una incidencia sin mensajes no enseña la conversación", async () => {
+test("lo que envió el usuario es el primer mensaje de la conversación", async () => {
     const logica = crearLogica();
-    await incidencias.cargarIncidencias(logica);      // abre la 101, sin mensajes
-    expect(document.getElementById("conversacion-panel").classList.contains("oculto")).toBe(true);
-    expect(mensajesPintados()).toHaveLength(0);
-    expect(document.getElementById("respuesta-actual-panel").classList.contains("oculto")).toBe(true);
+    await incidencias.cargarIncidencias(logica);      // abre la 101, sin más mensajes
+    expect(document.getElementById("conversacion-panel").classList.contains("oculto")).toBe(false);
+    expect(autores()).toEqual(["Laura · Usuario"]);
+    expect(textos()).toEqual(["El sensor dejó de encender después de cargarlo."]);
+    expect(mensajesPintados()[0].classList.contains("mensaje-usuario")).toBe(true);
+    expect(document.getElementById("numero-mensajes").textContent).toBe("(1)");
 });
 
-test("enseña lo que escribió el usuario y lo del equipo, cada uno con su autor", async () => {
+test("enseña la conversación completa, por orden y cada mensaje con su autor", async () => {
     const logica = crearLogica();
     await incidencias.cargarIncidencias(logica);
-    await incidencias.cargarDetalleIncidencia(logica, 103);       // la usuaria escribió un mensaje
+    await incidencias.cargarDetalleIncidencia(logica, 102);       // han hablado varias veces
 
-    expect(document.getElementById("conversacion-panel").classList.contains("oculto")).toBe(false);
-    const [mensaje] = mensajesPintados();
-    expect(mensaje.classList.contains("mensaje-usuario")).toBe(true);
-    expect(mensaje.querySelector("strong").textContent).toBe("Lucía · Usuario");
-    expect(mensaje.querySelector(".texto-mensaje").textContent).toContain("Sigue sin dejarme guardar el correo");
+    expect(autores()).toEqual(["Pau · Usuario", "Marc · Técnico", "Pau · Usuario", "Marc · Técnico"]);
+    expect(mensajesPintados().map(m => m.classList.contains("mensaje-equipo"))).toEqual([false, true, false, true]);
+    expect(document.getElementById("numero-mensajes").textContent).toBe("(4)");
 
-    await incidencias.cargarDetalleIncidencia(logica, 104);       // resuelta: respuesta del equipo
-    const [respuesta] = mensajesPintados();
-    expect(mensajesPintados()).toHaveLength(1);
-    expect(respuesta.classList.contains("mensaje-equipo")).toBe(true);
-    expect(respuesta.querySelector("strong").textContent).toBe("Administración · Administrador");
+    await incidencias.cargarDetalleIncidencia(logica, 103);       // la usuaria escribió otra vez
+    expect(autores()).toEqual(["Lucía · Usuario", "Lucía · Usuario"]);
+    expect(textos()[1]).toContain("Sigue sin dejarme guardar el correo");
 });
 
-test("al responder desde el panel, la respuesta aparece en la conversación y no se repite «Respuesta enviada»", async () => {
+test("se puede escribir varias veces y cada mensaje se añade al final (T025)", async () => {
     const logica = crearLogica();
     await incidencias.cargarIncidencias(logica);                  // abre la 101
-    document.getElementById("texto-respuesta").value = "Prueba a cargarlo 30 minutos.";
+    const escribir = async (texto, estado) => {
+        document.getElementById("texto-respuesta").value = texto;
+        document.getElementById("nuevo-estado").value = estado;
+        await incidencias.enviarRespuestaIncidencia(eventoFalso(), logica);
+    };
 
-    await incidencias.enviarRespuestaIncidencia(eventoFalso(), logica);
+    await escribir("¿Has probado con otro cargador?", "en curso");
+    await escribir("Si sigue igual, te mandamos uno nuevo.", "en curso");
 
-    const [mensaje] = mensajesPintados();
-    expect(mensajesPintados()).toHaveLength(1);
-    expect(mensaje.classList.contains("mensaje-equipo")).toBe(true);
-    expect(mensaje.querySelector("strong").textContent).toBe("Marta · Técnico");
-    expect(mensaje.querySelector(".texto-mensaje").textContent).toBe("Prueba a cargarlo 30 minutos.");
-    expect(document.getElementById("respuesta-actual-panel").classList.contains("oculto")).toBe(true);
+    expect(textos()).toEqual(["El sensor dejó de encender después de cargarlo.",
+        "¿Has probado con otro cargador?", "Si sigue igual, te mandamos uno nuevo."]);
+    expect(autores().slice(1)).toEqual(["Marta · Técnico", "Marta · Técnico"]);
+    // Sigue abierta la misma incidencia, con el estado elegido y el campo vacío para otro mensaje
+    expect(document.getElementById("asunto-incidencia").textContent).toBe("El sensor no enciende");
+    expect(document.getElementById("nuevo-estado").value).toBe("en curso");
+    expect(document.getElementById("texto-respuesta").value).toBe("");
+    expect((await logica.obtenerIncidencia(101)).incidencia.estado).toBe("en curso");
 });
 
-test("si no se puede cargar la conversación, lo avisa y sigue enseñando la última respuesta", async () => {
+test("«Sin responder» sale mientras lo último sea del usuario y se quita al contestarle (T025)", async () => {
+    const logica = crearLogica();
+    await incidencias.cargarIncidencias(logica);
+    const sinResponder = () => [...document.querySelectorAll(".boton-incidencia")]
+        .filter(b => b.querySelector(".etiqueta-sin-responder")).map(b => Number(b.dataset.id));
+    expect(sinResponder()).toEqual([101, 103]);    // la 102 ya está contestada y la 104 resuelta
+
+    document.getElementById("texto-respuesta").value = "Lo revisamos hoy mismo.";
+    await incidencias.enviarRespuestaIncidencia(eventoFalso(), logica);
+    expect(sinResponder()).toEqual([103]);
+});
+
+test("el botón dice «Guardar estado» si solo se cambia el estado (T025)", async () => {
+    const logica = crearLogica();
+    await incidencias.cargarIncidencias(logica);
+    const boton = document.getElementById("boton-guardar-respuesta");
+    expect(boton.textContent).toBe("Enviar mensaje");
+
+    document.getElementById("nuevo-estado").value = "en curso";
+    incidencias.actualizarBotonEnviar();
+    expect(boton.textContent).toBe("Guardar estado");
+
+    document.getElementById("texto-respuesta").value = "Hola";
+    incidencias.actualizarBotonEnviar();
+    expect(boton.textContent).toBe("Enviar mensaje");
+});
+
+test("si no se puede cargar la conversación, lo avisa y enseña lo que envió y la última respuesta", async () => {
     const logica = crearLogica();
     logica.obtenerMensajesIncidencia = async () => ({ correcto: false, mensajes: [], error: "Sin conexión" });
     await incidencias.cargarIncidencias(logica);
@@ -157,19 +191,18 @@ test("si no se puede cargar la conversación, lo avisa y sigue enseñando la úl
     const error = document.getElementById("error-conversacion");
     expect(error.classList.contains("oculto")).toBe(false);
     expect(error.textContent).toBe("No se ha podido cargar la conversación: Sin conexión");
-    expect(document.getElementById("respuesta-actual-panel").classList.contains("oculto")).toBe(false);
-    expect(document.getElementById("respuesta-actual").textContent).toContain("ya está solucionado");
-    expect(mensajesPintados()).toHaveLength(0);
+    expect(autores()).toEqual(["Andrés · Usuario", "Administración · Administrador"]);
+    expect(textos()[1]).toContain("ya está solucionado");
 });
 
-test("una incidencia anterior a la conversación (con respuesta pero sin mensajes) enseña su respuesta como antes", async () => {
+test("una incidencia anterior a la conversación (con respuesta pero sin mensajes) enseña su respuesta", async () => {
     const logica = crearLogica();
     logica.obtenerMensajesIncidencia = async () => ({ correcto: true, mensajes: [], error: "" });
     await incidencias.cargarIncidencias(logica);
     await incidencias.cargarDetalleIncidencia(logica, 104);
 
-    expect(document.getElementById("conversacion-panel").classList.contains("oculto")).toBe(true);
-    expect(document.getElementById("respuesta-actual-panel").classList.contains("oculto")).toBe(false);
+    expect(document.getElementById("error-conversacion").classList.contains("oculto")).toBe(true);
+    expect(autores()).toEqual(["Andrés · Usuario", "Administración · Administrador"]);
 });
 
 test("la conversación de otra incidencia no pisa a la que se abrió después", async () => {
@@ -188,8 +221,7 @@ test("la conversación de otra incidencia no pisa a la que se abrió después", 
     await lenta;
 
     expect(document.getElementById("asunto-incidencia").textContent).toBe("Consulta sobre el servicio");
-    expect(mensajesPintados().map(m => m.querySelector("strong").textContent))
-        .toEqual(["Administración · Administrador"]);
+    expect(autores()).toEqual(["Andrés · Usuario", "Administración · Administrador"]);
 });
 
 test("etiquetaAutorMensaje: usuario, técnico, administrador y autor borrado", () => {

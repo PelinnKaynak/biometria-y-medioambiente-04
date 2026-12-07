@@ -256,6 +256,7 @@ class LogicaAdminFake {
         const incidencias = this.incidencias.filter(incidencia =>
             (!filtros.estado || filtros.estado === "todos" || incidencia.estado === filtros.estado) &&
             (!filtros.tipo || filtros.tipo === "todos" || incidencia.tipo === filtros.tipo));
+        incidencias.forEach(marcarEsperaRespuesta);
         return { correcto: true, incidencias, error: "" };
     }
 
@@ -268,6 +269,7 @@ class LogicaAdminFake {
             return { correcto: false, incidencia: null, error: MENSAJE_SOLO_GESTION };
         }
         const incidencia = this.incidencias.find(i => i.idIncidencia === Number(id_incidencia));
+        if (incidencia) marcarEsperaRespuesta(incidencia);
         return incidencia
             ? { correcto: true, incidencia, error: "" }
             : { correcto: false, incidencia: null, error: "Esa incidencia no existe" };
@@ -532,6 +534,19 @@ function crearUsuariosPrueba(ahora, nodos) {
     }));
 }
 
+// --------------------------------------------------------
+// incidencia: IncidenciaGestion --> marcarEsperaRespuesta()      (T025)
+//
+// Le pone esperaRespuesta como el servidor: true si no está
+// resuelta y lo último es del usuario (no hay mensajes ni
+// respuesta, o el último mensaje es suyo).
+// --------------------------------------------------------
+function marcarEsperaRespuesta(incidencia) {
+    const ultimo = incidencia.mensajes[incidencia.mensajes.length - 1];
+    const loUltimoEsDelUsuario = ultimo ? ultimo.delUsuario : !incidencia.respuesta;
+    incidencia.esperaRespuesta = incidencia.estado !== "resuelta" && loUltimoEsDelUsuario;
+}
+
 function crearIncidenciasPrueba(ahora) {
     const crear = (id, tipo, asunto, descripcion, estado, nombre, apellidos, correo, sensor, dias) => {
         const resuelta = estado === "resuelta";
@@ -580,6 +595,18 @@ function crearIncidenciasPrueba(ahora) {
         crear(104, "otra", "Consulta sobre el servicio", "Quería saber cuándo se publicarán los datos del último mes.", "resuelta",
             "Andrés", "Gil", "andres@correo.es", null, 4)
     ];
+    // En la 102 ya han hablado varias veces y lo último es del equipo (T025)
+    const hace = horas => new Date(ahora.getTime() - horas * 3600000).toISOString();
+    const tecnico = { idUsuario: 5, nombre: "Marc", rol: "tecnico" };
+    const pau = { idUsuario: 122, nombre: "Pau", rol: "portador" };
+    incidencias[1].mensajes.push(
+        { idMensaje: 10201, idIncidencia: 102, texto: "¿Tenías el Bluetooth activado esta mañana? Vemos que el sensor no se conecta desde ayer.", fecha: hace(20), autor: tecnico, delUsuario: false },
+        { idMensaje: 10202, idIncidencia: 102, texto: "Sí, lo tenía activado. La batería estaba muy baja, puede que sea eso.", fecha: hace(18), autor: pau, delUsuario: true },
+        { idMensaje: 10203, idIncidencia: 102, texto: "Puede ser. Cárgalo del todo y dinos si vuelven a salir las mediciones.", fecha: hace(17), autor: tecnico, delUsuario: false });
+    incidencias[1].respuesta = incidencias[1].mensajes[2].texto;
+    incidencias[1].fechaRespuesta = incidencias[1].mensajes[2].fecha;
+    incidencias[1].responsable = tecnico;
+
     // La usuaria de la 103 ha añadido un mensaje después de enviarla (T043)
     incidencias[2].mensajes.push({
         idMensaje: 10301, idIncidencia: 103, texto: "Sigue sin dejarme guardar el correo. ¿Podéis mirarlo?",

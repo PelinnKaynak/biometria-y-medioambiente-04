@@ -293,6 +293,31 @@ describe('Logica (incidencias)', function () {
         }
     });
 
+    it('esperaRespuesta (T025): sí mientras lo último sea del usuario y no esté resuelta', async function () {
+        await hacerDelEquipo(ana.idUsuario);
+        const i = await incidencias.crear(pelin.idUsuario, 'datos', 'Faltan datos', 'No salen los de ayer');
+        const espera = async () => (await incidencias.obtener(i.idIncidencia)).esperaRespuesta;
+        const enLaLista = async () => (await incidencias.listar()).find((x) => x.idIncidencia === i.idIncidencia).esperaRespuesta;
+
+        assert.strictEqual(await espera(), true);                    // recién enviada, sin respuesta
+        assert.strictEqual(await enLaLista(), true);
+        await incidencias.responder(i.idIncidencia, { estado: 'en curso' }, ana.idUsuario);
+        assert.strictEqual(await espera(), true);                    // cambiar el estado no es responder
+        await incidencias.enviarMensaje(i.idIncidencia, ana.idUsuario, 'Lo miramos', 'en curso');
+        assert.strictEqual(await espera(), false);
+        assert.strictEqual(await enLaLista(), false);
+        await incidencias.enviarMensaje(i.idIncidencia, pelin.idUsuario, 'Sigue igual');
+        assert.strictEqual(await espera(), true);                    // ha vuelto a escribir el usuario
+        await incidencias.responder(i.idIncidencia, { estado: 'resuelta' }, ana.idUsuario);
+        assert.strictEqual(await espera(), false);                   // resuelta: ya no se espera nada
+
+        // Una incidencia de antes de la conversación, con respuesta pero sin mensajes
+        const vieja = await incidencias.crear(pelin.idUsuario, 'otra', 'Asunto', 'Pregunta');
+        await logica.conexion.execute(
+            "UPDATE Incidencias SET respuesta = 'Hecho', estado = 'en curso' WHERE idIncidencia = ?", [vieja.idIncidencia]);
+        assert.strictEqual((await incidencias.obtener(vieja.idIncidencia)).esperaRespuesta, false);
+    });
+
     it('responder() también añade su respuesta a la conversación; solo con estado no añade nada', async function () {
         await hacerDelEquipo(ana.idUsuario);
         const i = await incidencias.crear(pelin.idUsuario, 'otra', 'Asunto', 'Pregunta');

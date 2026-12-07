@@ -38,11 +38,15 @@ const SELECT_INCIDENCIA = `
       LEFT JOIN Sensores s ON s.idSensor = i.idSensor
       LEFT JOIN Usuarios r ON r.idUsuario = i.idResponsable`;
 
-// Para los técnicos: además, quién la envió y el estado del sensor
+// Para los técnicos: además, quién la envió, el estado del sensor y quién
+// escribió el último mensaje de la conversación (para «Sin responder», T025)
 const SELECT_INCIDENCIA_GESTION = `
     SELECT i.idIncidencia, i.idUsuario, i.idSensor, i.tipo, i.asunto, i.descripcion, i.estado,
            i.respuesta, i.idResponsable, i.fechaCreacion, i.fechaRespuesta,
            u.nombre, u.apellidos, u.email,
+           (SELECT COUNT(*) FROM MensajesIncidencia m WHERE m.idIncidencia = i.idIncidencia) AS numeroMensajes,
+           (SELECT m.idAutor FROM MensajesIncidencia m WHERE m.idIncidencia = i.idIncidencia
+             ORDER BY m.fecha DESC, m.idMensaje DESC LIMIT 1) AS idAutorUltimo,
            s.numeroSerie, s.nombre AS nombreSensor, s.estado AS estadoSensor, s.bateria,
            s.ultimaConexion, s.necesitaCalibracion,
            r.nombre AS nombreResponsable, CASE
@@ -91,11 +95,18 @@ function aIncidencia(fila) {
 // ---------------------------------------------------------------------------
 // fila: FilaBD --> aIncidenciaGestion() --> IncidenciaGestion
 // IncidenciaGestion = Incidencia + usuario: { idUsuario, nombre, apellidos, correo },
+//                     esperaRespuesta: V/F,
 //                     en responsable también idUsuario, y en sensor también { nombre, estado, bateria, ultimaConexion, necesitaCalibracion }
+// esperaRespuesta (T025) es V si no está resuelta y lo último lo ha escrito el
+// usuario: no hay ningún mensaje ni respuesta todavía, o el último mensaje es suyo.
 // ---------------------------------------------------------------------------
 function aIncidenciaGestion(fila) {
     const incidencia = aIncidencia(fila);
     incidencia.usuario = { idUsuario: fila.idUsuario, nombre: fila.nombre, apellidos: fila.apellidos, correo: fila.email };
+    const loUltimoEsDelUsuario = Number(fila.numeroMensajes) === 0
+        ? fila.respuesta === null
+        : fila.idAutorUltimo === fila.idUsuario;
+    incidencia.esperaRespuesta = fila.estado !== 'resuelta' && loUltimoEsDelUsuario;
     if (incidencia.responsable) {
         incidencia.responsable.idUsuario = fila.idResponsable;
     }

@@ -90,7 +90,6 @@
                     <span id="detalle-estado" class="etiqueta-estado"></span>
                 </div>
                 <h2 id="asunto-incidencia"></h2>
-                <p id="descripcion-incidencia" class="descripcion-incidencia"></p>
 
                 <div class="datos-incidencia">
                     <section>
@@ -106,32 +105,31 @@
                     </section>
                 </div>
 
-                <!-- Conversación de la incidencia (T043): lo que escribe el usuario y las respuestas del equipo -->
-                <section id="conversacion-panel" class="conversacion oculto" aria-labelledby="titulo-conversacion">
-                    <h3 id="titulo-conversacion">Conversación</h3>
-                    <ol id="lista-mensajes" class="lista-mensajes"></ol>
+                <!-- Conversación completa (T043, T025): lo que envió el usuario es el primer
+                     mensaje, y debajo todo lo que se han escrito él y el equipo, por orden -->
+                <section id="conversacion-panel" class="conversacion" aria-labelledby="titulo-conversacion">
+                    <h3 id="titulo-conversacion">Conversación <span id="numero-mensajes" class="numero-mensajes"></span></h3>
+                    <ol id="lista-mensajes" class="lista-mensajes" aria-live="polite"></ol>
                     <p id="error-conversacion" class="aviso-error oculto" role="alert"></p>
                 </section>
 
-                <section id="respuesta-actual-panel" class="respuesta-actual oculto">
-                    <h3>Respuesta enviada</h3>
-                    <p id="respuesta-actual"></p>
-                </section>
-
+                <!-- Se puede escribir al usuario tantas veces como haga falta (T025) -->
                 <form id="formulario-respuesta" class="formulario-respuesta" novalidate>
-                    <h3>Responder y actualizar estado</h3>
-                    <label for="nuevo-estado">Nuevo estado</label>
-                    <select id="nuevo-estado" class="campo">
-                        <option value="abierta">Abierta</option>
-                        <option value="en curso">En curso</option>
-                        <option value="resuelta">Resuelta</option>
-                    </select>
-                    <label for="texto-respuesta">Respuesta al usuario</label>
-                    <textarea id="texto-respuesta" class="campo" rows="4" maxlength="2000"
-                              placeholder="Escribe una respuesta para el usuario"></textarea>
+                    <label for="texto-respuesta">Escribir al usuario</label>
+                    <textarea id="texto-respuesta" class="campo" rows="3" maxlength="2000"
+                              placeholder="Escribe un mensaje para el usuario"></textarea>
                     <p id="error-respuesta" class="aviso-error oculto" role="alert"></p>
-                    <p class="ayuda-respuesta">Al enviar una respuesta, se guardará en Ayuda y se enviará por correo.</p>
-                    <button id="boton-guardar-respuesta" class="boton" type="submit">Guardar cambios</button>
+                    <div class="pie-respuesta">
+                        <label class="campo-estado" for="nuevo-estado">Estado
+                            <select id="nuevo-estado" class="campo">
+                                <option value="abierta">Abierta</option>
+                                <option value="en curso">En curso</option>
+                                <option value="resuelta">Resuelta</option>
+                            </select>
+                        </label>
+                        <button id="boton-guardar-respuesta" class="boton" type="submit">Enviar mensaje</button>
+                    </div>
+                    <p class="ayuda-respuesta">Le llega por correo y lo ve en Ayuda, en la app y en la web. Ctrl + Enter para enviar.</p>
                 </form>
             </div>
         </section>
