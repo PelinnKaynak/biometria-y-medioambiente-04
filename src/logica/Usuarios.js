@@ -3,8 +3,10 @@
 // Descripción: Gestión administrativa de cuentas (T027 · H018): búsqueda,
 //              números de cada pestaña, creación de cuentas de técnico y
 //              administrador, cambio de rol, baja lógica y aviso por
-//              correo a uno o varios usuarios (T007). Es lo que usa la
-//              pantalla Usuarios del panel (web_admin/usuarios.html).
+//              correo a uno o varios usuarios (T007). La lista se puede
+//              ordenar por fecha de alta, nombre o última conexión (T005).
+//              Es lo que usa la pantalla Usuarios del panel
+//              (web_admin/usuarios.html).
 //              Una cuenta puede tener varios roles a la vez (esAdministrador,
 //              esTecnico, esPortador); «rol» es solo el más alto.
 // ---------------------------------------------------------------------------
@@ -30,6 +32,14 @@ const GRUPOS = {
 // pendiente: creada desde el panel, aún no ha elegido su contraseña.
 // inactivo: dada de baja.
 const ESTADOS = ['todos', 'activo', 'pendiente', 'inactivo'];
+// Orden de la lista (T005). Quien no se ha conectado nunca va siempre al
+// final, se ordene hacia donde se ordene.
+const ORDENES = {
+    alta: (sentido) => `u.fechaAlta ${sentido}, u.idUsuario ${sentido}`,
+    nombre: (sentido) => `u.nombre ${sentido}, u.apellidos ${sentido}, u.idUsuario ${sentido}`,
+    conexion: (sentido) => `u.ultimaConexion IS NULL, u.ultimaConexion ${sentido}, u.idUsuario ${sentido}`
+};
+const SENTIDOS = { asc: 'ASC', desc: 'DESC' };
 const POR_PAGINA_DEFECTO = 20;
 const POR_PAGINA_MAXIMO = 100;
 const BUSQUEDA_MAXIMA = 100;
@@ -48,7 +58,7 @@ END`;
 
 // Campos de un UsuarioAdmin; nodo es el número de serie de su sensor vinculado
 const SQL_CAMPOS = `u.idUsuario, u.nombre, u.apellidos, u.email AS correo, ${SQL_ROL} AS rol,
-       u.esAdministrador, u.esTecnico, u.esPortador, u.estado, u.fechaAlta,
+       u.esAdministrador, u.esTecnico, u.esPortador, u.estado, u.fechaAlta, u.ultimaConexion,
        COALESCE(u.premiumHasta > UTC_TIMESTAMP(), FALSE) AS premium,
        (SELECT s.numeroSerie FROM Sensores s WHERE s.idUsuario = u.idUsuario
          ORDER BY s.idSensor LIMIT 1) AS nodo`;
@@ -70,7 +80,8 @@ function leerEntero(valor, porDefecto, minimo, maximo) {
 
 // fila: FilaBD --> aUsuario() --> UsuarioAdmin
 // UsuarioAdmin = { idUsuario, nombre, apellidos, correo, rol, esAdministrador,
-//                  esTecnico, esPortador, premium, nodo, estado, fechaAlta }
+//                  esTecnico, esPortador, premium, nodo, estado, fechaAlta,
+//                  ultimaConexion }   ultimaConexion es null si no se ha conectado nunca
 // What it does: returns the public administrative fields, never credentials.
 function aUsuario(fila) {
     return {
@@ -85,7 +96,8 @@ function aUsuario(fila) {
         premium: Boolean(fila.premium),
         nodo: fila.nodo || null,
         estado: fila.estado,
-        fechaAlta: fila.fechaAlta
+        fechaAlta: fila.fechaAlta,
+        ultimaConexion: fila.ultimaConexion || null
     };
 }
 
@@ -96,17 +108,23 @@ class Usuarios {
         this.logica = logica;
     }
 
-    // filtro: { busqueda, rol, grupo, estado, pagina, porPagina }
+    // filtro: { busqueda, rol, grupo, estado, orden, sentido, pagina, porPagina }
     //     --> buscar() --> { usuarios: [ UsuarioAdmin ], total }
     // What it does: searches and filters users and returns one page. rol
     //               filters by the highest role; grupo by the tabs of the
     //               panel (todos, portadores, premium, administradores,
-    //               tecnicos), which use the three role fields.
+    //               tecnicos), which use the three role fields. orden is
+    //               alta (default), nombre or conexion, and sentido asc or
+    //               desc (default: desc for alta and conexion, asc for
+    //               nombre). Users never connected go last.
     async buscar(filtro = {}) {
         const busquedaOriginal = filtro.busqueda === undefined || filtro.busqueda === '' ? '' : filtro.busqueda;
         const rol = filtro.rol === undefined || filtro.rol === '' ? 'todos' : filtro.rol;
         const grupo = filtro.grupo === undefined || filtro.grupo === '' ? 'todos' : filtro.grupo;
         const estado = filtro.estado === undefined || filtro.estado === '' ? 'todos' : filtro.estado;
+        const orden = filtro.orden === undefined || filtro.orden === '' ? 'alta' : filtro.orden;
+        const sentidoPorDefecto = orden === 'nombre' ? 'asc' : 'desc';
+        const sentido = filtro.sentido === undefined || filtro.sentido === '' ? sentidoPorDefecto : filtro.sentido;
         const pagina = leerEntero(filtro.pagina, 1, 1, Number.MAX_SAFE_INTEGER);
         const porPagina = leerEntero(filtro.porPagina, POR_PAGINA_DEFECTO, 1, POR_PAGINA_MAXIMO);
         const campos = [];
@@ -117,6 +135,8 @@ class Usuarios {
         if (typeof rol !== 'string' || !ROLES.includes(rol)) campos.push('rol');
         if (typeof grupo !== 'string' || !Object.prototype.hasOwnProperty.call(GRUPOS, grupo)) campos.push('grupo');
         if (typeof estado !== 'string' || !ESTADOS.includes(estado)) campos.push('estado');
+        if (typeof orden !== 'string' || !Object.prototype.hasOwnProperty.call(ORDENES, orden)) campos.push('orden');
+        if (typeof sentido !== 'string' || !Object.prototype.hasOwnProperty.call(SENTIDOS, sentido)) campos.push('sentido');
         if (pagina === null) campos.push('pagina');
         if (porPagina === null) campos.push('porPagina');
         if (campos.length > 0) {
@@ -143,11 +163,12 @@ class Usuarios {
         const [filasTotal] = await this.logica.conexion.execute(
             `SELECT COUNT(*) AS total FROM Usuarios u ${where}`, parametros);
         const total = Number(filasTotal[0].total);
-        // LIMIT y OFFSET ya están validados como enteros
+        // LIMIT y OFFSET ya están validados como enteros, y el ORDER BY sale
+        // de ORDENES y SENTIDOS, nunca del texto que llega
         const [filas] = await this.logica.conexion.query(
             `SELECT ${SQL_CAMPOS}
                FROM Usuarios u ${where}
-              ORDER BY u.fechaAlta DESC, u.idUsuario DESC
+              ORDER BY ${ORDENES[orden](SENTIDOS[sentido])}
               LIMIT ${porPagina} OFFSET ${(pagina - 1) * porPagina}`,
             parametros);
 

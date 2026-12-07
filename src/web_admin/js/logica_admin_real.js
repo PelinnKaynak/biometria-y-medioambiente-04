@@ -156,8 +156,9 @@ class LogicaAdminReal {
     // filtro: FiltroUsuarios --> obtenerUsuarios() -->
     //       r: ResultadoUsuarios <--
     //
-    // GET /usuarios?busqueda=&grupo=&estado=&pagina=&porPagina=
+    // GET /usuarios?busqueda=&grupo=&estado=&orden=&sentido=&pagina=&porPagina=
     //   200 { usuarios: [ UsuarioAdmin ], total }
+    // orden: "alta" | "nombre" | "conexion", sentido: "asc" | "desc" (T006)
     // El servidor llama «inactivo» a las cuentas dadas de baja y
     // la web «baja»; aquí se traduce en los dos sentidos.
     // --------------------------------------------------------
@@ -167,6 +168,8 @@ class LogicaAdminReal {
             busqueda: filtro.busqueda || "",
             grupo: filtro.grupo || "todos",
             estado: estado === ESTADO_BAJA_WEB ? ESTADO_BAJA_SERVIDOR : estado,
+            orden: filtro.orden || "alta",
+            sentido: filtro.sentido || "desc",
             pagina: String(filtro.pagina),
             porPagina: String(filtro.porPagina)
         });

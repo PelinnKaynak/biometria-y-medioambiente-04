@@ -894,7 +894,8 @@ class Logica {
     // -----------------------------------------------------------------------
     // idUsuario: N --> crearSesion() --> SesionIniciada
     // What it does: makes a signed session token (30 days) and returns
-    //               { idUsuario, token, rol, nombre }.
+    //               { idUsuario, token, rol, nombre }. It also saves now
+    //               as the user's last connection (T005 of Sprint 3).
     // -----------------------------------------------------------------------
     async crearSesion(idUsuario) {
         const [filas] = await this.conexion.execute(
@@ -903,6 +904,9 @@ class Logica {
             FROM Usuarios WHERE idUsuario = ?`, [idUsuario]);
         const usuario = filas[0];
         const token = this.crearToken(usuario, TIPO_SESION, DURACION_SESION_SEGUNDOS);
+        // Última conexión que ve el administrador en Usuarios (T005)
+        await this.conexion.execute(
+            'UPDATE Usuarios SET ultimaConexion = UTC_TIMESTAMP() WHERE idUsuario = ?', [idUsuario]);
 
         return { idUsuario, token, rol: obtenerRolCompatible(obtenerRoles(usuario)), ...obtenerRoles(usuario), nombre: usuario.nombre };
 

@@ -210,13 +210,15 @@ class LogicaAdminFake {
     //       r: ResultadoUsuarios <--
     //
     // FiltroUsuarios = ( busqueda: Text, grupo: Text, estado: Text,
-    //                    pagina: N, porPagina: N )
+    //                    orden: Text, sentido: Text, pagina: N, porPagina: N )
     //   grupo: "todos" | "portadores" | "premium" | "administradores" | "tecnicos"
     //   estado: "todos" | "activo" | "pendiente" | "baja"
+    //   orden: "alta" | "nombre" | "conexion", sentido: "asc" | "desc" (T006)
     // ResultadoUsuarios = ( correcto: B, usuarios: [ UsuarioAdmin ], total: N, error: Text )
     //
-    // Busca por nombre, apellidos o correo y ordena del alta
-    // más reciente a la más antigua.
+    // Busca por nombre, apellidos o correo y ordena como el
+    // servidor: por defecto, del alta más reciente a la más
+    // antigua. Quien no se ha conectado nunca va al final.
     // --------------------------------------------------------
     async obtenerUsuarios(filtro) {
         await esperarAdmin(this.retardo_ms);
@@ -232,7 +234,7 @@ class LogicaAdminFake {
             .filter(u => grupo === "todos" ||
                 (grupo === "premium" ? u.premium : u.rol === rolDelGrupo[grupo]))
             .filter(u => estado === "todos" ? u.estado !== "baja" : u.estado === estado)
-            .sort((a, b) => new Date(b.fechaAlta) - new Date(a.fechaAlta));
+            .sort(compararUsuarios(filtro.orden || "alta", filtro.sentido));
 
         const inicio = (filtro.pagina - 1) * filtro.porPagina;
         return {
@@ -379,7 +381,8 @@ class LogicaAdminFake {
             premium: false,
             nodo: null,
             estado: "pendiente",
-            fechaAlta: this.ahora.toISOString()
+            fechaAlta: this.ahora.toISOString(),
+            ultimaConexion: null
         });
         return { correcto: true, error: "", campos: [] };
     }
@@ -462,13 +465,38 @@ function normalizarTexto(texto) {
 }
 
 // --------------------------------------------------------
+// orden: Text, sentido: Text | undefined --> compararUsuarios()
+//   --> (a: UsuarioAdmin, b: UsuarioAdmin) --> N
+//
+// La función de sort() con el mismo orden que el servidor.
+// --------------------------------------------------------
+function compararUsuarios(orden, sentido) {
+    const signo = (sentido || (orden === "nombre" ? "asc" : "desc")) === "asc" ? 1 : -1;
+    return (a, b) => {
+        if (orden === "nombre") {
+            return signo * ((a.nombre + " " + a.apellidos).localeCompare(b.nombre + " " + b.apellidos, "es")
+                || a.idUsuario - b.idUsuario);
+        }
+        if (orden === "conexion") {
+            if (!a.ultimaConexion || !b.ultimaConexion) {
+                return (a.ultimaConexion ? 0 : 1) - (b.ultimaConexion ? 0 : 1) || a.idUsuario - b.idUsuario;
+            }
+            return signo * (new Date(a.ultimaConexion) - new Date(b.ultimaConexion) || a.idUsuario - b.idUsuario);
+        }
+        return signo * (new Date(a.fechaAlta) - new Date(b.fechaAlta) || a.idUsuario - b.idUsuario);
+    };
+}
+
+// --------------------------------------------------------
 // ahora: Fecha, nodos: [ Nodo ] --> crearUsuariosPrueba()
 //                               --> [ UsuarioAdmin ]
 //
 // UsuarioAdmin = ( idUsuario: N, nombre: Text, apellidos: Text,
 //                  correo: Text, rol: Text, premium: B, nodo: Text,
-//                  estado: Text, fechaAlta: Text )
+//                  estado: Text, fechaAlta: Text, ultimaConexion: Text | null )
 //
+// Las cuentas pendientes no se han conectado nunca; del resto,
+// hay de todo: hace unos minutos, horas, días y más de un mes.
 // El usuario 1 es admin@aeris.es (el de la lógica fake del
 // login) y el 2 es laura@correo.es.
 // --------------------------------------------------------
@@ -486,6 +514,8 @@ function crearUsuariosPrueba(ahora, nodos) {
             rol: i % 13 === 5 ? "tecnico" : i % 17 === 8 ? "administrador" : "portador"
         });
     }
+    // Minutos desde la última conexión de cada usuario de prueba
+    const HACE_MINUTOS = [3, 50, 60 * 5, 60 * 26, 60 * 24 * 4, 60 * 24 * 12, 60 * 24 * 45, 60 * 24 * 90];
     return usuarios.map((u, i) => ({
         idUsuario: i + 1,
         nombre: u.nombre,
@@ -495,7 +525,10 @@ function crearUsuariosPrueba(ahora, nodos) {
         premium: u.rol === "portador" && i % 4 === 1,
         nodo: u.rol === "portador" && i % 3 !== 2 ? nodos[i % nodos.length].id : null,
         estado: i > 1 && i % 11 === 7 ? "pendiente" : i > 1 && i % 19 === 10 ? "baja" : "activo",
-        fechaAlta: new Date(ahora.getTime() - (i * 2 + 1) * 86400000).toISOString()
+        fechaAlta: new Date(ahora.getTime() - (i * 2 + 1) * 86400000).toISOString(),
+        ultimaConexion: i > 1 && i % 11 === 7 ? null
+            : new Date(ahora.getTime() - Math.min(HACE_MINUTOS[(i * 5) % HACE_MINUTOS.length] * 60000,
+                (i * 2 + 1) * 86400000)).toISOString()
     }));
 }
 

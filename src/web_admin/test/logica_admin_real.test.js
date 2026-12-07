@@ -54,14 +54,21 @@ describe("usuarios", () => {
     test("obtenerUsuarios() pide GET /usuarios con el filtro", async () => {
         fetch.mockReturnValue(respuestaFalsa(200, { usuarios: [], total: 0 }));
         await new LogicaAdminReal("").obtenerUsuarios({ busqueda: "ana", grupo: "tecnicos", estado: "activo", pagina: 1, porPagina: 10 });
-        expect(fetch.mock.calls[0][0]).toBe("/usuarios?busqueda=ana&grupo=tecnicos&estado=activo&pagina=1&porPagina=10");
+        expect(fetch.mock.calls[0][0]).toBe("/usuarios?busqueda=ana&grupo=tecnicos&estado=activo&orden=alta&sentido=desc&pagina=1&porPagina=10");
+    });
+
+    test("obtenerUsuarios() envía el orden elegido en la lista (T006)", async () => {
+        fetch.mockReturnValue(respuestaFalsa(200, { usuarios: [], total: 0 }));
+        await new LogicaAdminReal("").obtenerUsuarios(
+            { busqueda: "", grupo: "todos", estado: "todos", orden: "conexion", sentido: "asc", pagina: 2, porPagina: 10 });
+        expect(fetch.mock.calls[0][0]).toBe("/usuarios?busqueda=&grupo=todos&estado=todos&orden=conexion&sentido=asc&pagina=2&porPagina=10");
     });
 
     test("obtenerUsuarios() traduce «baja» (web) e «inactivo» (servidor) en los dos sentidos (T027)", async () => {
         fetch.mockReturnValue(respuestaFalsa(200, { total: 2, usuarios: [
             { idUsuario: 1, estado: "inactivo" }, { idUsuario: 2, estado: "pendiente" }] }));
         const r = await new LogicaAdminReal("").obtenerUsuarios({ busqueda: "", grupo: "todos", estado: "baja", pagina: 1, porPagina: 10 });
-        expect(fetch.mock.calls[0][0]).toBe("/usuarios?busqueda=&grupo=todos&estado=inactivo&pagina=1&porPagina=10");
+        expect(fetch.mock.calls[0][0]).toBe("/usuarios?busqueda=&grupo=todos&estado=inactivo&orden=alta&sentido=desc&pagina=1&porPagina=10");
         expect(r.usuarios.map(u => u.estado)).toEqual(["baja", "pendiente"]);
     });
 

@@ -217,8 +217,9 @@ function cargarReglasREST(servidor, logica) {
 
     // GET /usuarios?busqueda=&grupo=todos|portadores|premium|administradores|tecnicos
     //   &rol=todos|administrador|tecnico|portador|ciudadano&estado=todos|activo|pendiente|inactivo
-    //   &pagina=1&porPagina=20  🔒 solo administrador
+    //   &orden=alta|nombre|conexion&sentido=asc|desc&pagina=1&porPagina=20  🔒 solo administrador
     //   200 { usuarios: [ UsuarioAdmin ], total } · 400 filtro no válido · 401 · 403
+    //   UsuarioAdmin lleva ultimaConexion (null si no se ha conectado nunca, T005)
     servidor.get('/usuarios', requiereSesion(logica, ['administrador']), envolver(async (peticion, respuesta) => {
         respuesta.status(200).json(await logica.usuarios.buscar(peticion.query));
     }));

@@ -4,6 +4,8 @@
 // Lista los usuarios por tipo, permite crear cuentas de
 // técnico y administrador, cambiar el rol, dar de baja y
 // enviar un aviso por correo a los seleccionados (T007).
+// Muestra la última conexión de cada usuario y la lista se
+// ordena pulsando en las columnas (T006).
 // ------------------------------------------------------------
 
 const enNodeUsuarios = typeof module !== "undefined";
@@ -34,8 +36,27 @@ const PLANTILLAS_AVISO = {
     }
 };
 
+// Orden de la lista (T006). Al pulsar una columna nueva se
+// empieza por lo más útil: nombre de la A a la Z y fechas de la
+// más reciente a la más antigua. Si se vuelve a pulsar, se da
+// la vuelta.
+const SENTIDO_INICIAL = { nombre: "asc", conexion: "desc", alta: "desc" };
+const TEXTO_ORDEN = {
+    nombre: { asc: "de la A a la Z", desc: "de la Z a la A" },
+    conexion: { asc: "primero quien lleva más tiempo sin conectarse", desc: "primero quien se ha conectado hace poco" },
+    alta: { asc: "primero las altas más antiguas", desc: "primero las altas más recientes" }
+};
+// A partir de estos días sin conectarse la fecha sale en rojo
+const DIAS_CONEXION_ANTIGUA = 30;
+const MINUTO_MS = 60000;
+const HORA_MS = 60 * MINUTO_MS;
+const DIA_MS = 24 * HORA_MS;
+
 const pantalla = {
-    filtro: { busqueda: "", grupo: "todos", estado: "todos", pagina: 1, porPagina: USUARIOS_POR_PAGINA },
+    filtro: {
+        busqueda: "", grupo: "todos", estado: "todos", orden: "alta", sentido: "desc",
+        pagina: 1, porPagina: USUARIOS_POR_PAGINA
+    },
     total: 0,
     seleccionados: new Set()
 };
@@ -49,6 +70,32 @@ function formatearFecha(fecha_iso) {
     const fecha = new Date(fecha_iso);
     const dos = n => String(n).padStart(2, "0");
     return dos(fecha.getDate()) + "/" + dos(fecha.getMonth() + 1) + "/" + fecha.getFullYear();
+}
+
+// --------------------------------------------------------
+// fecha_iso: Text | null, ahora: Date --> formatearConexion()
+//   --> ( texto: Text, antigua: B, completa: Text )
+//
+// Última conexión en corto: "Ahora mismo", "Hace 5 min",
+// "Hace 3 h", "Hace 1 día", "Hace 12 días" y, pasado un mes,
+// la fecha. Sin fecha: "Nunca". antigua es true si hace más
+// de 30 días o nunca; completa lleva también la hora (para el
+// title de la celda).
+// --------------------------------------------------------
+function formatearConexion(fecha_iso, ahora = new Date()) {
+    if (!fecha_iso) return { texto: "Nunca", antigua: true, completa: "No se ha conectado nunca" };
+    const fecha = new Date(fecha_iso);
+    const pasado = Math.max(0, ahora - fecha);
+    const dos = n => String(n).padStart(2, "0");
+    const completa = formatearFecha(fecha_iso) + " a las " + dos(fecha.getHours()) + ":" + dos(fecha.getMinutes());
+    const dias = Math.floor(pasado / DIA_MS);
+    let texto;
+    if (pasado < MINUTO_MS) texto = "Ahora mismo";
+    else if (pasado < HORA_MS) texto = "Hace " + Math.floor(pasado / MINUTO_MS) + " min";
+    else if (pasado < DIA_MS) texto = "Hace " + Math.floor(pasado / HORA_MS) + " h";
+    else if (dias <= DIAS_CONEXION_ANTIGUA) texto = dias === 1 ? "Hace 1 día" : "Hace " + dias + " días";
+    else texto = formatearFecha(fecha_iso);
+    return { texto, antigua: dias > DIAS_CONEXION_ANTIGUA, completa };
 }
 
 // --------------------------------------------------------
@@ -172,11 +219,17 @@ function crearFilaUsuario(usuario, id_actual) {
     estado.innerHTML = '<span class="etiqueta etiqueta-' + usuario.estado + '"></span>';
     estado.firstChild.textContent = TEXTO_ESTADO[usuario.estado] || usuario.estado;
 
+    const conexion = document.createElement("span");
+    const ultima = formatearConexion(usuario.ultimaConexion);
+    conexion.className = "celda-conexion" + (ultima.antigua ? " conexion-antigua" : "");
+    conexion.textContent = ultima.texto;
+    conexion.title = ultima.completa;
+
     const alta = document.createElement("span");
     alta.className = "celda-alta";
     alta.textContent = formatearFecha(usuario.fechaAlta);
 
-    fila.append(casilla, persona, celdaRol, nodo, estado, alta);
+    fila.append(casilla, persona, celdaRol, nodo, estado, conexion, alta);
     return fila;
 }
 
@@ -222,6 +275,44 @@ function pintarPaginacionUsuarios() {
     document.getElementById("boton-anterior").disabled = pagina <= 1;
     document.getElementById("boton-siguiente").disabled = !hayMas;
     document.getElementById("boton-ver-mas").classList.toggle("oculto", !hayMas);
+}
+
+// --------------------------------------------------------
+// pintarOrden()
+//
+// Marca la columna por la que está ordenada la lista con su
+// flecha (↑ de menos a más, ↓ de más a menos), y pone el
+// mismo orden en el desplegable del móvil.
+// --------------------------------------------------------
+function pintarOrden() {
+    const { orden, sentido } = pantalla.filtro;
+    for (const boton of document.querySelectorAll(".boton-orden")) {
+        const activa = boton.dataset.orden === orden;
+        boton.classList.toggle("activa", activa);
+        boton.querySelector(".flecha-orden").textContent = activa ? (sentido === "asc" ? "↑" : "↓") : "";
+        const columna = boton.firstChild.textContent;
+        boton.setAttribute("aria-label", activa
+            ? columna + ": ordenado " + TEXTO_ORDEN[orden][sentido] + ". Pulsa para darle la vuelta"
+            : "Ordenar por " + columna.toLowerCase());
+    }
+    const movil = document.getElementById("orden-movil");
+    if (movil) movil.value = orden + ":" + sentido;
+}
+
+// --------------------------------------------------------
+// orden: Text, sentido: Text | undefined --> cambiarOrden()
+//
+// Sin sentido (al pulsar una columna): si ya estaba ordenada
+// por esa columna le da la vuelta; si no, usa su sentido
+// inicial. No recarga: eso lo hace quien la llama.
+// --------------------------------------------------------
+function cambiarOrden(orden, sentido) {
+    const filtro = pantalla.filtro;
+    if (sentido) filtro.sentido = sentido;
+    else if (filtro.orden === orden) filtro.sentido = filtro.sentido === "asc" ? "desc" : "asc";
+    else filtro.sentido = SENTIDO_INICIAL[orden];
+    filtro.orden = orden;
+    pintarOrden();
 }
 
 // --------------------------------------------------------
@@ -487,6 +578,17 @@ function iniciarPantallaUsuarios() {
         pantalla.filtro.estado = evento.target.value;
         recargarUsuarios(logica);
     });
+    for (const boton of document.querySelectorAll(".boton-orden")) {
+        boton.addEventListener("click", () => {
+            cambiarOrden(boton.dataset.orden);
+            recargarUsuarios(logica);
+        });
+    }
+    document.getElementById("orden-movil").addEventListener("change", evento => {
+        const [orden, sentido] = evento.target.value.split(":");
+        cambiarOrden(orden, sentido);
+        recargarUsuarios(logica);
+    });
     for (const boton of document.querySelectorAll(".grupo")) {
         boton.addEventListener("click", () => {
             document.querySelectorAll(".grupo").forEach(b => b.classList.toggle("activo", b === boton));
@@ -541,12 +643,13 @@ function iniciarPantallaUsuarios() {
         }
     });
 
+    pintarOrden();
     recargarUsuarios(logica);
 }
 
 if (enNodeUsuarios) {
     module.exports = {
-        pantalla, formatearFecha, validarNuevoUsuario, crearFilaUsuario, actualizarSeleccion,
+        pantalla, formatearFecha, formatearConexion, pintarOrden, cambiarOrden, validarNuevoUsuario, crearFilaUsuario, actualizarSeleccion,
         cargarUsuarios, recargarUsuarios, enviarNuevoUsuario, alCambiarRol,
         pedirConfirmacionBaja, confirmarBaja, mostrarDialogo,
         validarAviso, pedirAviso, usarPlantillaAviso, enviarAviso, PLANTILLAS_AVISO

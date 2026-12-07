@@ -82,6 +82,26 @@ describe('Logica (mediciones)', function () {
         assert.deepStrictEqual(filas.map((f) => ({ ...f })), [{ idSensor: idSensorPelin, idUsuario: pelin.idUsuario }]);
     });
 
+    it('guardar() actualiza la última conexión del usuario (T005)', async function () {
+        await logica.conexion.execute('UPDATE Usuarios SET ultimaConexion = NULL');
+        const antes = Date.now() - 2000;
+        // Aunque la medición sea de hace un rato, cuenta la hora a la que llega
+        await mediciones.guardar(pelin.idUsuario, medicion({ fecha: haceMinutos(90) }));
+        const [filas] = await logica.conexion.execute(
+            'SELECT idUsuario, ultimaConexion FROM Usuarios ORDER BY idUsuario');
+        const pelinBD = filas.find((f) => f.idUsuario === pelin.idUsuario);
+        const anaBD = filas.find((f) => f.idUsuario === ana.idUsuario);
+        assert.ok(pelinBD.ultimaConexion.getTime() >= antes);
+        assert.strictEqual(anaBD.ultimaConexion, null);
+
+        // Una medición rechazada no cuenta
+        await logica.conexion.execute('UPDATE Usuarios SET ultimaConexion = NULL');
+        await assert.rejects(mediciones.guardar(pelin.idUsuario, medicion({ valor: -1 })), { codigo: 'DATOS_NO_VALIDOS' });
+        await assert.rejects(mediciones.guardar(ana.idUsuario, medicion()), { codigo: 'SENSOR_NO_ES_TUYO' });
+        const [despues] = await logica.conexion.query('SELECT COUNT(*) AS n FROM Usuarios WHERE ultimaConexion IS NOT NULL');
+        assert.strictEqual(Number(despues[0].n), 0);
+    });
+
     it('guardar() dos veces la misma medición la guarda una sola vez (nueva = false)', async function () {
         const datos = medicion();
         const primera = await mediciones.guardar(pelin.idUsuario, datos);

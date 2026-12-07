@@ -67,6 +67,15 @@
                 <option value="pendiente">Pendientes</option>
                 <option value="baja">De baja</option>
             </select>
+            <!-- En el móvil no se ve la cabecera de la lista: se ordena con este desplegable (T006) -->
+            <select id="orden-movil" class="desplegable solo-movil" aria-label="Ordenar la lista">
+                <option value="alta:desc">Alta más reciente</option>
+                <option value="alta:asc">Alta más antigua</option>
+                <option value="conexion:desc">Conectados hace poco</option>
+                <option value="conexion:asc">Más tiempo sin conectarse</option>
+                <option value="nombre:asc">Nombre de la A a la Z</option>
+                <option value="nombre:desc">Nombre de la Z a la A</option>
+            </select>
             <button id="boton-anadir" class="boton boton-anadir" type="button">+ Añadir técnico</button>
         </div>
     </header>
@@ -91,8 +100,13 @@
     </div>
 
     <section class="caja-lista caja-usuarios">
-        <div class="cabecera-lista cabecera-usuarios" aria-hidden="true">
-            <span></span><span>Nombre/correo</span><span>Rol</span><span>Nodo</span><span>Estado</span><span>Alta</span>
+        <!-- Pulsando en Nombre/correo, Última conexión o Alta se ordena la lista (T006) -->
+        <div class="cabecera-lista cabecera-usuarios">
+            <span></span>
+            <button type="button" class="boton-orden" data-orden="nombre">Nombre/correo<span class="flecha-orden" aria-hidden="true"></span></button>
+            <span>Rol</span><span>Nodo</span><span>Estado</span>
+            <button type="button" class="boton-orden" data-orden="conexion">Última conexión<span class="flecha-orden" aria-hidden="true"></span></button>
+            <button type="button" class="boton-orden columna-alta" data-orden="alta">Alta<span class="flecha-orden" aria-hidden="true"></span></button>
         </div>
         <ul id="lista-usuarios" class="lista-usuarios"></ul>
         <p id="sin-resultados" class="sin-resultados oculto">No hay usuarios que coincidan con la búsqueda.</p>

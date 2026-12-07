@@ -182,6 +182,8 @@ ErrorLogica    = ( codigo: Texto, mensaje: Texto, campos: Lista<Texto> )
 
 `enviarAviso(ids, { asunto, mensaje }, idAdministrador)` es el botón «Enviar aviso» del panel (T007, H043). Sirve para escribir a los usuarios que llevan tiempo sin usar el sensor o pedirles que lo devuelvan. Antes de enviar nada comprueba toda la lista (de 1 a 100 usuarios, todos existentes) y el texto (asunto de 1 a 120 caracteres y mensaje de 1 a 2000, sin contar los espacios de los extremos). Después manda a cada usuario el correo de `CorreoAvisoUsuario.js`, con el asunto «AERIS · …», su nombre y la firma del administrador. Los correos se envían todos a la vez y devuelve `{ enviados, fallidos }`; si no ha podido enviar ninguno, lanza `CORREO_NO_ENVIADO` (502).
 
+Última conexión (T005 del Sprint 3, H018): la columna `Usuarios.ultimaConexion` guarda la hora (UTC) en que el usuario se conectó por última vez. Se actualiza en `crearSesion()`, así que cuenta al iniciar sesión, al registrarse y al elegir la contraseña con el enlace, y en `mediciones.guardar()` cada vez que llega una medición válida de su sensor, con la hora de llegada y no la de la medición. Así un portador que tiene la sesión abierta en la app durante semanas sigue apareciendo como conectado mientras mida. `buscar()` la devuelve en `ultimaConexion` (`null` si nunca) y acepta `orden` (`alta`, `nombre` o `conexion`) y `sentido` (`asc` o `desc`). El `ORDER BY` se escribe a partir de esas dos listas cerradas, nunca con el texto que llega, y quien no se ha conectado nunca va siempre al final.
+
 ## 4. Reglas generales
 
 - **Lenguaje:** JavaScript (Node.js 18 o superior), CommonJS, `async/await`.

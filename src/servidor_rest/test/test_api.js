@@ -302,6 +302,28 @@ describe('API REST de usuarios y autenticación', function () {
         assert.strictEqual((await peticion('POST', '/usuarios/aviso', { ...aviso, ids: [999999] }, admin.token)).codigo, 404);
     });
 
+    it('GET /usuarios devuelve ultimaConexion y ordena con orden y sentido (T005) · 400 si no son válidos', async function () {
+        const admin = await crearAdmin();
+        const pelin = await peticion('POST', '/registrarUsuario', PELIN);
+        await logica.conexion.execute('UPDATE Usuarios SET ultimaConexion = NULL WHERE idUsuario = ?', [pelin.cuerpo.idUsuario]);
+
+        const porConexion = await peticion('GET', '/usuarios?orden=conexion&sentido=desc', undefined, admin.token);
+        assert.strictEqual(porConexion.codigo, 200);
+        assert.deepStrictEqual(porConexion.cuerpo.usuarios.map((u) => u.correo), ['admin@aeris.es', PELIN.correo]);
+        assert.ok(!Number.isNaN(Date.parse(porConexion.cuerpo.usuarios[0].ultimaConexion)));
+        assert.strictEqual(porConexion.cuerpo.usuarios[1].ultimaConexion, null);
+
+        // Al iniciar sesión pasa a tener fecha
+        assert.strictEqual((await peticion('POST', '/iniciarSesion',
+            { correo: PELIN.correo, contrasena: PELIN.contrasena })).codigo, 200);
+        const despues = await peticion('GET', '/usuarios?orden=nombre&sentido=asc', undefined, admin.token);
+        assert.ok(despues.cuerpo.usuarios.every((u) => u.ultimaConexion !== null));
+
+        const mal = await peticion('GET', '/usuarios?orden=correo&sentido=abajo', undefined, admin.token);
+        assert.strictEqual(mal.codigo, 400);
+        assert.deepStrictEqual(mal.cuerpo.campos, ['orden', 'sentido']);
+    });
+
     // --- alertas del perfil (T010) -------------------------------------------
 
     it('POST /cambiarAlertas con sesión: 204 y GET /usuarioActual devuelve el valor nuevo', async function () {

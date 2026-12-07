@@ -31,12 +31,36 @@ beforeEach(() => {
         .parseFromString(html, "text/html").documentElement.innerHTML;
     sessionStorage.clear();
     usuarios.pantalla.seleccionados.clear();
-    Object.assign(usuarios.pantalla.filtro, { busqueda: "", grupo: "todos", estado: "todos", pagina: 1 });
+    Object.assign(usuarios.pantalla.filtro,
+        { busqueda: "", grupo: "todos", estado: "todos", orden: "alta", sentido: "desc", pagina: 1 });
 });
 
 describe("formatearFecha()", () => {
     test("escribe la fecha como dd/mm/aaaa", () => {
         expect(usuarios.formatearFecha("2026-09-12T10:00:00Z")).toBe("12/09/2026");
+    });
+});
+
+describe("formatearConexion() (T006)", () => {
+    const ahora = new Date("2026-11-04T12:00:00Z");
+    const hace = ms => new Date(ahora.getTime() - ms).toISOString();
+
+    test("dice cuánto hace en minutos, horas o días", () => {
+        expect(usuarios.formatearConexion(hace(20 * 1000), ahora).texto).toBe("Ahora mismo");
+        expect(usuarios.formatearConexion(hace(5 * 60000), ahora).texto).toBe("Hace 5 min");
+        expect(usuarios.formatearConexion(hace(3 * 3600000), ahora).texto).toBe("Hace 3 h");
+        expect(usuarios.formatearConexion(hace(30 * 3600000), ahora).texto).toBe("Hace 1 día");
+        expect(usuarios.formatearConexion(hace(12 * 86400000), ahora)).toMatchObject({ texto: "Hace 12 días", antigua: false });
+    });
+
+    test("pasado un mes escribe la fecha y la marca como antigua; sin fecha, «Nunca»", () => {
+        expect(usuarios.formatearConexion("2026-09-12T10:00:00Z", ahora)).toMatchObject({ texto: "12/09/2026", antigua: true });
+        expect(usuarios.formatearConexion(null, ahora)).toMatchObject({ texto: "Nunca", antigua: true });
+    });
+
+    test("la versión completa lleva la fecha y la hora", () => {
+        const completa = usuarios.formatearConexion("2026-11-03T09:05:00", ahora).completa;
+        expect(completa).toBe("03/11/2026 a las 09:05");
     });
 });
 
@@ -91,6 +115,27 @@ describe("LogicaAdminFake: usuarios", () => {
         expect(r.usuarios.every(u => u.rol === "portador")).toBe(true);
     });
 
+    test("ordena por nombre, última conexión y alta como el servidor (T006)", async () => {
+        const logica = nuevaLogica();
+        const pedir = (orden, sentido) => logica.obtenerUsuarios(
+            { busqueda: "", grupo: "todos", estado: "todos", orden, sentido, pagina: 1, porPagina: 100 });
+
+        const porNombre = (await pedir("nombre", "asc")).usuarios.map(u => u.nombre + " " + u.apellidos);
+        expect(porNombre).toEqual([...porNombre].sort((a, b) => a.localeCompare(b, "es")));
+
+        const recientes = (await pedir("conexion", "desc")).usuarios;
+        const antiguos = (await pedir("conexion", "asc")).usuarios;
+        const conFecha = recientes.filter(u => u.ultimaConexion).map(u => Date.parse(u.ultimaConexion));
+        expect(conFecha).toEqual([...conFecha].sort((a, b) => b - a));
+        // Los que no se han conectado nunca, al final en los dos sentidos
+        expect(recientes[recientes.length - 1].ultimaConexion).toBeNull();
+        expect(antiguos[antiguos.length - 1].ultimaConexion).toBeNull();
+        expect(antiguos[0].ultimaConexion).not.toBeNull();
+
+        const altas = (await pedir("alta", "asc")).usuarios.map(u => Date.parse(u.fechaAlta));
+        expect(altas).toEqual([...altas].sort((a, b) => a - b));
+    });
+
     test("no deja crear dos cuentas con el mismo correo", async () => {
         const r = await nuevaLogica().crearUsuario({ nombre: "Otra", apellidos: "Persona", correo: "LAURA@correo.es", rol: "tecnico" });
         expect(r).toEqual({ correcto: false, error: "Ya hay una cuenta con ese correo", campos: ["correo"] });
@@ -126,6 +171,16 @@ describe("crearFilaUsuario()", () => {
         premium: true, nodo: "N-0412", estado: "activo", fechaAlta: "2026-10-03T10:00:00Z"
     }, extra);
 
+    test("muestra la última conexión, en rojo si nunca se ha conectado (T006)", () => {
+        const reciente = usuarios.crearFilaUsuario(usuario({ ultimaConexion: new Date(Date.now() - 2 * 3600000).toISOString() }), 1);
+        expect(reciente.querySelector(".celda-conexion").textContent).toBe("Hace 2 h");
+        expect(reciente.querySelector(".celda-conexion").classList.contains("conexion-antigua")).toBe(false);
+
+        const nunca = usuarios.crearFilaUsuario(usuario({ ultimaConexion: null }), 1);
+        expect(nunca.querySelector(".celda-conexion").textContent).toBe("Nunca");
+        expect(nunca.querySelector(".celda-conexion").classList.contains("conexion-antigua")).toBe(true);
+    });
+
     test("muestra nombre, correo, rol, premium, nodo, estado y alta", () => {
         const fila = usuarios.crearFilaUsuario(usuario(), 1);
         expect(fila.querySelector("strong").textContent).toBe("Pau Ferrer");
@@ -158,6 +213,39 @@ describe("pantalla", () => {
         expect(document.querySelectorAll(".fila-usuario")).toHaveLength(10);
         expect(document.getElementById("conteo-todos").textContent).toMatch(/^\(\d+\)$/);
         expect(document.getElementById("boton-baja").disabled).toBe(true);
+    });
+
+    test("pulsar una columna ordena por ella y pulsarla otra vez le da la vuelta (T006)", () => {
+        usuarios.cambiarOrden("nombre");
+        expect(usuarios.pantalla.filtro).toMatchObject({ orden: "nombre", sentido: "asc" });
+        const nombre = document.querySelector('.boton-orden[data-orden="nombre"]');
+        expect(nombre.classList.contains("activa")).toBe(true);
+        expect(nombre.querySelector(".flecha-orden").textContent).toBe("↑");
+        expect(document.getElementById("orden-movil").value).toBe("nombre:asc");
+
+        usuarios.cambiarOrden("nombre");
+        expect(usuarios.pantalla.filtro.sentido).toBe("desc");
+        expect(nombre.querySelector(".flecha-orden").textContent).toBe("↓");
+
+        // Una columna nueva empieza por las fechas más recientes
+        usuarios.cambiarOrden("conexion");
+        expect(usuarios.pantalla.filtro).toMatchObject({ orden: "conexion", sentido: "desc" });
+        expect(nombre.classList.contains("activa")).toBe(false);
+        expect(nombre.querySelector(".flecha-orden").textContent).toBe("");
+
+        // El desplegable del móvil dice el sentido
+        usuarios.cambiarOrden("conexion", "asc");
+        expect(usuarios.pantalla.filtro.sentido).toBe("asc");
+        expect(document.getElementById("orden-movil").value).toBe("conexion:asc");
+    });
+
+    test("la lista sale en el orden elegido (T006)", async () => {
+        const logica = nuevaLogica();
+        usuarios.cambiarOrden("nombre");
+        await usuarios.recargarUsuarios(logica);
+        const nombres = [...document.querySelectorAll(".fila-usuario strong")].map(n => n.textContent);
+        expect(nombres).toEqual([...nombres].sort((a, b) => a.localeCompare(b, "es")));
+        expect(document.querySelectorAll(".fila-usuario .celda-conexion")).toHaveLength(10);
     });
 
     test("crear un técnico cierra el diálogo, avisa y lo añade", async () => {

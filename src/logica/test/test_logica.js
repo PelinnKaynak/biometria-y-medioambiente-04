@@ -391,6 +391,59 @@ describe('Logica (usuarios y autenticación)', function () {
         assert.strictEqual((await logica.usuarios.obtener(laura.idUsuario)).estado, 'inactivo');
     });
 
+    // --- última conexión y orden de la lista (T005) -----------------------------
+
+    it('iniciarSesion() guarda la última conexión y usuarios.buscar() la devuelve', async function () {
+        const pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        await logica.conexion.execute('UPDATE Usuarios SET ultimaConexion = NULL WHERE idUsuario = ?', [pelin.idUsuario]);
+        let [usuario] = (await logica.usuarios.buscar({})).usuarios;
+        assert.strictEqual(usuario.ultimaConexion, null);
+
+        const antes = Date.now() - 2000;
+        await logica.iniciarSesion('pelin@aeris.es', 'Aire2026!');
+        [usuario] = (await logica.usuarios.buscar({})).usuarios;
+        assert.ok(usuario.ultimaConexion instanceof Date);
+        assert.ok(usuario.ultimaConexion.getTime() >= antes && usuario.ultimaConexion.getTime() <= Date.now() + 2000);
+
+        // Con la contraseña mal no cuenta como conexión
+        await logica.conexion.execute('UPDATE Usuarios SET ultimaConexion = NULL WHERE idUsuario = ?', [pelin.idUsuario]);
+        await assert.rejects(logica.iniciarSesion('pelin@aeris.es', 'Otra2026!'), { codigo: 'CREDENCIALES_INCORRECTAS' });
+        assert.strictEqual((await logica.usuarios.buscar({})).usuarios[0].ultimaConexion, null);
+    });
+
+    it('usuarios.buscar() ordena por última conexión, nombre o alta, con los que nunca se han conectado al final', async function () {
+        const marc = await logica.registrarUsuario('Marc', 'Ribes', 'marc@aeris.es', 'Clave2026!');
+        const ana = await logica.registrarUsuario('Ana', 'Soler', 'ana@aeris.es', 'Gestor2026!');
+        const laura = await logica.registrarUsuario('Laura', 'Peris', 'laura@aeris.es', 'Bici2026!');
+        await logica.conexion.execute(
+            `UPDATE Usuarios SET ultimaConexion = CASE idUsuario
+                 WHEN ? THEN UTC_TIMESTAMP() - INTERVAL 2 DAY
+                 WHEN ? THEN NULL
+                 ELSE UTC_TIMESTAMP() - INTERVAL 1 HOUR END,
+               fechaAlta = CASE idUsuario
+                 WHEN ? THEN UTC_TIMESTAMP() - INTERVAL 30 DAY
+                 WHEN ? THEN UTC_TIMESTAMP() - INTERVAL 20 DAY
+                 ELSE UTC_TIMESTAMP() - INTERVAL 10 DAY END`,
+            [marc.idUsuario, ana.idUsuario, marc.idUsuario, ana.idUsuario]);
+        const nombres = async (filtro) => (await logica.usuarios.buscar(filtro)).usuarios.map((u) => u.nombre);
+
+        assert.deepStrictEqual(await nombres({}), ['Laura', 'Ana', 'Marc']);
+        assert.deepStrictEqual(await nombres({ orden: 'alta', sentido: 'asc' }), ['Marc', 'Ana', 'Laura']);
+        assert.deepStrictEqual(await nombres({ orden: 'nombre' }), ['Ana', 'Laura', 'Marc']);
+        assert.deepStrictEqual(await nombres({ orden: 'nombre', sentido: 'desc' }), ['Marc', 'Laura', 'Ana']);
+        assert.deepStrictEqual(await nombres({ orden: 'conexion' }), ['Laura', 'Marc', 'Ana']);
+        assert.deepStrictEqual(await nombres({ orden: 'conexion', sentido: 'asc' }), ['Marc', 'Laura', 'Ana']);
+        // El orden se mantiene al pasar de página
+        assert.deepStrictEqual(await nombres({ orden: 'conexion', pagina: 2, porPagina: 2 }), ['Ana']);
+
+        await assert.rejects(logica.usuarios.buscar({ orden: 'correo' }),
+            { codigo: 'DATOS_NO_VALIDOS', campos: ['orden'] });
+        await assert.rejects(logica.usuarios.buscar({ orden: 'nombre', sentido: 'arriba' }),
+            { codigo: 'DATOS_NO_VALIDOS', campos: ['sentido'] });
+        await assert.rejects(logica.usuarios.buscar({ orden: 'fechaAlta; DROP TABLE Usuarios' }),
+            { codigo: 'DATOS_NO_VALIDOS' });
+    });
+
     // --- aviso por correo desde el panel (T007) --------------------------------
 
     it('usuarios.enviarAviso() manda el mensaje a cada usuario, firmado por el administrador', async function () {

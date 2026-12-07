@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS Usuarios (
   fechaCambioContrasena  DATETIME NULL,              -- último cambio (UTC): no se puede cambiar otra vez en 24 h
   recuperacionesDesde    DATETIME NULL,              -- primer enlace de recuperación de la hora en curso (UTC)
   recuperacionesEnviadas INT      NOT NULL DEFAULT 0, -- enlaces enviados desde recuperacionesDesde (máximo 3)
+  ultimaConexion         DATETIME NULL,              -- último inicio de sesión o última medición recibida (UTC, T005 del Sprint 3)
 
   PRIMARY KEY (idUsuario),
   UNIQUE KEY uk_usuarios_email (email)

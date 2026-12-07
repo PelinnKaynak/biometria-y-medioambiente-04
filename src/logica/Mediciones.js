@@ -98,7 +98,8 @@ class Mediciones {
     //               measurement of that pollutant at that same second, it is
     //               the app sending it again: nothing is saved and nueva is
     //               false (so the app knows it can forget it). The sensor
-    //               becomes «activo» with its last connection.
+    //               becomes «activo» with its last connection, and the
+    //               user's last connection is now (T005).
     //               Throws DATOS_NO_VALIDOS (with the wrong fields; they are
     //               written in the console), SENSOR_NO_REGISTRADO or
     //               SENSOR_NO_ES_TUYO.
@@ -152,6 +153,9 @@ class Mediciones {
                     ultimaConexion = IF(ultimaConexion IS NULL OR ultimaConexion < ?, ?, ultimaConexion)
               WHERE idSensor = ?`,
             [ESTADO_ACTIVO, fecha, fecha, sensor.idSensor]);
+        // Si llegan mediciones, el usuario está usando el sensor (T005)
+        await this.conexion.execute(
+            'UPDATE Usuarios SET ultimaConexion = UTC_TIMESTAMP() WHERE idUsuario = ?', [idUsuario]);
         const [filas] = await this.conexion.execute(
             `${SELECT_MEDICION} WHERE m.idSensor = ? AND m.idContaminante = ? AND m.fechaHora = ?`,
             [sensor.idSensor, idContaminante, fecha]);
