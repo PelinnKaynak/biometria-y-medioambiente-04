@@ -103,6 +103,12 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Umbral de alerta (T022 · H015) -->
+        <activity
+            android:name=".UmbralAlertaActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <activity
             android:name=".SeleccionarUbicacionActivity"
             android:exported="false" />

@@ -697,7 +697,8 @@ public class InicioActivity extends AppCompatActivity {
         List<Aviso> servidorYRespuestas = LogicaFakeAvisos.combinar(avisosServidor, avisosIncidencias);
         avisos = deEjemplo ? LogicaFakeInicio.avisosDeEjemplo(ahora)
                 : LogicaFakeAvisos.combinar(servidorYRespuestas,
-                        Aviso.calcular(mediciones, Boolean.TRUE.equals(tieneSensor), ahora));
+                        Aviso.calcular(mediciones, Boolean.TRUE.equals(tieneSensor), ahora,
+                                UmbralAlerta.leerValor(this)));
         // Los de ejemplo (hasta T017) no se guardan como leídos: cada vez que se
         // abre la app vuelven a salir con su punto
         if (!deEjemplo) {

@@ -553,4 +553,20 @@
     <!-- Resumen de la previsión en la fila «Mejor hora para salir» de Inicio (T032) -->
     <string name="prevision_inicio_chip">Datos simulados</string>
     <string name="prevision_inicio_pico">Pico de %1$d µg/m³ %2$s a las %3$s</string>
+
+    <!-- Umbral de alerta (T022 · H015) -->
+    <string name="umbral_titulo">Umbral de alerta</string>
+    <string name="umbral_subtitulo">Elige a partir de qué nivel de ozono (O₃) quieres recibir avisos en tu dispositivo.</string>
+    <string name="umbral_recomendado_titulo">Valor recomendado (OMS)</string>
+    <string name="umbral_recomendado_valor">100 µg/m³</string>
+    <string name="umbral_recomendado_desc">Guía de la Organización Mundial de la Salud para medias de 8 horas. Ideal para personas sensibles o si prefieres anticiparte.</string>
+    <string name="umbral_maximo_titulo">Máximo permitido</string>
+    <string name="umbral_maximo_valor">180 µg/m³</string>
+    <string name="umbral_maximo_desc">Umbral de información de la normativa europea (media horaria). A partir de aquí se recomienda evitar esfuerzos al aire libre.</string>
+    <string name="umbral_personalizado_titulo">Valor personalizado</string>
+    <string name="umbral_personalizado_desc">Introduce tu propio límite entre 1 y 500 µg/m³.</string>
+    <string name="umbral_personalizado_pista">Ej. 120</string>
+    <string name="umbral_unidad">µg/m³</string>
+    <string name="umbral_guardar">Guardar umbral</string>
+    <string name="umbral_guardado">Umbral guardado correctamente.</string>
 </resources>

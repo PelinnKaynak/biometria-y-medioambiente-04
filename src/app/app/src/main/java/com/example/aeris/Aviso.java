@@ -160,14 +160,19 @@ public class Aviso {
     //               ones come from the server, with their zone.
     // -----------------------------------------------------------------------
     public static List<Aviso> calcular(List<Medicion> mediciones, boolean tieneSensor, long ahora) {
+        return calcular(mediciones, tieneSensor, ahora, UMBRAL_INFORMACION);
+    }
+
+    public static List<Aviso> calcular(List<Medicion> mediciones, boolean tieneSensor, long ahora, double umbral) {
         List<Aviso> avisos = new ArrayList<>();
         if (mediciones == null || mediciones.isEmpty()) {
             return avisos;
         }
         Medicion ultima = mediciones.get(0);
-        if (ultima.valor > UMBRAL_INFORMACION) {
+        if (ultima.valor > umbral) {
             avisos.add(new Aviso(Tipo.CONTAMINACION, "Contaminación alta",
-                    "El ozono ha superado el límite en tu zona.", ultima.momento));
+                    "El ozono ha superado el límite de " + Math.round(umbral) + " µg/m³ en tu zona.",
+                    ultima.momento));
         }
         if (tieneSensor && TiempoTranscurrido.esAntigua(ultima.momento, ahora)) {
             avisos.add(new Aviso(Tipo.DESCONECTADO, "Sensor desconectado",
