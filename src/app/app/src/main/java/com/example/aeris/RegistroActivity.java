@@ -12,11 +12,20 @@
 // ---------------------------------------------------------------------------
 package com.example.aeris;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.TextPaint;
 import android.text.method.HideReturnsTransformationMethod;
+import android.text.method.LinkMovementMethod;
 import android.text.method.PasswordTransformationMethod;
+import android.text.style.ClickableSpan;
 import android.view.View;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
@@ -24,7 +33,10 @@ import android.widget.TextView;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
 import java.util.Map;
 
@@ -33,7 +45,9 @@ import java.util.Map;
 public class RegistroActivity extends AppCompatActivity {
 
     private EditText campoNombre, campoApellidos, campoCorreo, campoContrasena, campoConfirmacion;
-    private TextView errorNombre, errorApellidos, errorCorreo, errorContrasena, errorConfirmacion, errorGeneral;
+    private TextView errorNombre, errorApellidos, errorCorreo, errorContrasena, errorConfirmacion, errorPrivacidad, errorGeneral;
+    private CheckBox casillaPrivacidad;
+    private TextView enlacePrivacidad;
     private TextView botonContinuar;
     private ProgressBar progreso;
 
@@ -71,10 +85,20 @@ public class RegistroActivity extends AppCompatActivity {
         errorCorreo = findViewById(R.id.errorCorreo);
         errorContrasena = findViewById(R.id.errorContrasena);
         errorConfirmacion = findViewById(R.id.errorConfirmacion);
+        errorPrivacidad = findViewById(R.id.errorPrivacidad);
         errorGeneral = findViewById(R.id.errorGeneral);
 
+        casillaPrivacidad = findViewById(R.id.casillaPrivacidad);
+        enlacePrivacidad = findViewById(R.id.enlacePrivacidad);
         botonContinuar = findViewById(R.id.botonContinuar);
         progreso = findViewById(R.id.progreso);
+
+        prepararEnlacePrivacidad();
+        casillaPrivacidad.setOnCheckedChangeListener((vista, marcada) -> {
+            if (marcada) {
+                errorPrivacidad.setVisibility(View.GONE);
+            }
+        });
 
         findViewById(R.id.botonVolver).setOnClickListener(vista -> finish());
         // «Inicia sesión»: cambia el registro por el login (si el login ya estaba
@@ -118,6 +142,56 @@ public class RegistroActivity extends AppCompatActivity {
     }
 
     // -----------------------------------------------------------------------
+    // prepararEnlacePrivacidad() -->
+    // What it does: makes the "política de privacidad" part of the text clickable
+    //               and underlined so tapping it opens the privacy policy.
+    // -----------------------------------------------------------------------
+    private void prepararEnlacePrivacidad() {
+        String completo = getString(R.string.registro_acepto_privacidad);
+        String enlace = getString(R.string.registro_politica_privacidad);
+        int inicio = completo.indexOf(enlace);
+        if (inicio < 0) {
+            enlacePrivacidad.setOnClickListener(vista -> abrirPoliticaPrivacidad());
+            return;
+        }
+        SpannableString texto = new SpannableString(completo);
+        texto.setSpan(new ClickableSpan() {
+            @Override
+            public void onClick(@NonNull View widget) {
+                abrirPoliticaPrivacidad();
+            }
+
+            @Override
+            public void updateDrawState(@NonNull TextPaint ds) {
+                ds.setColor(ContextCompat.getColor(RegistroActivity.this, R.color.violeta));
+                ds.setUnderlineText(true);
+            }
+        }, inicio, inicio + enlace.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        enlacePrivacidad.setText(texto);
+        enlacePrivacidad.setMovementMethod(LinkMovementMethod.getInstance());
+        enlacePrivacidad.setHighlightColor(Color.TRANSPARENT);
+    }
+
+    // -----------------------------------------------------------------------
+    // abrirPoliticaPrivacidad() -->
+    // What it does: opens the privacy policy URL in the browser (or shows a
+    //               fallback notice if no browser app is installed).
+    // -----------------------------------------------------------------------
+    private void abrirPoliticaPrivacidad() {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(LogicaFakeRegistro.URL_POLITICA_PRIVACIDAD));
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.registro_privacidad_titulo)
+                    .setMessage(getString(R.string.registro_privacidad_sin_navegador,
+                            LogicaFakeRegistro.URL_POLITICA_PRIVACIDAD))
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+        }
+    }
+
+    // -----------------------------------------------------------------------
     // pulsarContinuar() -->
     // What it does: checks the form; if it is correct, sends it to the server
     //               (asking first for the local network permission on Android 17),
@@ -126,7 +200,8 @@ public class RegistroActivity extends AppCompatActivity {
     private void pulsarContinuar() {
         Map<String, String> errores = ValidadorRegistro.validar(
                 texto(campoNombre), texto(campoApellidos), texto(campoCorreo),
-                campoContrasena.getText().toString(), campoConfirmacion.getText().toString());
+                campoContrasena.getText().toString(), campoConfirmacion.getText().toString(),
+                casillaPrivacidad.isChecked());
         mostrarErrores(errores);
         if (!errores.isEmpty()) {
             return;
@@ -151,7 +226,7 @@ public class RegistroActivity extends AppCompatActivity {
         String contrasena = campoContrasena.getText().toString();
 
         mostrarEnviando(true);
-        logica.registrarUsuario(nombre, apellidos, correo, contrasena,
+        logica.registrarUsuario(nombre, apellidos, correo, contrasena, casillaPrivacidad.isChecked(),
                 new LogicaFakeRegistro.RespuestaRegistro() {
                     @Override
                     public void registrado(DatosSesion datos) {
@@ -185,6 +260,7 @@ public class RegistroActivity extends AppCompatActivity {
         limpiarError(campoCorreo, errorCorreo);
         limpiarError(campoContrasena, errorContrasena);
         limpiarError(campoConfirmacion, errorConfirmacion);
+        errorPrivacidad.setVisibility(View.GONE);
         errorGeneral.setVisibility(View.GONE);
 
         for (Map.Entry<String, String> error : errores.entrySet()) {
@@ -203,6 +279,10 @@ public class RegistroActivity extends AppCompatActivity {
                     break;
                 case ValidadorRegistro.CAMPO_CONFIRMACION:
                     mostrarError(campoConfirmacion, errorConfirmacion, error.getValue());
+                    break;
+                case ValidadorRegistro.CAMPO_PRIVACIDAD:
+                    errorPrivacidad.setText(error.getValue());
+                    errorPrivacidad.setVisibility(View.VISIBLE);
                     break;
             }
         }

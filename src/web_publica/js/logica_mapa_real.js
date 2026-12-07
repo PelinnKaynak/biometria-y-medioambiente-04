@@ -3,11 +3,9 @@
 // Lógica del mapa de la página principal que habla con el
 // servidor REST. Misma interfaz que LogicaMapaFake.
 //
-// Ruta propuesta para T017 (todavía no está en el servidor):
+// Ruta del servidor (T009):
 //   GET /mediciones?contaminante=O3
-//     200 [ MedicionMapa ]  última medición de cada sensor o estación
-// Mientras no exista, el servidor responde 404 y el mapa sale
-// vacío con un aviso.
+//     200 [ MedicionMapa ]  última medición de cada sensor ([] si no hay)
 // ------------------------------------------------------------
 
 const sesionMapa = typeof module !== "undefined" ? require("./logica_mapa_fake") : window;
@@ -49,4 +47,4 @@ class LogicaMapaReal {
 
 if (typeof module !== "undefined") {
     module.exports = { LogicaMapaReal };
-}
+}

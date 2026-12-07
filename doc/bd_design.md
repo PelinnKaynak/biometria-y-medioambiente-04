@@ -4,7 +4,7 @@ Motor: **MySQL / MariaDB** (XAMPP en local).
 Base de datos: `aeris` (codificación `utf8mb4`).
 Script: [`src/bd/usuarios.sql`](../src/bd/usuarios.sql)
 
-Sigue el diagrama de la BD en Figma (enlace en el README). Ahora hay 10 tablas: `Usuarios`, `Contaminantes`, `Sensores`, `Mediciones` (T015), `Incidencias` (T041), `MensajesIncidencia` (T043), `Lugares` (T046) y las tres de las alertas, `Avisos`, `EstadoAlertaPersonal` y `EstadoAlertaLugar` (T020). La solicitud de vinculación va en columnas de `Sensores` (T005) y los roles, en tres columnas de `Usuarios` (roles múltiples, T036). Las sesiones y los enlaces de recuperación de contraseña de T016 son tokens firmados por el servidor, así que no necesitan tablas (ver `logica_design.md`). El resto (MovimientosPuntos, Insignias, UsuarioInsignia, Recompensas, Canjes, Campañas, ZonasSensibles) se añadirá en las tareas correspondientes.
+Sigue el diagrama de la BD en Figma (enlace en el README). Ahora hay 11 tablas: `Usuarios`, `Contaminantes`, `Sensores`, `Mediciones` (T015), `Incidencias` (T041), `MensajesIncidencia` (T043), `Lugares` (T046), las tres de las alertas, `Avisos`, `EstadoAlertaPersonal` y `EstadoAlertaLugar` (T020), y `Huellas` (T023). La solicitud de vinculación va en columnas de `Sensores` (T005) y los roles, en tres columnas de `Usuarios` (roles múltiples, T036). Las sesiones y los enlaces de recuperación de contraseña de T016 son tokens firmados por el servidor, así que no necesitan tablas (ver `logica_design.md`). El resto (MovimientosPuntos, Insignias, UsuarioInsignia, Recompensas, Canjes, Campañas, ZonasSensibles) se añadirá en las tareas correspondientes.
 
 ## Tabla `Usuarios`
 
@@ -130,6 +130,22 @@ Lugares habituales, privados por usuario. La app envía la dirección y sus coor
 | `ubicacion` | POINT | NOT NULL | Coordenadas validadas; se usa para interpolar el ozono |
 | `avisosActivos` | BOOLEAN | NOT NULL, DEFAULT TRUE | Preferencia de avisos del lugar |
 
+## Tabla `Huellas` (T023 · H002)
+
+Móviles con «Entrar con huella» activado. La huella no sale nunca del móvil: el móvil guarda una clave aleatoria en el Android Keystore, que solo se abre con la huella, y aquí se guarda el SHA-256 de esa clave. Con él el servidor sabe de qué usuario es la clave cuando la app entra con la huella.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `idHuella` | INT | PK, AUTO_INCREMENT | Identificador; la app lo guarda para poder quitar la huella sin el dedo |
+| `idUsuario` | INT | FK → Usuarios, NOT NULL, ON DELETE CASCADE | Usuario que la activó con su sesión abierta |
+| `claveHash` | CHAR(64) | NOT NULL, UNIQUE | SHA-256 (hex) de la clave del móvil; nunca la clave |
+| `dispositivo` | VARCHAR(100) | NOT NULL | Nombre del móvil («Google Pixel 7») |
+| `huellaContrasena` | CHAR(16) | NOT NULL | Huella del hash de la contraseña al activarla: si la contraseña cambia, deja de valer (como los tokens) |
+| `fechaAlta` | DATETIME(3) | NOT NULL | Cuándo se activó (UTC) |
+| `ultimoUso` | DATETIME(3) | NOT NULL | Última vez que se entró con ella; a los 30 días sin usarla caduca |
+
+Como mucho 5 móviles por usuario: al activar el sexto se borra el que lleva más tiempo sin usarse.
+
 ## Tabla `Avisos` (T020 · H015)
 
 Avisos que el servidor crea para cada usuario cuando se supera su umbral (aviso personal) o cuando empeora el aire en uno de sus lugares (aviso de lugar). La app los lee con `GET /avisos` y los muestra en la campana de Inicio.
@@ -182,7 +198,7 @@ Al borrar un usuario o un lugar se borra también su estado.
 1. Abrir XAMPP Control Panel y pulsar **Start** en Apache y MySQL.
 2. Abrir `http://localhost/phpmyadmin`.
 3. Pestaña **Importar** → seleccionar `src/bd/usuarios.sql` → **Importar**.
-4. Debe aparecer la base de datos `aeris` con las 10 tablas: `Avisos`, `Contaminantes`, `EstadoAlertaLugar`, `EstadoAlertaPersonal`, `Incidencias`, `Lugares`, `Mediciones`, `MensajesIncidencia`, `Sensores` y `Usuarios`.
+4. Debe aparecer la base de datos `aeris` con las 11 tablas: `Avisos`, `Contaminantes`, `EstadoAlertaLugar`, `EstadoAlertaPersonal`, `Huellas`, `Incidencias`, `Lugares`, `Mediciones`, `MensajesIncidencia`, `Sensores` y `Usuarios`.
 
 **Instalación limpia (BD nueva):** basta con `src/bd/usuarios.sql`, que ya incluye todas las tablas y los roles múltiples. No hay que importar ningún `actualizar_*.sql`.
 
@@ -203,6 +219,8 @@ Al borrar un usuario o un lugar se borra también su estado.
 **Si la BD ya estaba creada antes del Sprint 3 (T001):** importar `src/bd/actualizar_S3_T001.sql`, que añade a `Usuarios` las columnas `fechaCambioContrasena`, `recuperacionesDesde` y `recuperacionesEnviadas` sin borrar nada. Se puede importar más de una vez.
 
 **Si la BD ya estaba creada antes de la T005 del Sprint 3:** importar `src/bd/actualizar_S3_T005.sql`, que añade a `Usuarios` la columna `ultimaConexion` y la rellena con la fecha de la última medición de cada usuario. No borra nada y se puede importar más de una vez.
+
+**Si la BD ya estaba creada antes de T023 (entrar con huella):** importar `src/bd/actualizar_T023.sql`, que crea la tabla `Huellas` sin borrar nada. Se puede importar más de una vez.
 
 **Si la BD todavía tiene la columna `role`:** importar primero `src/bd/actualizar_roles_multiples.sql`, que añade `esAdministrador`, `esTecnico` y `esPortador` y las rellena según el rol que tenía cada usuario, y después `src/bd/actualizar_T036.sql`, que borra la columna `role`. No se pierde ningún usuario.
 

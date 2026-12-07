@@ -5,7 +5,9 @@
 //              el servidor, cambia la foto de perfil (cámara o galería), abre «Editar mis datos»
 //              y permite cerrar sesión. Sin sensor, «Mi sensor» abre «Vincular
 //              sensor». Se abre desde la barra de navegación inferior.
-//              Diseño en doc/app_design.md. Tareas T010, T005.
+//              Desde T023, el interruptor «Entrar con huella» la activa o
+//              la quita en este móvil (solo si tiene lector de huellas).
+//              Diseño en doc/app_design.md. Tareas T010, T005, T023.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       04/11/2026
 // Copyright:   (c) 2026 Equipo 04 - Proyecto Biometría y Medio Ambiente, EPSG-UPV
@@ -42,10 +44,12 @@ import java.util.concurrent.Executors;
 public class PerfilActivity extends AppCompatActivity {
 
     private final LogicaFakePerfil logica = new LogicaFakePerfil();
+    private final LogicaFakeHuella logicaHuella = new LogicaFakeHuella();
 
     private TextView textoNombre;
     private TextView textoCorreo;
     private MaterialSwitch interruptorNotificaciones;
+    private MaterialSwitch interruptorHuella;
     private ImageView imagenAvatar;
     private ProgressBar progresoFoto;
     private TextView errorPerfil;
@@ -78,6 +82,16 @@ public class PerfilActivity extends AppCompatActivity {
     // Al tocar el interruptor se guarda el cambio en el servidor
     private final CompoundButton.OnCheckedChangeListener alCambiarInterruptor =
             (boton, activado) -> cambiarAlertas(activado);
+
+    // Interruptor de la huella (T023): activarla pide el dedo; quitarla no
+    private final CompoundButton.OnCheckedChangeListener alCambiarHuella =
+            (boton, activado) -> {
+                if (activado) {
+                    activarHuella();
+                } else {
+                    quitarHuella();
+                }
+            };
 
     // -----------------------------------------------------------------------
     // onCreate() -->       (lo llama Android al abrir la pantalla)
@@ -121,6 +135,7 @@ public class PerfilActivity extends AppCompatActivity {
             }
         });
         findViewById(R.id.opcionMiSensor).setOnClickListener(vista -> pulsarMiSensor());
+        conectarHuella();
         findViewById(R.id.opcionEditarDatos).setOnClickListener(vista ->
                 startActivity(new Intent(this, EditarDatosActivity.class)));
         findViewById(R.id.opcionAyuda).setOnClickListener(vista ->
@@ -373,9 +388,95 @@ public class PerfilActivity extends AppCompatActivity {
     }
 
     // -----------------------------------------------------------------------
+    // conectarHuella() -->
+    // What it does: shows the «Entrar con huella» row only if the phone has a
+    //               fingerprint reader with a finger saved, with the switch
+    //               on if this phone has it on for this account.
+    // -----------------------------------------------------------------------
+    private void conectarHuella() {
+        View fila = findViewById(R.id.opcionHuella);
+        interruptorHuella = findViewById(R.id.interruptorHuella);
+        if (!CajaHuella.hayLector(this)) {
+            fila.setVisibility(View.GONE);
+            return;
+        }
+        fila.setVisibility(View.VISIBLE);
+        ponerInterruptorHuella(CajaHuella.activadaPara(this, Sesion.correoActual(this)));
+        fila.setOnClickListener(vista -> {
+            if (interruptorHuella.isClickable()) {
+                interruptorHuella.toggle();
+            }
+        });
+    }
+
+    // -----------------------------------------------------------------------
+    // activarHuella() -->
+    // What it does: asks for the finger and links this phone to the account
+    //               (ActivadorHuella). If it is cancelled or fails, the switch
+    //               goes back to off.
+    // -----------------------------------------------------------------------
+    private void activarHuella() {
+        interruptorHuella.setClickable(false);
+        ActivadorHuella.activar(this, Sesion.token(this), Sesion.correoActual(this), Sesion.nombre(this),
+                new ActivadorHuella.Fin() {
+                    @Override
+                    public void huellaActivada() {
+                        interruptorHuella.setClickable(true);
+                        errorPerfil.setVisibility(View.GONE);
+                    }
+
+                    @Override
+                    public void noActivada(String mensaje) {
+                        ponerInterruptorHuella(false);
+                        interruptorHuella.setClickable(true);
+                        if (mensaje != null) {
+                            mostrarError(mensaje);
+                        }
+                    }
+
+                    @Override
+                    public void sesionCaducada() {
+                        cerrarSesion();
+                    }
+                });
+    }
+
+    // -----------------------------------------------------------------------
+    // quitarHuella() -->
+    // What it does: forgets the fingerprint in this phone at once and asks
+    //               the server to delete it (POST /desactivarHuella). Without
+    //               connection it is already useless (nobody has the key) and
+    //               the server deletes it alone after 30 days.
+    // -----------------------------------------------------------------------
+    private void quitarHuella() {
+        int idHuella = CajaHuella.idHuella(this);
+        CajaHuella.borrar(this);
+        if (idHuella > 0) {
+            logicaHuella.desactivar(Sesion.token(this), idHuella, new LogicaFakePerfil.RespuestaCambio() {
+                @Override public void cambioGuardado() { }
+                @Override public void sesionCaducada() { cerrarSesion(); }
+                @Override public void error(String mensaje) { }
+            });
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // activada: B --> ponerInterruptorHuella() -->
+    // What it does: like ponerInterruptor(), for the fingerprint switch.
+    // -----------------------------------------------------------------------
+    private void ponerInterruptorHuella(boolean activada) {
+        interruptorHuella.setOnCheckedChangeListener(null);
+        interruptorHuella.setChecked(activada);
+        interruptorHuella.jumpDrawablesToCurrentState();
+        interruptorHuella.setOnCheckedChangeListener(alCambiarHuella);
+    }
+
+    // -----------------------------------------------------------------------
     // cerrarSesion() -->
     // What it does: forgets the session and goes back to the welcome screen,
-    //               closing every other screen.
+    //               closing every other screen. The fingerprint of this phone
+    //               is kept (CajaHuella), so next time the user can enter
+    //               with it; it is removed with the switch above.
     // -----------------------------------------------------------------------
     private void cerrarSesion() {
         Sesion.cerrar(this);

@@ -8,7 +8,7 @@
 //              T017 (mediciones), T007 (Mis datos),
 //              T024 (datos de la
 //              página Mi cuenta), T021 (nodos del panel), T027 (usuarios)
-//              y T046 (lugares).
+//              T046 (lugares) y T023 (entrar con huella).
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       03/11/2026
 // Copyright:   (c) 2026 Equipo 04 - Proyecto Biometría y Medio Ambiente, EPSG-UPV
@@ -47,7 +47,8 @@ const CODIGOS_HTTP = {
     NO_PUEDE_DARSE_DE_BAJA: 403,
     CAMBIO_DEMASIADO_PRONTO: 429,          // T001: la contraseña se cambió hace menos de 24 h
     DEMASIADAS_RECUPERACIONES: 429,        // T001: más de 3 enlaces de recuperación en 1 hora
-    CORREO_NO_ENVIADO: 502                 // T007: no ha llegado ningún aviso
+    CORREO_NO_ENVIADO: 502,                // T007: no ha llegado ningún aviso
+    HUELLA_NO_VALIDA: 401                  // T023: la clave de la huella no existe, caducó o cambió la contraseña
 };
 
 // ---------------------------------------------------------------------------
@@ -69,6 +70,35 @@ function cargarReglasREST(servidor, logica) {
     servidor.post('/iniciarSesion', envolver(async (peticion, respuesta) => {
         const { correo, contrasena } = peticion.body;
         respuesta.status(200).json(await logica.iniciarSesion(correo, contrasena));
+    }));
+
+    // ---- Entrar con huella (T023). La huella nunca llega aquí: solo la clave
+    //      aleatoria que el móvil guarda en el Keystore y abre con la huella. ----
+
+    // POST /activarHuella  { clave, dispositivo }  🔒
+    //   201 { idHuella, fechaAlta } · 400 { error, campos } · 401
+    servidor.post('/activarHuella', requiereSesion(logica), envolver(async (peticion, respuesta) => {
+        const { clave, dispositivo } = peticion.body;
+        respuesta.status(201).json(await logica.huellas.activar(peticion.usuario.idUsuario, clave, dispositivo));
+    }));
+
+    // POST /entrarConHuella  { clave }
+    //   200 { idUsuario, token, rol, nombre } · 401 { error } la huella ya no vale (pedir la contraseña)
+    servidor.post('/entrarConHuella', envolver(async (peticion, respuesta) => {
+        respuesta.status(200).json(await logica.huellas.entrar(peticion.body.clave));
+    }));
+
+    // POST /desactivarHuella  { idHuella }  🔒
+    //   204 quitada (también si no estaba o es de otro usuario) · 400 idHuella no válido · 401
+    servidor.post('/desactivarHuella', requiereSesion(logica), envolver(async (peticion, respuesta) => {
+        await logica.huellas.desactivar(peticion.usuario.idUsuario, peticion.body.idHuella);
+        respuesta.status(204).end();
+    }));
+
+    // GET /huellas  🔒
+    //   200 [ { idHuella, dispositivo, fechaAlta, ultimoUso } ] móviles con la huella activada · 401
+    servidor.get('/huellas', requiereSesion(logica), envolver(async (peticion, respuesta) => {
+        respuesta.status(200).json(await logica.huellas.listar(peticion.usuario.idUsuario));
     }));
 
     // GET /usuarioActual  (Authorization: Bearer <token>)
@@ -446,6 +476,34 @@ function cargarReglasREST(servidor, logica) {
     servidor.get('/ultimaMedicion', envolver(async (peticion, respuesta) => {
         respuesta.status(200).json(await logica.mediciones.ultima());
     }));
+
+    // GET /mediciones?contaminante=O3&horas=24  (pública, sin sesión: T009 · H007, H008, H010)
+    //   contaminante: O3 (si no se dice), NO2, SO2, CO, PM10 o PM2.5; horas: 1..168 (24 si no se dice)
+    //   200 [ { id, lat, lon, valor, unidad, tipo: "ciudadano", fecha, municipio } ]
+    //       la última medición de cada sensor, sin datos de quién la tomó ([] si no hay)
+    //   400 { error, campos }
+    servidor.get('/mediciones', envolver(async (peticion, respuesta) => {
+        const horas = textoDeConsulta(peticion.query.horas);
+        respuesta.status(200).json(await logica.mapa.ultimasMediciones(
+            textoDeConsulta(peticion.query.contaminante), horas === undefined ? undefined : Number(horas)));
+    }));
+
+    // GET /mapa/interpolado?contaminante=O3&latMin=&latMax=&lngMin=&lngMax=&horas=24
+    //   (pública, sin sesión: T009 · H014, H022)
+    //   La zona puede medir como mucho 0,5° por lado.
+    //   200 { contaminante, unidad, radioM, tamanoCeldaM, celdas: [ { lat, lon, valor } ] }
+    //       solo las celdas a menos de radioM (50 m) de alguna medición
+    //   400 { error, campos }
+    servidor.get('/mapa/interpolado', envolver(async (peticion, respuesta) => {
+        const q = peticion.query;
+        const horas = textoDeConsulta(q.horas);
+        respuesta.status(200).json(await logica.mapa.interpolado({
+            contaminante: textoDeConsulta(q.contaminante),
+            horas: horas === undefined ? undefined : Number(horas),
+            latMin: textoDeConsulta(q.latMin), latMax: textoDeConsulta(q.latMax),
+            lngMin: textoDeConsulta(q.lngMin), lngMax: textoDeConsulta(q.lngMax)
+        }));
+    }));
 }
 
 // valor: Texto | Lista | undefined --> textoDeConsulta() --> Texto | undefined
@@ -489,4 +547,4 @@ function envolver(funcion) {
     };
 }
 
-module.exports = { cargarReglasREST, responderError, CODIGOS_HTTP };
+module.exports = { cargarReglasREST, responderError, CODIGOS_HTTP };

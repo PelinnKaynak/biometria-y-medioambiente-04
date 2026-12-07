@@ -20,6 +20,10 @@ Todas las peticiones y respuestas son JSON (`Content-Type: application/json`). L
 |---|---|---|
 | `POST /registrarUsuario` | `{ nombre, apellidos, correo, contrasena }` | **201** `{ idUsuario, token, rol, nombre }` · **400** `{ error, campos }` (si falla la contraseña, también `mensajeContrasena` con las normas, T001) · **409** correo ya registrado |
 | `POST /iniciarSesion` | `{ correo, contrasena }` | **200** `{ idUsuario, token, rol, nombre }` · **401** correo o contraseña incorrectos |
+| `POST /activarHuella` 🔒 | `{ clave, dispositivo }` | **201** `{ idHuella, fechaAlta }` · **400** `{ error, campos }` · **401** — une la clave aleatoria del móvil al usuario de la sesión (T023) |
+| `POST /entrarConHuella` | `{ clave }` | **200** `{ idUsuario, token, rol, nombre }` · **401** la huella ya no vale (clave desconocida, 30 días sin usarla o contraseña cambiada): hay que entrar con la contraseña (T023) |
+| `POST /desactivarHuella` 🔒 | `{ idHuella }` | **204** quitada (también si no estaba o es de otro usuario) · **400** · **401** — interruptor «Entrar con huella» de Perfil (T023) |
+| `GET /huellas` 🔒 | — | **200** `[ { idHuella, dispositivo, fechaAlta, ultimoUso } ]` · **401** — móviles con la huella activada, sin la clave (T023) |
 | `GET /usuarioActual` 🔒 | — | **200** `{ idUsuario, nombre, apellidos, correo, rol, fechaAlta, alertas, premiumHasta, foto, sensor, numeroSerie }` · **401** — `sensor` (nombre) y `numeroSerie` del sensor vinculado, o `null` (T017) |
 | `GET /miSensor` 🔒 | — | **200** `{ nombre, numeroSerie, bateria, ultimaConexion }` · **404** sin sensor · **401** — información del sensor de la cuenta (T011); batería y última conexión pueden ser `null` |
 | `DELETE /miSensor` 🔒 | — | **204** desvinculado · **404** sin sensor · **401** — quita la asociación y, si era su último sensor, pone `esPortador` a falso (T011) |
@@ -52,6 +56,8 @@ Todas las peticiones y respuestas son JSON (`Content-Type: application/json`). L
 | `GET /ultimasMediciones?cantidad=N` 🔒 | — | **200** `[ Medicion ]` del usuario, la más nueva primero (5 si no se dice, como mucho 100) · **400** cantidad no válida · **401** — pantalla de inicio de la app (T017) |
 | `GET /misDatos?desde=<epoch-ms>&hasta=<epoch-ms>` 🔒 | — | **200** `[ Medicion ]` de ozono del usuario en el periodo `[desde, hasta)` (máximo 26 h, con latitud/longitud) · **400** fechas no válidas · **404** sin sensor · **401** — resumen diario de la app (T007) |
 | `GET /ultimaMedicion` | — | **200** `Medicion` (la más nueva de todos los sensores) · **404** aún no hay — pública (T017, H006) |
+| `GET /mediciones?contaminante=O3&horas=24` | — | **200** `[ { id, lat, lon, valor, unidad, tipo: "ciudadano", fecha, municipio } ]`: la última medición de cada sensor, sin datos del portador (`[]` si no hay) · **400** `{ error, campos }` contaminante (O3, NO2, SO2, CO, PM10, PM2.5) u horas (1..168) no válidos — pública, mapa de la app y de la web (T009) |
+| `GET /mapa/interpolado?contaminante=O3&latMin=&latMax=&lngMin=&lngMax=&horas=24` | — | **200** `{ contaminante, unidad, radioM, tamanoCeldaM, celdas: [ { lat, lon, valor } ] }`: solo las celdas (unos 10 m) a menos de `radioM` (50 m) de alguna medición · **400** `{ error, campos }` zona que falta, mal escrita o de más de 0,5° por lado — pública (T009) |
 | `GET /nodos/resumen` 🔒👷 | — | **200** `{ total, activos, inactivos24h, inactivos7d, porCalibrar, umbralHoras }` · **401** · **403** — números de arriba de la página Nodos del panel (T021). `inactivos24h` son los que pasan del umbral de inactividad, `UMBRAL_INACTIVO_HORAS` en el `.env` (24 por defecto, T022) |
 | `GET /nodos?busqueda=&estado=todos\|activos\|inactivos\|calibrar&pagina=1&porPagina=20` 🔒👷 | — | **200** `{ nodos: [ Nodo ], total }` (total sin paginar; `porPagina` máx. 100) · **400** filtro no válido (`campos`) · **401** · **403** — lista del panel (T021) |
 | `GET /nodos/mapa?busqueda=&estado=` 🔒👷 | — | **200** `{ nodos: [ Nodo ], total }` sin paginar, solo los que tienen ubicación · **400** · **401** · **403** — mapa del panel (T021) |
@@ -173,6 +179,7 @@ servidor.get('/usuarios', requiereSesion(logica, ['administrador', 'tecnico']), 
 ## 2. Aclaraciones del diseño
 
 - **Cerrar sesión:** no hay ruta; el cliente borra su token (las sesiones son tokens firmados, ver `logica_design.md`).
+- **Entrar con huella (T023):** la huella **nunca llega al servidor**. El móvil la comprueba con `BiometricPrompt` y, si es correcta, abre una clave aleatoria de 256 bits guardada en el Android Keystore. El servidor solo recibe esa clave y guarda su SHA-256 en la tabla `Huellas`, unido al usuario que la activó con su sesión abierta. Así sabe de quién es: `POST /entrarConHuella` busca el hash y abre la sesión de ese usuario, como `/iniciarSesion`. Es el esquema del profesor: `obtenerHuella()` lo hace el móvil, `altaUsuario(TextoHuella, idUsuario)` es `/activarHuella` y `comprobarContraseña(TextoHuella)` es `/entrarConHuella`.
 - **Configuración** en `src/servidor_rest/.env` (copiar de `.env.ejemplo`; `.env` no se sube a GitHub): puerto, conexión a MySQL, `CLAVE_TOKENS` (clave secreta que firma los tokens; sin ella se usa una de desarrollo y se avisa en la consola), URL de la página de restablecer contraseña y SMTP.
 - **Páginas estáticas:** el servidor sirve la carpeta `src/web_publica` (`express.static`). Por ahora solo `restablecer.html` (ver `web_publica_design.md`).
 - **Sin SMTP** (`SMTP_HOST` vacío) el correo de recuperación se muestra en la consola del servidor en lugar de enviarse. Así se puede probar en local sin una cuenta de correo.

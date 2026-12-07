@@ -194,6 +194,8 @@ ErrorLogica    = ( codigo: Texto, mensaje: Texto, campos: Lista<Texto> )
   - `test_vinculacion.js`: vinculación del sensor por correo (T005).
   - `test_mi_cuenta.js`: datos de la página Mi cuenta (T024).
   - `test_lugares.js`: CRUD, privacidad, límite e interpolación de lugares (T046).
+  - `test_mapa.js`: suavizado, combinación de sensores cercanos, interpolación hasta 50 m, rejilla del mapa interpolado y última medición de cada sensor (T009).
+  - `test_huellas.js`: activar, entrar y quitar la huella, solo el hash en la BD, caducidad de 30 días, cambio de contraseña, cuenta dada de baja, máximo de 5 móviles y aislamiento entre usuarios (T023).
   - `test_incidencias.js`: incidencias (T041).
   - `test_mediciones.js`: mediciones (T017).
   - `test_nodos.js`: nodos del panel de administración (T021) y detección de nodos inactivos (T022).
@@ -229,7 +231,7 @@ ErrorLogica    = ( codigo: Texto, mensaje: Texto, campos: Lista<Texto> )
   - `ultimasMediciones`: las 4 últimas de ozono. Como todavía no hay nombres de sitios, `lugar` son las coordenadas («38,967, -0,181»), y se mandan aparte `latitud` y `longitud`. En `ubicacion` el POINT es (longitud, latitud).
   - `nodo`: número de serie del sensor vinculado. `ultimaSincronizacion`: `Sensores.ultimaConexion` o, si está vacía, la fecha de la última medición.
   - `exposicion(periodo)`: media de ozono de cada día de los últimos 7, 30 o 90 días (`semana`, `mes`, `3meses`). Los días sin mediciones no salen. Cada punto lleva la fecha de ese día a las 12:00 UTC.
-- **Mis lugares (T046 · H034/H035):** el módulo `Lugares.js` implementa el CRUD por `idUsuario`, limita a cinco lugares bajo bloqueo transaccional y valida nombre, tipo, dirección y coordenadas. `resumenCuenta()` incluye esos lugares. El ozono se interpola con la medición O3 más reciente de cada sensor durante las últimas 24 horas; sin lecturas devuelve `null`. El interruptor de avisos queda persistido por lugar; el envío y el intervalo de avisos no forman parte de T046.
+- **Mis lugares (T046 · H034/H035):** el módulo `Lugares.js` implementa el CRUD por `idUsuario`, limita a cinco lugares bajo bloqueo transaccional y valida nombre, tipo, dirección y coordenadas. `resumenCuenta()` incluye esos lugares. El ozono se interpola con la medición O3 más reciente de cada sensor durante las últimas 24 horas; sin lecturas devuelve `null`. Desde T009 se usa la misma interpolación que el mapa (`Mapa.js`, ver abajo): si no hay ninguna medición a menos de 50 m del lugar, su ozono es `null` y no genera alertas. El interruptor de avisos queda persistido por lugar; el envío y el intervalo de avisos no forman parte de T046.
 
 ```text
   idUsuario: N, ahora: Fecha    --> resumenCuenta() --> Resumen                 | SIN_SENSOR, SIN_MEDICIONES
@@ -306,4 +308,38 @@ ErrorLogica    = ( codigo: Texto, mensaje: Texto, campos: Lista<Texto> )
   Nodo = ( id, portador, ultimaMedicion: Fecha | null, bateria: N | null,
            latitud: R | null, longitud: R | null, necesitaCalibrar: V/F,
            estado: ACTIVO | INACTIVO | CALIBRAR )
-```
+```
+- **Entrar con huella (T023 · H002):** está en `Huellas.js` (clase `Huellas`) y se usa como `logica.huellas.activar(…)`, `entrar(…)`, `desactivar(…)` y `listar(…)`. La huella no sale nunca del móvil: el móvil la comprueba con `BiometricPrompt` y abre con ella una clave aleatoria (32 bytes en base64url) guardada en el Android Keystore. Aquí solo se guarda el **SHA-256** de esa clave (tabla `Huellas`). Basta un hash rápido, sin scrypt, porque la clave es aleatoria de 256 bits y no se puede adivinar como una contraseña; además permite buscar al usuario por el hash.
+  - `activar()` une la clave al usuario de la sesión (es `altaUsuario(TextoHuella, idUsuario)` del esquema del profesor). Si ya existía la misma clave, la sustituye. Como mucho 5 móviles por usuario: con el sexto se borra el que lleva más tiempo sin usarse.
+  - `entrar()` busca de quién es la clave y abre su sesión con `crearSesion()` (es `comprobarContraseña(TextoHuella)`). Da `HUELLA_NO_VALIDA` (401) si la clave no existe, la cuenta no está activa, la contraseña ha cambiado desde que se activó (se guarda `huellaContrasena`, como el campo `h` de los tokens) o lleva **30 días sin usarse**; en los dos últimos casos se borra la fila. Cada entrada actualiza `ultimoUso`.
+  - `desactivar()` va por `idHuella` (la app lo guarda al activarla), así se puede quitar sin pedir el dedo. Solo borra las del propio usuario.
+
+```text
+  idUsuario: N, clave: Texto, dispositivo: Texto --> huellas.activar() --> ( idHuella, fechaAlta )   | DATOS_NO_VALIDOS
+  clave: Texto                                   --> huellas.entrar() --> SesionIniciada            | HUELLA_NO_VALIDA
+  idUsuario: N, idHuella: N                      --> huellas.desactivar() -->                       | DATOS_NO_VALIDOS
+  idUsuario: N                                   --> huellas.listar() --> Lista<( idHuella, dispositivo, fechaAlta, ultimoUso )>
+```
+
+- **Mapa ambiental (T009 · H007, H008, H010, H014, H022):** está en `Mapa.js` (clase `Mapa`) y se usa como `logica.mapa.ultimasMediciones(…)` y `logica.mapa.interpolado(…)`. Las dos consultas son públicas, así que nunca devuelven el usuario, el correo ni el número de serie del sensor: cada punto lleva el `id` de la medición, no el del sensor.
+  - **Última medición de cada sensor:** la más nueva de cada sensor del contaminante pedido en las últimas `horas` (24 por defecto, de 1 a 168). Lleva su valor, la unidad, la ubicación, la fecha (ISO, UTC), `tipo: "ciudadano"` (las estaciones oficiales llegarán con T033) y el municipio más cercano de una lista fija (a menos de 20 km; si no, `""`), que usa el buscador de la web. Un contaminante sin mediciones da `[]`.
+  - **Postprocesado antes de interpolar (H022):**
+    1. *Suavizado por sensor:* se toman la última lectura y las anteriores de los 10 minutos previos que estén a menos de 50 m (como mucho 5). Si hay 3 o más, el valor es su **mediana**, que quita un pico suelto del sensor; con 1 o 2 se usa la última, porque no hay con qué comparar.
+    2. *Combinación de sensores cercanos:* los puntos a menos de 10 m se juntan en uno, con la media de sus valores y de sus posiciones.
+  - **Interpolación:** inverso de la distancia al cuadrado, solo con los puntos a menos de `radioM` metros (50 por defecto; se cambia con `MAPA_RADIO_M` en el `.env`, entre 20 y 50). Si no hay ninguno, no hay valor (`null`). Los lugares guardados y sus alertas usan esta misma función.
+  - **Mapa interpolado:** rejilla de celdas de unos 10 m. La rejilla es siempre la misma (no depende de la zona pedida), así las celdas no se mueven al desplazar el mapa. Solo se calculan las celdas de la zona cuyo centro está a menos de `radioM` de algún punto; el resto del mapa no tiene valor. La zona puede medir como mucho 0,5° por lado.
+
+```text
+  contaminante: Texto, horas: N, ahora: Fecha
+                         --> mapa.ultimasMediciones() --> Lista<MedicionMapa>          | DATOS_NO_VALIDOS
+  consulta: ( contaminante, horas, latMin, latMax, lngMin, lngMax ), ahora: Fecha
+                         --> mapa.interpolado() --> MapaInterpolado                    | DATOS_NO_VALIDOS
+  contaminante: Texto, horas: N, ahora: Fecha
+                         --> mapa.puntosProcesados() --> ( unidad, puntos: Lista<Punto> )   (lo usan Lugares y Alertas)
+  lecturas: Lista<Lectura>             --> suavizarSensor() --> Punto | null
+  puntos: Lista<Punto>, radioM: R      --> combinarCercanos() --> Lista<Punto>
+  latitud: R, longitud: R, puntos: Lista<Punto>, radioM: R --> interpolar() --> R | null
+  MedicionMapa = ( id, lat, lon, valor, unidad, tipo: "ciudadano", fecha: Texto ISO, municipio: Texto )
+  MapaInterpolado = ( contaminante, unidad, radioM, tamanoCeldaM, celdas: Lista<( lat, lon, valor )> )
+  contaminante = O3 | NO2 | SO2 | CO | PM10 | PM2.5
+```

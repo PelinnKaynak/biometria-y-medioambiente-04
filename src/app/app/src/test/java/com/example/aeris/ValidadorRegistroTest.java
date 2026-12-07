@@ -168,4 +168,22 @@ public class ValidadorRegistroTest {
         assertEquals(1, errores.size());
         assertEquals("El correo no tiene un formato válido.", errores.get(ValidadorRegistro.CAMPO_CORREO));
     }
+
+    // --- Política de privacidad (T004) --------------------------------------
+
+    @Test
+    public void privacidadNoAceptada_impideCrearLaCuenta() {
+        Map<String, String> errores = ValidadorRegistro.validar(
+                "Pelin", "Kaynak", "pelin@aeris.es", "Aire2026!", "Aire2026!", false);
+        assertEquals(1, errores.size());
+        assertEquals("Debes aceptar la política de privacidad.",
+                errores.get(ValidadorRegistro.CAMPO_PRIVACIDAD));
+    }
+
+    @Test
+    public void privacidadAceptada_noHayErrores() {
+        Map<String, String> errores = ValidadorRegistro.validar(
+                "Pelin", "Kaynak", "pelin@aeris.es", "Aire2026!", "Aire2026!", true);
+        assertTrue(errores.isEmpty());
+    }
 }

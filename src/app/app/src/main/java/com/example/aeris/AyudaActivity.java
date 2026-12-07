@@ -61,8 +61,11 @@ public class AyudaActivity extends AppCompatActivity {
     };
 
     private final LogicaFakeAyuda logica = new LogicaFakeAyuda();
+    private final LogicaFakeMiSensor logicaSensor = new LogicaFakeMiSensor();
 
     private String tipoElegido = Incidencia.TIPO_SENSOR;
+    private String sensorNombrePreseleccionado = "";
+    private String sensorSeriePreseleccionado = "";
     private boolean enviando = false;
     private boolean cargandoLista = false;
 
@@ -139,6 +142,14 @@ public class AyudaActivity extends AppCompatActivity {
         conectarChips();
 
         String tipoPedido = getIntent().getStringExtra(EXTRA_TIPO);
+        String serieIntent = getIntent().getStringExtra(EXTRA_SENSOR_SERIE);
+        if (serieIntent != null && !serieIntent.trim().isEmpty()) {
+            sensorSeriePreseleccionado = serieIntent.trim();
+            String nombreIntent = getIntent().getStringExtra(EXTRA_SENSOR_NOMBRE);
+            sensorNombrePreseleccionado = nombreIntent == null ? "" : nombreIntent;
+        } else {
+            cargarSensorVinculado();
+        }
         if (savedInstanceState != null) {
             tipoElegido = Incidencia.normalizarTipo(savedInstanceState.getString(ESTADO_TIPO));
         } else if (tipoPedido != null) {
@@ -230,15 +241,38 @@ public class AyudaActivity extends AppCompatActivity {
         marcarChip(chipOtra, Incidencia.TIPO_OTRA.equals(tipo));
         errorTipo.setVisibility(View.GONE);
 
-        String serie = getIntent().getStringExtra(EXTRA_SENSOR_SERIE);
+        String serie = sensorSeriePreseleccionado;
         boolean conSensor = serie != null && !serie.isEmpty()
                 && (Incidencia.TIPO_SENSOR.equals(tipo) || Incidencia.TIPO_DATOS.equals(tipo));
         lineaSensor.setVisibility(conSensor ? View.VISIBLE : View.GONE);
         if (conSensor) {
-            String nombre = getIntent().getStringExtra(EXTRA_SENSOR_NOMBRE);
+            String nombre = sensorNombrePreseleccionado;
             lineaSensor.setText(getString(R.string.ayuda_sensor_preseleccionado,
                     nombre == null || nombre.isEmpty() ? "AERIS" : nombre, serie));
         }
+    }
+
+    // Si se entra desde Perfil sin pasar el sensor por Intent, comprueba si hay uno vinculado (H038)
+    private void cargarSensorVinculado() {
+        String token = Sesion.token(this);
+        if (token == null) {
+            return;
+        }
+        logicaSensor.obtenerMiSensor(token, new LogicaFakeMiSensor.RespuestaSensor() {
+            @Override
+            public void sensorObtenido(SensorUsuario sensor) {
+                if (isDestroyed() || sensor == null || sensor.numeroSerie.isEmpty()) {
+                    return;
+                }
+                sensorNombrePreseleccionado = sensor.nombre;
+                sensorSeriePreseleccionado = sensor.numeroSerie;
+                seleccionarTipo(tipoElegido);
+            }
+
+            @Override public void sinSensor() { }
+            @Override public void sesionCaducada() { }
+            @Override public void error(String mensaje) { }
+        });
     }
 
     private void marcarChip(TextView chip, boolean elegido) {
@@ -436,7 +470,20 @@ public class AyudaActivity extends AppCompatActivity {
             ((TextView) tarjeta.findViewById(R.id.fechaIncidencia)).setText(formatearFecha(incidencia.fechaCreacionMs));
             tarjeta.findViewById(R.id.conRespuestaIncidencia)
                     .setVisibility(incidencia.tieneRespuesta ? View.VISIBLE : View.GONE);
-            tarjeta.setOnClickListener(vista -> startActivity(IncidenciaActivity.intentPara(this, incidencia)));
+            View bloqueRespuesta = tarjeta.findViewById(R.id.bloqueRespuestaIncidencia);
+            if (incidencia.tieneRespuesta && !incidencia.respuesta.isEmpty()) {
+                ((TextView) tarjeta.findViewById(R.id.textoRespuestaIncidencia))
+                        .setText(getString(R.string.ayuda_respuesta_resumen, incidencia.respuesta));
+                bloqueRespuesta.setVisibility(View.VISIBLE);
+            } else {
+                bloqueRespuesta.setVisibility(View.GONE);
+            }
+            tarjeta.setOnClickListener(vista -> {
+                if (incidencia.tieneRespuesta) {
+                    AvisosLeidos.marcar(this, java.util.Collections.singletonList(incidencia.claveAvisoRespuesta()));
+                }
+                startActivity(IncidenciaActivity.intentPara(this, incidencia));
+            });
             listaIncidencias.addView(tarjeta);
         }
     }

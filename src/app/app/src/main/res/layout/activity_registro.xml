@@ -214,6 +214,41 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content" />
 
+        <!-- Aceptación obligatoria de la política de privacidad (T004) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <CheckBox
+                android:id="@+id/casillaPrivacidad"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:buttonTint="@color/violeta"
+                android:contentDescription="@string/registro_acepto_privacidad"
+                android:minWidth="0dp"
+                android:minHeight="0dp" />
+
+            <TextView
+                android:id="@+id/enlacePrivacidad"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:text="@string/registro_acepto_privacidad"
+                android:textColor="@color/texto_principal"
+                android:textColorLink="@color/violeta"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/errorPrivacidad"
+            style="@style/AERIS.Error"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
         <!-- Error general (por ejemplo, sin conexión con el servidor) -->
         <TextView
             android:id="@+id/errorGeneral"

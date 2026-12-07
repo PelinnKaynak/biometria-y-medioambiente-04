@@ -3,7 +3,8 @@
 // Descripción: Pantalla de bienvenida (Figma: «bienvenida»). Tras el splash,
 //              muestra bienvenida sin sesión o abre Inicio si hay una sesión
 //              guardada. Inicio comprueba la sesión al cargar los datos.
-//              Diseño en doc/app_design.md. Tarea T001, T028.
+//              «Ver el mapa sin cuenta» abre el mapa real (T015).
+//              Diseño en doc/app_design.md. Tarea T001, T028, T015.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       04/11/2026
 // Copyright:   (c) 2026 Equipo 04 - Proyecto Biometría y Medio Ambiente, EPSG-UPV
@@ -42,7 +43,7 @@ public class BienvenidaActivity extends AppCompatActivity {
         findViewById(R.id.botonRegistrarte).setOnClickListener(vista ->
                 startActivity(new Intent(this, RegistroActivity.class)));
         findViewById(R.id.enlaceMapa).setOnClickListener(vista ->
-                startActivity(new Intent(this, MapaSinCuentaActivity.class)));
+                startActivity(MapaActivity.intentSinCuenta(this)));
     }
 
     private void abrirInicio() {

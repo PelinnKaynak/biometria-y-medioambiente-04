@@ -17,6 +17,10 @@
     <string name="registro_ya_tienes_cuenta">¿Ya tienes cuenta?</string>
     <string name="registro_inicia_sesion"><u>Inicia sesión</u></string>
     <string name="registro_enviando">Creando la cuenta…</string>
+    <string name="registro_acepto_privacidad">He leído y acepto la política de privacidad</string>
+    <string name="registro_politica_privacidad">política de privacidad</string>
+    <string name="registro_privacidad_titulo">Política de privacidad</string>
+    <string name="registro_privacidad_sin_navegador">No se encontró un navegador para abrir la página. Puedes consultarla en %1$s</string>
 
     <!-- Vincular sensor (pantalla provisional hasta T005) -->
     <string name="vincular_titulo">Vincular sensor</string>
@@ -171,6 +175,38 @@
     <!-- Barra de navegación inferior (T010) -->
     <string name="barra_inicio">Inicio</string>
     <string name="barra_mapa">Mapa</string>
+
+    <!-- Pantalla Mapa (T013) -->
+    <string name="mapa_pantalla_titulo">Mapa</string>
+    <string name="mapa_temperatura">Temperatura</string>
+    <string name="mapa_elegir_contaminante">Elegir el contaminante del mapa</string>
+    <string name="mapa_descripcion">Mapa con las mediciones de los sensores</string>
+    <string name="mapa_mi_ubicacion">Centrar el mapa en mi ubicación</string>
+    <string name="mapa_sin_datos">No hay mediciones de %1$s en las últimas 24 horas.</string>
+    <string name="mapa_sin_temperatura">Todavía no hay mediciones de temperatura de los sensores.</string>
+    <string name="mapa_sin_ubicacion_mapa">No se sabe dónde estás. Activa la ubicación del móvil.</string>
+    <string name="mapa_ficha_valor">%1$s · %2$s</string>
+    <string name="mapa_ficha_ciudadano">Sensor ciudadano</string>
+    <string name="mapa_ficha_oficial">Estación oficial</string>
+    <string name="mapa_ficha_origen">%1$s · %2$s</string>
+    <string name="mapa_zona_titulo">Tu zona ahora · %1$s</string>
+    <string name="mapa_zona_titulo_sin_nombre">Tu zona ahora</string>
+    <string name="mapa_zona_valor">%1$s: %2$s · %3$s</string>
+    <string name="mapa_zona_actualizado">Actualizado %1$s</string>
+    <string name="mapa_zona_lejos">No hay mediciones a menos de 2 km de ti.</string>
+    <string name="mapa_zona_sin_ubicacion">Activa la ubicación para ver el aire de tu zona.</string>
+    <string name="mapa_zona_cargando">Buscando tu ubicación…</string>
+    <string name="mapa_temperatura_fria">Frío</string>
+    <string name="mapa_temperatura_templada">Templado</string>
+    <string name="mapa_temperatura_calor">Calor</string>
+    <string name="mapa_temperatura_mucho_calor">Mucho calor</string>
+    <!-- Capa interpolada del mapa (T014) -->
+    <string name="mapa_mostrar_capa">Mostrar la capa interpolada</string>
+    <string name="mapa_ocultar_capa">Ocultar la capa interpolada</string>
+    <string name="mapa_nota_capa">La zona coloreada es una estimación hecha con las mediciones cercanas. Solo llega a 50 m de cada medición; más lejos no hay datos.</string>
+    <string name="mapa_ficha_valor_estimado">≈ %1$s · %2$s</string>
+    <string name="mapa_ficha_estimado">Valor estimado (capa interpolada)</string>
+    <string name="mapa_ficha_estimado_origen">Calculado con las mediciones a menos de %1$d m</string>
     <string name="barra_mis_datos">Mis datos</string>
     <string name="barra_info">Info</string>
     <string name="barra_perfil">Perfil</string>
@@ -248,9 +284,9 @@
     <string name="bienvenida_registrarte">Registrarte</string>
     <string name="bienvenida_ver_mapa"><u>Ver el mapa sin cuenta</u></string>
 
-    <!-- Mapa sin cuenta (provisional) -->
-    <string name="mapa_titulo">Mapa del aire</string>
-    <string name="mapa_texto">Aquí podrás ver el mapa de la calidad del aire de tu ciudad sin crear una cuenta. El mapa llega en su propia tarea.</string>
+    <!-- Mapa sin cuenta (T015): tarjeta para crear una cuenta o entrar -->
+    <string name="mapa_sin_cuenta_titulo">¿Quieres medir tu propio aire?</string>
+    <string name="mapa_sin_cuenta_texto">Con una cuenta puedes vincular tu sensor, ver tus mediciones y recibir alertas cuando el aire empeore.</string>
 
     <!-- Información (T009) -->
     <string name="info_titulo">Información</string>
@@ -408,6 +444,23 @@
 
     <!-- Ayuda (T043) -->
     <string name="perfil_ayuda">Ayuda</string>
+
+    <!-- Entrar con huella (T023 · H002) -->
+    <string name="perfil_huella">Entrar con huella</string>
+    <string name="huella_entrar_boton">Entrar con huella</string>
+    <string name="huella_entrar_titulo">Entrar en AERIS</string>
+    <string name="huella_entrar_subtitulo">Pon el dedo en el lector</string>
+    <string name="huella_entrar_subtitulo_nombre">Entrar como %1$s</string>
+    <string name="huella_activar_titulo">Activar la huella</string>
+    <string name="huella_activar_subtitulo">Pon el dedo para entrar así la próxima vez</string>
+    <string name="huella_usar_contrasena">Usar contraseña</string>
+    <string name="huella_ofrecer_titulo">¿Entrar con huella la próxima vez?</string>
+    <string name="huella_ofrecer_texto">Podrás entrar en AERIS con tu huella, sin escribir la contraseña. Tu huella no sale del móvil: AERIS no la ve ni la guarda. Puedes quitarla cuando quieras en Perfil.</string>
+    <string name="huella_ofrecer_si">Activar</string>
+    <string name="huella_ofrecer_no">Ahora no</string>
+    <string name="huella_anulada">Las huellas de este móvil han cambiado. Entra con tu contraseña y vuelve a activarla en Perfil.</string>
+    <string name="huella_error">No se ha podido usar la huella. Entra con tu contraseña.</string>
+    <string name="huella_no_se_puede_preparar">No se ha podido preparar la huella en este móvil.</string>
     <string name="mi_sensor_ayuda">¿Algún problema con tu sensor? Cuéntanoslo  &gt;</string>
     <string name="ayuda_titulo">Ayuda</string>
     <string name="ayuda_subtitulo">Resuelve tus dudas o cuéntanos un problema y te responderemos aquí.</string>
@@ -447,6 +500,7 @@
     <string name="ayuda_estado_en_curso">En curso</string>
     <string name="ayuda_estado_resuelta">Resuelta</string>
     <string name="ayuda_con_respuesta">Con respuesta</string>
+    <string name="ayuda_respuesta_resumen">Respuesta: %1$s</string>
     <string name="ayuda_ver_conversacion">Ver la conversación  &gt;</string>
 
     <!-- Conversación de una incidencia (T043) -->

@@ -25,6 +25,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Entrar con huella (T023): la ventana del sistema para poner el dedo -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-feature
         android:name="android.hardware.bluetooth_le"
         android:required="false" />
@@ -68,10 +70,6 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".MapaSinCuentaActivity"
-            android:exported="false" />
-
-        <activity
             android:name=".RegistroActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
@@ -107,6 +105,11 @@
 
         <activity
             android:name=".SeleccionarUbicacionActivity"
+            android:exported="false" />
+
+        <!-- Pantalla Mapa de la barra de navegación (T013) y mapa sin cuenta (T015) -->
+        <activity
+            android:name=".MapaActivity"
             android:exported="false" />
 
         <!-- Mapa mínimo de un aviso del panel de notificaciones (T008) -->

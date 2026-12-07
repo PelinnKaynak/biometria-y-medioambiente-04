@@ -13,12 +13,11 @@ BienvenidaActivity --(hay sesión guardada y GET /usuarioActual responde 200 o n
 BienvenidaActivity --(GET /usuarioActual responde 401: la contraseña cambió en otro dispositivo)--> Sesion.cerrar(), se queda en la bienvenida
 BienvenidaActivity --«Iniciar sesión»--> LoginActivity
                    --«Registrarte»----> RegistroActivity
-                   --«Ver el mapa sin cuenta»--> MapaSinCuentaActivity   (provisional hasta la tarea del mapa)
+                   --«Ver el mapa sin cuenta»--> MapaActivity sin cuenta (T015, sección 3i)
 ```
 
 ```text
 BienvenidaActivity:     onCreate(), comprobarSesion(), abrirInicio()
-MapaSinCuentaActivity:  onCreate()        (provisional)
 ```
 
 - Arriba, degradado `verde_suave → fondo` (`fondo_bienvenida.xml`) con el logo; abajo, título, texto y botones, como en Figma.
@@ -28,9 +27,9 @@ MapaSinCuentaActivity:  onCreate()        (provisional)
 
 ---
 
-## 1. Registro de usuario (T002 · H001)
+## 1. Registro de usuario (T002 · H001 · T004)
 
-La pantalla de registro solo muestra datos y reacciona a los toques. Las comprobaciones están en `ValidadorRegistro` y la llamada al servidor en `LogicaFakeRegistro`, que ofrece la misma firma que `registrarUsuario()` de la lógica de negocio del servidor (`logica_design.md`).
+La pantalla de registro solo muestra datos y reacciona a los toques. Las comprobaciones están en `ValidadorRegistro` y la llamada al servidor en `LogicaFakeRegistro`, que ofrece la misma firma que `registrarUsuario()` de la lógica de negocio del servidor (`logica_design.md`). En T004 se añade la casilla obligatoria de aceptación de la política de privacidad, el enlace para consultarla y el envío de `privacidadAceptada` al servidor.
 
 ```text
 RegistroActivity --> ValidadorRegistro.validar()
@@ -44,7 +43,7 @@ RegistroActivity --> ValidadorRegistro.validar()
 ResultadoRegistro = { REGISTRADO, CORREO_YA_REGISTRADO, ERROR }
 
 ErroresFormulario = Lista<( campo: Text, mensaje: Text )>
-    campo ∈ { "nombre", "apellidos", "correo", "contrasena", "confirmacion" }
+    campo ∈ { "nombre", "apellidos", "correo", "contrasena", "confirmacion", "privacidad" }
 
 RespuestaREST = ( codigo: Z, cuerpo: Text )
 ```
@@ -64,6 +63,7 @@ RespuestaREST = ( codigo: Z, cuerpo: Text )
   correo: Text                      |
   contrasena: Text                  |
   confirmacion: Text                |
+  privacidadAceptada: B             |
   ErroresFormulario             <-- |
                                     |
                                     |    texto: Text --> estaVacio() --x
@@ -91,7 +91,7 @@ RespuestaREST = ( codigo: Z, cuerpo: Text )
                                     | CODIGO_CORREO_YA_REGISTRADO: Z
                                     |
                                     |
-                                    |    nombre: Text, apellidos: Text, correo: Text, contrasena: Text --> crearJSON() --x
+                                    |    nombre: Text, apellidos: Text, correo: Text, contrasena: Text, privacidadAceptada: B --> crearJSON() --x
                                     |    Text <--
                                     |
                                     |    codigo: Z --> interpretarCodigo() --x
@@ -107,6 +107,7 @@ RespuestaREST = ( codigo: Z, cuerpo: Text )
   apellidos: Text                   |
   correo: Text                      |
   contrasena: Text                  |
+  privacidadAceptada: B             |
                                     |
                                     -------------------------------------------------
 ```
@@ -125,6 +126,8 @@ RespuestaREST = ( codigo: Z, cuerpo: Text )
                                     |    campo: EditText, etiquetaError: TextView --> limpiarError() -->
                                     |
                                     |    enviando: B --> mostrarEnviando() -->
+                                    |
+                                    |    abrirPoliticaPrivacidad() -->
                                     |
                                     |    abrirVincularSensor() -->
                                     |
@@ -180,7 +183,7 @@ Guarda en `SharedPreferences` el correo y los datos de sesión que devuelve el s
 
 ## 2. Inicio de sesión y recuperación de contraseña (T003 · H002)
 
-Pantallas de Figma: «login», «recuperar contraseña» y «correo enviado». «Entrar con huella» no se hace en este sprint.
+Pantallas de Figma: «login», «recuperar contraseña» y «correo enviado». «Entrar con huella» se añade en T023 (apartado 3h).
 
 ```text
 BienvenidaActivity --> LoginActivity
@@ -275,7 +278,7 @@ InicioActivity: ver la sección 3c (T006)
 
 ## 3. Perfil, editar mis datos y barra de navegación (T010)
 
-Pantalla de Figma «perfil» y componente «barra navegacion». La barra está en las pantallas principales (Inicio, Información y Perfil). Mapa sigue abriendo la pantalla provisional `ProximamenteActivity` (T006); «Mis datos» abre `MisDatosActivity` (T007).
+Pantalla de Figma «perfil» y componente «barra navegacion». La barra está en las pantallas principales (Inicio, Información y Perfil). Mapa abre `MapaActivity` (T013; antes la pantalla provisional `ProximamenteActivity`); «Mis datos» abre `MisDatosActivity` (T007).
 
 ```text
 InicioActivity <--barra--> PerfilActivity
@@ -421,7 +424,7 @@ Pestanya     ∈ { INICIO, MAPA, MIS_DATOS, INFO, PERFIL }
                                     |    B <--
                                     |
                                     |    pestanya: Pestanya --> pantallaDe() --x
-                                    |    Class <--          (Mapa: ProximamenteActivity, T006; Mis datos: MisDatosActivity, T007)
+                                    |    Class <--          (Mapa: MapaActivity, T013; Mis datos: MisDatosActivity, T007)
                                     |
                                     -------------------------------------------------
 ```
@@ -525,7 +528,7 @@ InicioActivity --(campana)--> panel de notificaciones (avisos del servidor + «S
 InicioActivity --(onResume)--> LogicaFakeAvisos.obtenerAvisos()           (GET /avisos?desdeId=, T008)
 InicioActivity --(pulsar un aviso con zona)--> MapaAvisoActivity            (OpenStreetMap centrado en el aviso, T008)
 InicioActivity --(tocar una de las últimas mediciones)--> elegir() (esa medición pasa al arco)
-barra «Mapa» --> ProximamenteActivity
+barra «Mapa» --> MapaActivity   (T013; antes ProximamenteActivity)
 barra «Mis datos» --> MisDatosActivity
 ```
 
@@ -823,7 +826,7 @@ MisDatosActivity.onResume()
 - El día se calcula en la zona horaria del dispositivo y se envía al servidor como un intervalo semiabierto. El servidor admite hasta 26 horas para cubrir cambios de horario y devuelve todas las mediciones O3 de ese usuario con sus coordenadas.
 - **Tests:** `MisDatosTest` cubre el análisis del JSON, la distancia, la media y el estado vacío; `LogicaFakeMisDatosTest` cubre las respuestas de la API. Las pruebas del servidor verifican el aislamiento de datos, el intervalo y el caso sin sensor.
 
-## 3g. Pantalla Ayuda (T043)
+## 3g. Pantalla Ayuda (T043 · T019 · H038 · H039)
 
 Dos pantallas: `AyudaActivity` (preguntas frecuentes, formulario y «Mis incidencias») e `IncidenciaActivity` (la conversación de una incidencia). No usan ninguna tabla ni ruta propias: reutilizan las incidencias de T041 (`/crearIncidencia`, `/misIncidencias`) y la conversación de este mismo T043 (`/mensajesIncidencia`, `/enviarMensajeIncidencia`; ver `servidor_rest_design.md`, `logica_design.md` y `bd_design.md`). Siempre con el token de la sesión.
 
@@ -841,7 +844,7 @@ IncidenciaActivity --(«Enviar»)--> ValidadorIncidencia.validarMensaje() --> Lo
 ### Tipos
 
 ```text
-Incidencia        = ( idIncidencia: N, tipo, asunto, descripcion, estado, tieneRespuesta: B, fechaCreacionMs: Z, numeroSerie )
+Incidencia        = ( idIncidencia: N, tipo, asunto, descripcion, estado, tieneRespuesta: B, respuesta: Text, fechaCreacionMs: Z, fechaRespuestaMs: Z, numeroSerie )
                     tipo ∈ { sensor, datos, cuenta, otra }    estado ∈ { abierta, en curso, resuelta }
 MensajeIncidencia = ( idMensaje: N, texto, fechaMs: Z, delUsuario: B, autorNombre, autorRol )
 ```
@@ -865,7 +868,8 @@ IncidenciaActivity    onCreate(), onResume(), cargarMensajes(), pintarMensajes()
 
 ### Qué se ve
 
-- **Ayuda:** abajo del título, tres secciones. **Preguntas frecuentes:** las **cinco de la página Ayuda de la web** (T042), con el mismo texto, en las tarjetas desplegables de Información (`item_tema_informacion.xml`, cerradas al abrir; se abren con la misma animación y la flecha que gira). **Enviar una incidencia:** cuatro opciones «¿De qué trata?» (Sensor, Mediciones, Cuenta, Otra consulta; por defecto «Sensor», como en la web), asunto (hasta 120 caracteres) y mensaje (hasta 2000), con los errores debajo de cada campo y «Incidencia enviada» al terminar. **Mis incidencias:** una tarjeta por incidencia con su tipo, su estado (Abierta en rojo, En curso en amarillo, Resuelta en verde, como en la web), un trozo del mensaje, la fecha y «Con respuesta» si el equipo ha contestado. La más nueva primero.
+- **Ayuda:** abajo del título, tres secciones. **Preguntas frecuentes:** las **cinco de la página Ayuda de la web** (T042), con el mismo texto, en las tarjetas desplegables de Información (`item_tema_informacion.xml`, cerradas al abrir; se abren con la misma animación y la flecha que gira). **Enviar una incidencia:** cuatro opciones «¿De qué trata?» (Sensor, Mediciones, Cuenta, Otra consulta; por defecto «Sensor», como en la web), asunto (hasta 120 caracteres) y mensaje (hasta 2000), con los errores debajo de cada campo y «Incidencia enviada» al terminar. **Mis incidencias:** una tarjeta por incidencia con su tipo, su estado (Abierta en rojo, En curso en amarillo, Resuelta en verde, como en la web), un trozo del mensaje, la fecha, «Con respuesta» y un resumen de la respuesta del técnico si el equipo ha contestado. La más nueva primero.
+- **Avisos de respuesta (T019):** cuando un técnico responde a una incidencia, `InicioActivity` consulta también `GET /misIncidencias` y convierte las incidencias con respuesta en avisos (`Aviso.desdeIncidencias()`, tipo `RESPUESTA_INCIDENCIA`, clave `INCIDENCIA:<id>:<fechaRespuestaMs|hash>`), mostrándolos en la campana de notificaciones (insignia + punto violeta si no está leída) y abriendo `IncidenciaActivity` al pulsar el aviso. En `AyudaActivity`, si se entra desde Perfil sin pasar sensor, se consulta `GET /miSensor` para pre-rellenar el sensor vinculado en los tipos «Sensor» y «Mediciones».
 - **Sensor preseleccionado:** desde Mi sensor (o desde Vincular sensor) el tipo llega elegido y la pantalla baja sola al formulario. Desde Mi sensor, mientras el tipo sea «Sensor» o «Mediciones», sale una línea «Sensor: nombre · número de serie». La app **no envía** el sensor: el servidor ya adjunta el sensor del usuario a las incidencias de esos dos tipos (`POST /crearIncidencia` sin `idSensor`), y a las de «Cuenta» u «Otra» no les pone ninguno. La app tampoco recibe el `idSensor` (solo el nombre y el número de serie), y en el sistema un usuario solo tiene un sensor.
 - **Conversación:** la **descripción** es el primer mensaje (violeta, a la derecha, «Tú»); después los mensajes por orden: los del usuario a la derecha y los del equipo en blanco a la izquierda, con «Marc (técnico)» o «Alba (administrador)» y la fecha. Si el equipo aún no ha contestado, una nota dice que se está revisando. Abajo, la caja para escribir (una o varias líneas, hasta 2000 caracteres) y «Enviar».
 - **Reabrir:** si la incidencia estaba «Resuelta» y el usuario escribe, el servidor la pasa a «Abierta» y la etiqueta cambia al enviar el mensaje. Los mensajes del usuario no mandan correo; cada respuesta del equipo manda uno solo al usuario (lo hace el servidor).
@@ -989,6 +993,81 @@ InicioActivity (MODIFICADA): onResume(), cargarPrevision(), mostrarPrevision(), 
 - **Tests (`PrevisionTest`):** lectura del JSON (datos, inválido, horas incorrectas), niveles con `NivelOzono` frente al de la API, mejor momento (de día, horas no consecutivas, sin franja diurna, una sola hora), `diasDesdeHoy()`, y las respuestas 200, 400, 503, 504 y sin conexión. **`PrevisionRobustezTest`:** caducidad a los 30 minutos (límite exacto y reloj atrasado), `vigente()`, campos `null` y «null», una sola petición compartida entre varias pantallas (también si falla el transporte o un callback), y la diferencia entre servicio ocupado, caído y desactivado.
 
 ---
+
+## 3h. Entrar con huella (T023 · H002)
+
+Pantallas de Figma: «login» (capa «boton Entrar con huella») y «perfil». La huella **nunca sale del móvil**: Android la comprueba con `BiometricPrompt` y, si es correcta, deja usar una clave AES del Android Keystore. Con esa clave se cifra una clave aleatoria de la app (la «TextoHuella» del esquema del profesor). El servidor solo guarda el SHA-256 de la clave aleatoria, unido al usuario que la activó (tabla `Huellas`), y así sabe de quién es cuando la app entra con ella.
+
+```text
+Activar (con la sesión abierta: después de entrar con la contraseña, o interruptor de Perfil)
+  ActivadorHuella.activar() --> CajaHuella.cifradorParaGuardar()      (clave del Keystore, solo con huella)
+                            --> DialogoHuella.pedir()                 (ventana de Android: poner el dedo)
+                            --> ClaveHuella.generar() + CajaHuella.cifrar()
+                            --> LogicaFakeHuella.activar() --> POST /activarHuella { clave, dispositivo }
+                            --> CajaHuella.guardar()                  (clave cifrada, correo, nombre, idHuella)
+Entrar (login)
+  LoginActivity --> CajaHuella.cifradorParaAbrir() --> DialogoHuella.pedir() --> CajaHuella.abrir()
+                --> LogicaFakeHuella.entrar() --> POST /entrarConHuella { clave }
+                --> Sesion.iniciar(correo de la huella) --> InicioActivity
+Quitar (Perfil)
+  PerfilActivity --> CajaHuella.borrar() + LogicaFakeHuella.desactivar() --> POST /desactivarHuella { idHuella }
+```
+
+### Clases (NUEVAS)
+
+- **`ClaveHuella`** (sin Android, con tests): `generar()` da 32 bytes de `SecureRandom` en base64url sin `=` (43 caracteres); `esValida()` usa el mismo formato que el servidor.
+- **`LogicaFakeHuella`**: `activar(token, clave, dispositivo)`, `entrar(clave)` y `desactivar(token, idHuella)`, con `notificarActivar()` y `notificarEntrar()` (201/200 bien, 401 sesión caducada o huella que ya no vale, 0 sin conexión).
+- **`CajaHuella`**: guarda la clave cifrada (AES/GCM) y su IV, el correo, el nombre y el `idHuella` en `SharedPreferences` (`huella_aeris`), **aparte de `Sesion`**. La clave del Keystore exige la huella en cada uso (`setUserAuthenticationRequired`, `AUTH_BIOMETRIC_STRONG`) y Android la anula si se añade una huella nueva al móvil (`setInvalidatedByBiometricEnrollment`): entonces `cifradorParaAbrir()` lanza `HuellaAnulada`, se borra todo y se pide la contraseña. `hayLector()` dice si el móvil tiene un lector de clase fuerte con algún dedo guardado.
+- **`DialogoHuella`**: muestra la ventana de Android con el botón «Usar contraseña». Un dedo que no coincide solo da un aviso en esa ventana; cancelar no es un error.
+- **`ActivadorHuella`**: los pasos de activar. Si algo falla después de crear la clave del Keystore, se borra todo, para que no quede una clave a medias.
+
+### Qué se ve
+
+- **Login:** «Entrar con huella» (botón secundario con el icono, debajo de «Acceder») solo si este móvil tiene la huella activada y un lector. Al abrir el login se pide el dedo directamente; «Usar contraseña» cierra la ventana y se escribe la contraseña. El subtítulo dice con qué cuenta se entra («Entrar como Pelin»).
+- **Después de entrar con la contraseña**, la primera vez que esa cuenta entra en este móvil se pregunta «¿Entrar con huella la próxima vez?» (solo una vez; luego se cambia en Perfil).
+- **Perfil:** fila «Entrar con huella» con interruptor, debajo de «Notificaciones», oculta si el móvil no tiene lector. Encenderlo pide el dedo; apagarlo no (va por `idHuella`).
+- **Cerrar sesión no quita la huella**, para poder entrar con ella la próxima vez. Se quita con el interruptor de Perfil. Si el usuario cambia su correo en «Editar mis datos», la huella sigue al correo nuevo (`Sesion.cambiarDatos()`).
+- Si el servidor responde que la huella ya no vale (contraseña cambiada o 30 días sin usarla), se borra del móvil, se oculta el botón y se muestra el mensaje del servidor.
+
+## 3i. Pantalla Mapa (T013, T014, T015 · H007, H008, H010, H014, H022)
+
+Pantalla de Figma: «mapa». La página sigue el diseño (título, selector, mapa en una tarjeta redondeada, leyenda y «Tu zona ahora»); el mapa en sí es OpenStreetMap con osmdroid, como `MapaAvisoActivity`. Debajo de los puntos va la capa interpolada (T014). La misma pantalla es el mapa sin cuenta (T015).
+
+```text
+BarraNavegacion («Mapa») --> MapaActivity                                   (ModoMapa.CON_CUENTA)
+BienvenidaActivity («Ver el mapa sin cuenta») --> MapaActivity.intentSinCuenta()  (ModoMapa.SIN_CUENTA)
+MapaActivity --> LogicaFakeMapa.obtenerMediciones(escala) --> PeticionarioREST --> GET /mediciones?contaminante=<codigo>&horas=24   (pública, T009)
+             --> MedicionMapa.listaDesdeJSON() --> un punto por sensor, del color de EscalaMapa.nivel(valor)
+             --> MedicionMapa.masCercana(ubicación, 2 km) --> «Tu zona ahora»
+             --> LogicaFakeMapa.obtenerInterpolado(escala, zona visible) --> GET /mapa/interpolado?contaminante=…&latMin=…&latMax=…&lngMin=…&lngMax=…&horas=24   (pública, T009)
+             --> MapaInterpolado.desdeJSON() --> CapaInterpolada (celdas de 10 m, solo a menos de 50 m de una medición)
+```
+
+### Clases (NUEVAS)
+
+- **`EscalaMapa`** (enum, sin Android, con tests): lo que se puede ver en el mapa —los seis contaminantes y la temperatura— con su código para el servidor, su nombre, su unidad y los límites de sus cuatro niveles. El ozono usa los de `NivelOzono` (100, 180, 240). Los demás: Bueno hasta el valor de la OMS, Moderado hasta el máximo legal, Malo hasta el umbral de alerta y Muy malo por encima. La temperatura: Frío (≤ 15 °C), Templado (≤ 25), Calor (≤ 32) y Mucho calor. `enTexto()` da el valor con su unidad («122 µg/m³», «0,4 mg/m³»).
+- **`MedicionMapa`** (sin Android, con tests): un punto de `GET /mediciones` (`id` de la medición, `lat`, `lon`, `valor`, `unidad`, `tipo`, `fecha`, `municipio`), sin ningún dato del portador. `listaDesdeJSON()` salta los puntos sin posición o valor válidos; `masCercana()` busca la medición más cercana a un punto (haversine, como `Mapa.js`); `fechaEnTexto()` y `actualizadaEnTexto()` dan la fecha en la zona horaria del móvil.
+- **`MapaInterpolado`** (sin Android, con tests, T014): la respuesta de `GET /mapa/interpolado` (`unidad`, `radioM`, `tamanoCeldaM` y las celdas `{lat, lon, valor}`, que son el centro de cada cuadrado). `desdeJSON()` salta las celdas sin posición o valor válidos; `altoGrados()` y `anchoGrados(lat)` dan el tamaño de una celda en grados con la misma rejilla que `Mapa.js` (111 320 m por grado; el ancho depende de la latitud para que sean cuadrados de 10 m); `celdaEn(lat, lon)` dice qué celda hay en un punto (`null` fuera de la zona coloreada); `zonaParaPedir()` ordena la zona visible y da `null` si un lado pasa de 0,5° (el servidor respondería 400).
+- **`CapaInterpolada`** (T014): `Overlay` de osmdroid que pinta cada celda como un rectángulo del color de su nivel con un 55 % de opacidad (al menos 1 px). Se añade antes que los puntos, así queda debajo de ellos.
+- **`LogicaFakeMapa`**: `obtenerMediciones(escala)` y `notificar()`: 200 → lista (vacía si no hay mediciones recientes); 0 → sin conexión; otro código → error. Para la temperatura, un 400 también cuenta como «todavía no hay mediciones», porque el servidor la aceptará cuando los sensores la envíen (T018).
+- **`ModoMapa`** (enum, sin Android, con tests, T015): `CON_CUENTA` o `SIN_CUENTA`. `elegir(pedidoSinCuenta, haySesion)` da `SIN_CUENTA` si lo pide la bienvenida (extra `mapaSinCuenta`) o si no hay sesión guardada; `muestraBarra()`, `muestraVolver()` y `muestraAccesoCuenta()` dicen qué partes se ven.
+- **`MapaActivity`**: la pantalla. `intentSinCuenta()` la abre sin cuenta. Sustituye a la pantalla provisional `MapaSinCuentaActivity`, que se borra.
+
+### Qué se ve
+
+- **Selector:** el chip del contaminante (abre la lista de los seis) y «Temperatura». El elegido va en violeta y el otro blanco con borde. Al cambiar, el mapa muestra solo eso y la leyenda cambia (Bueno … Muy malo, o Frío … Mucho calor).
+- **Mapa:** se abre centrado en Gandia y, si el usuario da la ubicación, se centra en él la primera vez que se sabe dónde está (punto azul de osmdroid). El botón «Mi ubicación» vuelve a centrarlo, o pide el permiso si no lo dio. Cada medición es un punto redondo del color de su nivel con borde blanco. Al tocarlo se abre la ficha: valor y nivel, fecha y hora, y si viene de un sensor ciudadano o de una estación oficial (T033), con el municipio. Tocar un sitio vacío la cierra. Tocar el mapa no mueve la página.
+- **Sin mediciones:** un aviso encima del mapa («No hay mediciones de ozono en las últimas 24 horas»).
+- **Sin conexión:** el mensaje y «Reintentar» debajo del mapa; la app no se cierra y conserva los puntos que tenía.
+- **Tu zona ahora:** la medición más cercana al usuario, a menos de 2 km, con el municipio, el valor, el nivel y cuándo se tomó. Sin ubicación o sin mediciones cerca, lo dice.
+- **Actualización:** se vuelven a pedir las mediciones al abrir la pantalla y cada 5 minutos mientras se ve.
+- **Sin cuenta (T015 · H007):** se ven los mismos puntos, leyenda, ficha, «Mi ubicación» y «Tu zona ahora» (la ubicación es la del móvil, no hace falta cuenta). `GET /mediciones` es pública y la app no envía el token, así que no hay ningún dato del portador. No sale la barra de navegación (sus pestañas necesitan cuenta): en su lugar, «volver» junto al título (vuelve a la bienvenida) y, debajo de «Tu zona ahora», la tarjeta «¿Quieres medir tu propio aire?» con «Registrarte» y «Iniciar sesión». Al entrar o registrarse se cierran la bienvenida y el mapa (`FLAG_ACTIVITY_CLEAR_TASK`). Funciona igual que el mapa sin cuenta de la web (T035).
+- **Capa interpolada (T014 · H014, H022):** colorea la zona alrededor de las mediciones con el valor que estima el servidor (inverso de la distancia al cuadrado con las mediciones a menos de 50 m, ya suavizadas y combinadas, T009). Más allá de 50 m de cualquier medición no se pinta nada. Usa los mismos colores que los puntos y cambia con el selector. Se pide la zona que se ve: al abrir el mapa, cuando deja de moverse o de hacer zoom (400 ms después), al cambiar de contaminante y cada 5 minutos con los puntos. Con el mapa muy lejos (zoom menor de 13) no se pide y no se pinta. Sin conexión se queda con las celdas que tenía. Para la temperatura el servidor todavía responde 400 (T018) y la capa sale vacía.
+- **Valor estimado:** al tocar la zona coloreada (fuera de un punto) se abre la misma ficha que la de un punto con «≈ 95 µg/m³ · Bueno», «Valor estimado (capa interpolada)» y «Calculado con las mediciones a menos de 50 m». Tocar un punto sigue abriendo la ficha de su medición.
+- **Mostrar u ocultar la capa:** botón redondo con el icono de las capas encima de «Mi ubicación». Violeta con el icono blanco cuando se ve; blanco con el icono violeta cuando está oculta. Debajo de la leyenda, mientras se ve, una nota explica que la zona coloreada es una estimación y que solo llega a 50 m de cada medición. Empieza visible.
+- **Igual que la web (T036):** misma ruta, mismos colores, mismo radio de 50 m, mismo valor estimado al pulsar y el mismo botón para mostrarla u ocultarla.
+- **Datos emulados para probar:** `src/bd/datos_emulados_mapa.sql` añade sensores `EMU-…` con mediciones de ozono de la última hora en Gandia y la playa (el sensor real está estropeado). Se borra con la parte final del mismo fichero.
+- `MapaAvisoActivity.userAgent()` pasa a ser estático para que lo usen las dos pantallas de mapa (OpenStreetMap bloquea las apps sin un User-Agent propio).
 
 ## 4. Aclaraciones del diseño
 

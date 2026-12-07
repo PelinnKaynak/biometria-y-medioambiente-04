@@ -65,6 +65,7 @@ public class InicioActivity extends AppCompatActivity {
     private final LogicaFakeInicio logicaInicio = new LogicaFakeInicio();
     private final LogicaFakePerfil logicaPerfil = new LogicaFakePerfil();
     private final LogicaFakeAvisos logicaAvisos = new LogicaFakeAvisos();
+    private final LogicaFakeAyuda logicaAyuda = new LogicaFakeAyuda();
     private final Handler temporizador = new Handler(Looper.getMainLooper());
     private final Runnable refrescarTextos = this::refrescarTextos;
 
@@ -127,7 +128,9 @@ public class InicioActivity extends AppCompatActivity {
     private boolean animado = false;             // la entrada se anima solo la primera vez
     private List<Aviso> avisos = new ArrayList<>();
     private List<Aviso> avisosServidor = new ArrayList<>();   // los de GET /avisos (T008)
+    private List<Aviso> avisosIncidencias = new ArrayList<>(); // respuestas a incidencias (T019)
     private boolean pidiendoAvisos = false;
+    private boolean pidiendoAvisosIncidencias = false;
     private Set<String> leidos = new HashSet<>();   // claves de los avisos ya leídos
     private int sinLeer = 0;
     private ObjectAnimator latido;               // halo del punto «Conectado»
@@ -691,8 +694,9 @@ public class InicioActivity extends AppCompatActivity {
     // -----------------------------------------------------------------------
     private void actualizarAvisos() {
         long ahora = System.currentTimeMillis();
+        List<Aviso> servidorYRespuestas = LogicaFakeAvisos.combinar(avisosServidor, avisosIncidencias);
         avisos = deEjemplo ? LogicaFakeInicio.avisosDeEjemplo(ahora)
-                : LogicaFakeAvisos.combinar(avisosServidor,
+                : LogicaFakeAvisos.combinar(servidorYRespuestas,
                         Aviso.calcular(mediciones, Boolean.TRUE.equals(tieneSensor), ahora));
         // Los de ejemplo (hasta T017) no se guardan como leídos: cada vez que se
         // abre la app vuelven a salir con su punto
@@ -713,33 +717,59 @@ public class InicioActivity extends AppCompatActivity {
     //               Only one request at a time. With the example data, none.
     // -----------------------------------------------------------------------
     private void cargarAvisosServidor() {
-        if (LogicaFakeInicio.USAR_DATOS_DE_EJEMPLO || pidiendoAvisos) {
+        if (LogicaFakeInicio.USAR_DATOS_DE_EJEMPLO) {
             return;
         }
-        pidiendoAvisos = true;
-        logicaAvisos.obtenerAvisos(Sesion.token(this), new LogicaFakeAvisos.RespuestaAvisos() {
-            @Override
-            public void avisosObtenidos(List<Aviso> lista) {
-                pidiendoAvisos = false;
-                if (!isDestroyed()) {
-                    avisosServidor = lista;
-                    actualizarAvisos();
+        String token = Sesion.token(this);
+        if (!pidiendoAvisos) {
+            pidiendoAvisos = true;
+            logicaAvisos.obtenerAvisos(token, new LogicaFakeAvisos.RespuestaAvisos() {
+                @Override
+                public void avisosObtenidos(List<Aviso> lista) {
+                    pidiendoAvisos = false;
+                    if (!isDestroyed()) {
+                        avisosServidor = lista;
+                        actualizarAvisos();
+                    }
                 }
-            }
 
-            @Override
-            public void sesionCaducada() {
-                pidiendoAvisos = false;
-                if (!isDestroyed()) {
-                    cerrarSesion();
+                @Override
+                public void sesionCaducada() {
+                    pidiendoAvisos = false;
+                    if (!isDestroyed()) {
+                        cerrarSesion();
+                    }
                 }
-            }
 
-            @Override
-            public void error(String mensaje) {
-                pidiendoAvisos = false;
-            }
-        });
+                @Override
+                public void error(String mensaje) {
+                    pidiendoAvisos = false;
+                }
+            });
+        }
+        if (!pidiendoAvisosIncidencias) {
+            pidiendoAvisosIncidencias = true;
+            logicaAyuda.obtenerIncidencias(token, new LogicaFakeAyuda.RespuestaIncidencias() {
+                @Override
+                public void incidenciasObtenidas(List<Incidencia> incidencias) {
+                    pidiendoAvisosIncidencias = false;
+                    if (!isDestroyed()) {
+                        avisosIncidencias = Aviso.desdeIncidencias(incidencias);
+                        actualizarAvisos();
+                    }
+                }
+
+                @Override
+                public void sesionCaducada() {
+                    pidiendoAvisosIncidencias = false;
+                }
+
+                @Override
+                public void error(String mensaje) {
+                    pidiendoAvisosIncidencias = false;
+                }
+            });
+        }
     }
 
     // el número de la campana: aparece con rebote, cambia o se va encogiéndose
@@ -850,7 +880,10 @@ public class InicioActivity extends AppCompatActivity {
                             .withEndAction(() -> punto.setVisibility(View.INVISIBLE)).start();
                     marcarLeidos(java.util.Collections.singletonList(aviso.clave));
                 }
-                if (aviso.tieneZona()) {
+                if (aviso.esIncidencia()) {
+                    cerrarAvisos();
+                    startActivity(IncidenciaActivity.intentPara(this, aviso.incidencia));
+                } else if (aviso.tieneZona()) {
                     cerrarAvisos();
                     startActivity(MapaAvisoActivity.intentPara(this, aviso));
                 }

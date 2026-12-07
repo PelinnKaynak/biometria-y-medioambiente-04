@@ -38,19 +38,39 @@ public final class Incidencia {
     public final String descripcion;
     public final String estado;
     public final boolean tieneRespuesta;
+    public final String respuesta;          // "" si el equipo aún no ha contestado
     public final long fechaCreacionMs;      // 0 si el servidor no la dio
+    public final long fechaRespuestaMs;     // 0 si el servidor no la dio
     public final String numeroSerie;        // "" si no habla de ningún sensor
 
     Incidencia(int idIncidencia, String tipo, String asunto, String descripcion, String estado,
                boolean tieneRespuesta, long fechaCreacionMs, String numeroSerie) {
+        this(idIncidencia, tipo, asunto, descripcion, estado, tieneRespuesta, "",
+                fechaCreacionMs, 0, numeroSerie);
+    }
+
+    Incidencia(int idIncidencia, String tipo, String asunto, String descripcion, String estado,
+               boolean tieneRespuesta, String respuesta, long fechaCreacionMs,
+               long fechaRespuestaMs, String numeroSerie) {
         this.idIncidencia = idIncidencia;
         this.tipo = tipo;
         this.asunto = asunto;
         this.descripcion = descripcion;
         this.estado = estado;
         this.tieneRespuesta = tieneRespuesta;
+        this.respuesta = respuesta == null ? "" : respuesta;
         this.fechaCreacionMs = fechaCreacionMs;
+        this.fechaRespuestaMs = fechaRespuestaMs;
         this.numeroSerie = numeroSerie;
+    }
+
+    // Clave única para marcar como leída la última respuesta del equipo técnico (T019)
+    public String claveAvisoRespuesta() {
+        if (!tieneRespuesta) {
+            return "";
+        }
+        long marca = fechaRespuestaMs > 0 ? fechaRespuestaMs : respuesta.hashCode();
+        return "INCIDENCIA:" + idIncidencia + ":" + marca;
     }
 
     // -----------------------------------------------------------------------
@@ -104,13 +124,16 @@ public final class Incidencia {
             return null;
         }
         JSONObject sensor = json.optJSONObject("sensor");
+        String respuesta = LectorJSON.texto(json, "respuesta").trim();
         return new Incidencia(id,
                 normalizarTipo(LectorJSON.texto(json, "tipo")),
                 asunto,
                 LectorJSON.texto(json, "descripcion"),
                 normalizarEstado(LectorJSON.texto(json, "estado")),
-                !LectorJSON.texto(json, "respuesta").trim().isEmpty(),
+                !respuesta.isEmpty(),
+                respuesta,
                 LectorJSON.fechaMs(json, "fechaCreacion"),
+                LectorJSON.fechaMs(json, "fechaRespuesta"),
                 sensor == null ? "" : LectorJSON.texto(sensor, "numeroSerie"));
     }
 

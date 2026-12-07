@@ -27,6 +27,7 @@ public class ValidadorRegistro {
     public static final String CAMPO_CORREO = "correo";
     public static final String CAMPO_CONTRASENA = "contrasena";
     public static final String CAMPO_CONFIRMACION = "confirmacion";
+    public static final String CAMPO_PRIVACIDAD = "privacidad";
 
     public static final int LONGITUD_MINIMA_CONTRASENA = NormasContrasena.LONGITUD_MINIMA;
 
@@ -42,14 +43,15 @@ public class ValidadorRegistro {
 
     // -----------------------------------------------------------------------
     // nombre: Text, apellidos: Text, correo: Text,
-    // contrasena: Text, confirmacion: Text --> validar() --x
+    // contrasena: Text, confirmacion: Text, privacidadAceptada: B --> validar() --x
     // Lista<( campo: Text, mensaje: Text )> <--
     //
     // What it does: checks every field and returns the errors, in the order of
     //               the form. An empty result means the data can be sent.
     // -----------------------------------------------------------------------
     public static Map<String, String> validar(String nombre, String apellidos, String correo,
-                                              String contrasena, String confirmacion) {
+                                              String contrasena, String confirmacion,
+                                              boolean privacidadAceptada) {
         Map<String, String> errores = new LinkedHashMap<>();
 
         if (estaVacio(nombre)) {
@@ -81,7 +83,16 @@ public class ValidadorRegistro {
             errores.put(CAMPO_CONFIRMACION, "Las contraseñas no coinciden.");
         }
 
+        if (!privacidadAceptada) {
+            errores.put(CAMPO_PRIVACIDAD, "Debes aceptar la política de privacidad.");
+        }
+
         return errores;
+    }
+
+    public static Map<String, String> validar(String nombre, String apellidos, String correo,
+                                              String contrasena, String confirmacion) {
+        return validar(nombre, apellidos, correo, contrasena, confirmacion, true);
     }
 
     // -----------------------------------------------------------------------

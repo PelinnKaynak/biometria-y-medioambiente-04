@@ -70,7 +70,7 @@ public class MapaAvisoActivity extends AppCompatActivity {
             return;
         }
         // OpenStreetMap bloquea (403) las apps sin un User-Agent que las identifique
-        Configuration.getInstance().setUserAgentValue(userAgent());
+        Configuration.getInstance().setUserAgentValue(userAgent(this));
         setContentView(R.layout.activity_mapa_aviso);
 
         findViewById(R.id.botonVolverMapaAviso).setOnClickListener(vista -> finish());
@@ -98,23 +98,24 @@ public class MapaAvisoActivity extends AppCompatActivity {
     }
 
     // -----------------------------------------------------------------------
-    // userAgent() --x
+    // contexto: Context --> userAgent() --x
     // Text <--
     // What it does: «AERIS/<versión> (<applicationId>)»: the text that
     //               identifies the app to the tile servers of OpenStreetMap
-    //               (its usage policy blocks the default one).
+    //               (its usage policy blocks the default one). The Map screen
+    //               (T013) uses it too.
     // -----------------------------------------------------------------------
-    private String userAgent() {
+    static String userAgent(Context contexto) {
         String version = "1.0";
         try {
-            String nombre = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            String nombre = contexto.getPackageManager().getPackageInfo(contexto.getPackageName(), 0).versionName;
             if (nombre != null && !nombre.isEmpty()) {
                 version = nombre;
             }
         } catch (PackageManager.NameNotFoundException error) {
             // se queda la versión por defecto
         }
-        return getString(R.string.app_name) + "/" + version + " (" + getPackageName() + ")";
+        return contexto.getString(R.string.app_name) + "/" + version + " (" + contexto.getPackageName() + ")";
     }
 
     @Override
