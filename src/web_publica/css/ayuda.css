@@ -314,6 +314,80 @@
     font-size: 15px;
 }
 
+/* ---------- Conversación de cada incidencia (T024) ---------- */
+
+/* Con la conversación abierta, lo que escribió y la última respuesta
+   ya salen dentro, así que no se repiten arriba */
+.tarjeta-incidencia.con-conversacion .descripcion-incidencia,
+.tarjeta-incidencia.con-conversacion .bloque-respuesta,
+.tarjeta-incidencia.con-conversacion .pendiente-respuesta { display: none; }
+
+.boton-conversacion {
+    margin-top: 12px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--morado);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.boton-conversacion::after { content: " ↓"; }
+.boton-conversacion[aria-expanded="true"]::after { content: " ↑"; }
+.boton-conversacion:hover { color: var(--morado-oscuro); text-decoration: underline; }
+.boton-conversacion:focus-visible { outline: 2px solid var(--morado); outline-offset: 3px; border-radius: 4px; }
+
+.conversacion-incidencia { margin-top: 14px; }
+
+.conversacion-incidencia .lista-mensajes {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 380px;
+    margin: 0;
+    padding: 2px 4px 2px 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.mensaje {
+    max-width: 88%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 14px;
+}
+/* Lo tuyo a la derecha; lo del equipo a la izquierda, con su color de siempre */
+.mensaje-tuyo { align-self: flex-end; background: #F5F6FA; border: 1px solid var(--borde, #E3E5EF); }
+.mensaje-equipo { align-self: flex-start; background: #F3EFF9; border-left: 4px solid var(--morado); }
+
+.cabecera-mensaje {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 12px;
+    margin-bottom: 4px;
+    font-size: 12px;
+}
+.cabecera-mensaje strong { color: var(--morado-oscuro); font-weight: 600; }
+.cabecera-mensaje time { color: var(--texto-gris); }
+.texto-mensaje { margin: 0; line-height: 1.5; color: var(--texto); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.formulario-mensaje {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--borde, #E3E5EF);
+}
+.formulario-mensaje label { font-size: 14px; font-weight: 600; color: var(--texto); }
+.formulario-mensaje textarea { resize: vertical; min-height: 76px; }
+.nota-mensaje { margin: 0; font-size: 12px; color: var(--texto-gris); }
+.formulario-mensaje .aviso-error,
+.formulario-mensaje .aviso-exito { margin: 0; }
+.boton-enviar-mensaje { align-self: flex-end; padding: 10px 18px; }
+
 /* ---------- Adaptación móvil (Figma: «Ayuda · móvil») ---------- */
 
 @media (max-width: 900px) {
@@ -342,4 +416,7 @@
     .tarjeta-soporte {
         padding: 20px;
     }
+
+    .mensaje { max-width: 100%; }
+    .boton-enviar-mensaje { align-self: stretch; }
 }

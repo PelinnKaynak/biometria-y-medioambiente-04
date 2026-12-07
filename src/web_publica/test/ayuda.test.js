@@ -212,3 +212,149 @@ describe("Criterio 4: Comportamiento de sesión y diseño", () => {
         expect(tarjetas.length).toBe(2);
     });
 });
+
+// ------------------------------------------------------------
+// T024: conversación de cada incidencia y responder al técnico
+// Criterios de validación de la tarjeta:
+// 1. El usuario ve toda la conversación de cada incidencia.
+// 2. Puede contestar al técnico; con el mensaje vacío no se envía.
+// 3. Si estaba resuelta y vuelve a escribir, se abre otra vez.
+// ------------------------------------------------------------
+
+const { LogicaAyudaReal } = require("../js/logica_ayuda_real");
+
+describe("T024: conversación de cada incidencia", () => {
+    const esperar = () => new Promise(resolver => setTimeout(resolver, 0));
+    const tarjeta = id => document.querySelector(`.tarjeta-incidencia[data-id="${id}"]`);
+    const autores = id => [...tarjeta(id).querySelectorAll(".mensaje strong")].map(e => e.textContent);
+    const textos = id => [...tarjeta(id).querySelectorAll(".texto-mensaje")].map(e => e.textContent);
+
+    async function entrar() {
+        sessionStorage.setItem(CLAVE_SESION_AYUDA, JSON.stringify(USUARIO_PRUEBA));
+        ayuda.pantallaAyuda.abiertas.clear();
+        const logica = new LogicaAyudaFake(0);
+        await ayuda.cargarMisIncidencias(logica);
+        return logica;
+    }
+
+    test("la conversación está cerrada hasta que se pulsa «Ver conversación y responder»", async () => {
+        await entrar();
+        const boton = document.getElementById("boton-conversacion-1");
+        expect(boton.getAttribute("aria-expanded")).toBe("false");
+        expect(document.getElementById("conversacion-1").classList.contains("oculto")).toBe(true);
+        // Mientras tanto la tarjeta sigue enseñando la descripción y la última respuesta
+        expect(tarjeta(1).querySelector(".bloque-respuesta")).not.toBeNull();
+    });
+
+    test("al abrirla se ve toda la conversación por orden, empezando por lo que escribió el usuario", async () => {
+        const logica = await entrar();
+        await ayuda.alternarConversacion(1, logica);
+
+        expect(document.getElementById("conversacion-1").classList.contains("oculto")).toBe(false);
+        expect(document.getElementById("boton-conversacion-1").getAttribute("aria-expanded")).toBe("true");
+        expect(autores(1)).toEqual(["Tú", "Marc · Técnico", "Tú", "Marc · Técnico"]);
+        expect(textos(1)[0]).toContain("la luz azul parpadea");
+        expect(tarjeta(1).classList.contains("con-conversacion")).toBe(true);
+
+        await ayuda.alternarConversacion(1, logica);
+        expect(document.getElementById("conversacion-1").classList.contains("oculto")).toBe(true);
+    });
+
+    test("con el mensaje vacío no se envía", async () => {
+        const logica = await entrar();
+        await ayuda.abrirConversacion(2, logica);
+        tarjeta(2).querySelector(".texto-nuevo-mensaje").value = "   ";
+
+        expect(await ayuda.enviarMensajeFormulario(null, logica, 2)).toBe(false);
+        expect(tarjeta(2).querySelector(".error-mensaje").textContent).toBe("Escribe un mensaje antes de enviarlo.");
+        expect((await logica.obtenerMensajes(2)).mensajes).toEqual([]);
+    });
+
+    test("contestar añade el mensaje al final y deja la conversación abierta para seguir escribiendo", async () => {
+        const logica = await entrar();
+        await ayuda.abrirConversacion(2, logica);
+        tarjeta(2).querySelector(".texto-nuevo-mensaje").value = "Era en la avenida del Puerto.";
+
+        expect(await ayuda.enviarMensajeFormulario(null, logica, 2)).toBe(true);
+        await esperar();
+
+        expect(autores(2)).toEqual(["Tú", "Tú"]);
+        expect(textos(2)[1]).toBe("Era en la avenida del Puerto.");
+        expect(document.getElementById("conversacion-2").classList.contains("oculto")).toBe(false);
+        expect(tarjeta(2).querySelector(".texto-nuevo-mensaje").value).toBe("");
+        expect(tarjeta(2).querySelector(".exito-mensaje").classList.contains("oculto")).toBe(false);
+    });
+
+    test("si estaba resuelta y vuelve a escribir, se abre otra vez", async () => {
+        const logica = await entrar();
+        await ayuda.abrirConversacion(1, logica);
+        expect(tarjeta(1).querySelector(".nota-mensaje").textContent).toContain("Si vuelves a escribir, se abrirá otra vez");
+        tarjeta(1).querySelector(".texto-nuevo-mensaje").value = "Vuelve a fallar.";
+
+        await ayuda.enviarMensajeFormulario(null, logica, 1);
+
+        expect(tarjeta(1).querySelector(".etiqueta-estado").textContent).toBe("Abierta");
+        expect(textos(1)[textos(1).length - 1]).toBe("Vuelve a fallar.");
+    });
+
+    test("una incidencia sin mensajes pero con respuesta enseña esa respuesta; si falla la carga, lo avisa", async () => {
+        const logica = await entrar();
+        logica.obtenerMensajes = async () => ({ correcto: false, mensajes: [], error: "Sin conexión" });
+        await ayuda.abrirConversacion(1, logica);
+        expect(autores(1)).toEqual(["Tú", "Marc · Técnico"]);
+        const error = tarjeta(1).querySelector(".error-conversacion");
+        expect(error.classList.contains("oculto")).toBe(false);
+        expect(error.textContent).toBe("No se ha podido cargar la conversación: Sin conexión");
+    });
+
+    test("etiquetaAutor() y el texto se pinta como texto, no como HTML", () => {
+        expect(ayuda.etiquetaAutor({ delUsuario: true })).toBe("Tú");
+        expect(ayuda.etiquetaAutor({ delUsuario: false, autor: { nombre: "Alba", rol: "administrador" } })).toBe("Alba · Administrador");
+        expect(ayuda.etiquetaAutor({ delUsuario: false, autor: null })).toBe("Equipo de soporte");
+        const li = ayuda.crearMensaje({ texto: "<img src=x onerror=alert(1)>", fecha: "2026-11-04T10:00:00Z", delUsuario: true });
+        expect(li.querySelector("img")).toBeNull();
+        expect(li.querySelector(".texto-mensaje").textContent).toBe("<img src=x onerror=alert(1)>");
+    });
+});
+
+describe("T024: LogicaAyudaReal con el servidor", () => {
+    const respuestaFalsa = (status, cuerpo) => Promise.resolve({
+        status, ok: status >= 200 && status < 300, json: async () => cuerpo
+    });
+
+    beforeEach(() => {
+        sessionStorage.setItem("aeris_usuario", JSON.stringify(USUARIO_PRUEBA));
+        global.fetch = jest.fn();
+    });
+
+    test("obtenerMensajes() pide /mensajesIncidencia con el token", async () => {
+        fetch.mockReturnValue(respuestaFalsa(200, [{ idMensaje: 1, texto: "Hola", delUsuario: false }]));
+        const r = await new LogicaAyudaReal("").obtenerMensajes(7);
+        expect(fetch.mock.calls[0][0]).toBe("/mensajesIncidencia?id=7");
+        expect(fetch.mock.calls[0][1].headers.Authorization).toBe("Bearer token-de-prueba");
+        expect(r).toMatchObject({ correcto: true, mensajes: [{ texto: "Hola" }] });
+    });
+
+    test("enviarMensaje() manda { idIncidencia, texto } y devuelve el mensaje", async () => {
+        fetch.mockReturnValue(respuestaFalsa(201, { idMensaje: 9, texto: "Gracias", delUsuario: true }));
+        const r = await new LogicaAyudaReal("").enviarMensaje("7", "  Gracias ");
+        expect(fetch.mock.calls[0][0]).toBe("/enviarMensajeIncidencia");
+        expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ idIncidencia: 7, texto: "Gracias" });
+        expect(r).toMatchObject({ correcto: true, mensaje: { idMensaje: 9 } });
+    });
+
+    test("enviarMensaje() no llama al servidor con el texto vacío, y traduce 400, 401 y 404", async () => {
+        const logica = new LogicaAyudaReal("");
+        expect((await logica.enviarMensaje(7, "  ")).campos).toEqual(["texto"]);
+        expect(fetch).not.toHaveBeenCalled();
+
+        fetch.mockReturnValueOnce(respuestaFalsa(400, { error: "Demasiado largo", campos: ["texto"] }));
+        expect(await logica.enviarMensaje(7, "x")).toMatchObject({ correcto: false, error: "Demasiado largo", campos: ["texto"] });
+        fetch.mockReturnValueOnce(respuestaFalsa(401, {}));
+        expect((await logica.enviarMensaje(7, "x")).sinSesion).toBe(true);
+        fetch.mockReturnValueOnce(respuestaFalsa(404, {}));
+        expect((await logica.enviarMensaje(7, "x")).error).toBe("Esa incidencia ya no existe");
+        fetch.mockReturnValueOnce(Promise.reject(new Error("red")));
+        expect((await logica.enviarMensaje(7, "x")).error).toBe("No se puede conectar con el servidor");
+    });
+});

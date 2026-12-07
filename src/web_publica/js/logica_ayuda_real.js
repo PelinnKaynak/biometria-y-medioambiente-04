@@ -1,7 +1,9 @@
 // ------------------------------------------------------------
 // logica_ayuda_real.js
 // Lógica de la página Ayuda que conecta con el servidor REST
-// (/crearIncidencia y /misIncidencias, T041).
+// (/crearIncidencia y /misIncidencias, T041; la conversación de
+// cada incidencia con /mensajesIncidencia y /enviarMensajeIncidencia,
+// T043 y T024).
 // Misma interfaz que LogicaAyudaFake (logica_ayuda_fake.js).
 // ------------------------------------------------------------
 
@@ -108,6 +110,72 @@ class LogicaAyudaReal {
 
         const nueva = await respuesta.json();
         return { correcto: true, incidencia: nueva, error: "", campos: [] };
+    }
+
+    // --------------------------------------------------------
+    // id_incidencia: N --> obtenerMensajes() --> ResultadoMensajes      (T024)
+    //
+    // GET /mensajesIncidencia?id=
+    //   200 [ Mensaje ] la conversación, el más antiguo primero; la
+    //   descripción de la incidencia no va en la lista.
+    // ResultadoMensajes = { correcto: B, mensajes: [ Mensaje ], error: Text, sinSesion: B }
+    // Mensaje = { idMensaje, texto, fecha, delUsuario, autor: { nombre, rol } | null }
+    // --------------------------------------------------------
+    async obtenerMensajes(id_incidencia) {
+        if (!this.usuarioActual()) {
+            return { correcto: false, mensajes: [], error: "No has iniciado sesión", sinSesion: true };
+        }
+        const respuesta = await this.pedir("/mensajesIncidencia?id=" + encodeURIComponent(id_incidencia), "GET");
+        if (respuesta === null) {
+            return { correcto: false, mensajes: [], error: "No se puede conectar con el servidor", sinSesion: false };
+        }
+        if (respuesta.status === 401) {
+            return { correcto: false, mensajes: [], error: "Tu sesión ha caducado", sinSesion: true };
+        }
+        if (respuesta.status === 404) {
+            return { correcto: false, mensajes: [], error: "Esa incidencia ya no existe", sinSesion: false };
+        }
+        if (!respuesta.ok) {
+            return { correcto: false, mensajes: [], error: "No se ha podido cargar la conversación", sinSesion: false };
+        }
+        return { correcto: true, mensajes: await respuesta.json(), error: "", sinSesion: false };
+    }
+
+    // --------------------------------------------------------
+    // id_incidencia: N, texto: Text --> enviarMensaje() --> ResultadoEnviarMensaje   (T024)
+    //
+    // POST /enviarMensajeIncidencia { idIncidencia, texto }
+    //   201 Mensaje · 400 { error, campos } · 401 · 404
+    // Si la incidencia estaba resuelta, el servidor la vuelve a abrir.
+    // ResultadoEnviarMensaje = { correcto: B, mensaje: Mensaje | null, error: Text, campos: [ Text ], sinSesion: B }
+    // --------------------------------------------------------
+    async enviarMensaje(id_incidencia, texto) {
+        if (!this.usuarioActual()) {
+            return { correcto: false, mensaje: null, error: "Debes iniciar sesión para escribir", campos: [], sinSesion: true };
+        }
+        const limpio = (texto || "").trim();
+        if (!limpio) {
+            return { correcto: false, mensaje: null, error: "Escribe un mensaje antes de enviarlo", campos: ["texto"], sinSesion: false };
+        }
+        const respuesta = await this.pedir("/enviarMensajeIncidencia", "POST",
+            { idIncidencia: Number(id_incidencia), texto: limpio });
+        if (respuesta === null) {
+            return { correcto: false, mensaje: null, error: "No se puede conectar con el servidor", campos: [], sinSesion: false };
+        }
+        if (respuesta.status === 401) {
+            return { correcto: false, mensaje: null, error: "Tu sesión ha caducado. Vuelve a iniciar sesión", campos: [], sinSesion: true };
+        }
+        if (respuesta.status === 400) {
+            const errorJSON = await respuesta.json().catch(() => ({}));
+            return { correcto: false, mensaje: null, error: errorJSON.error || "El mensaje no es válido", campos: errorJSON.campos || [], sinSesion: false };
+        }
+        if (respuesta.status === 404) {
+            return { correcto: false, mensaje: null, error: "Esa incidencia ya no existe", campos: [], sinSesion: false };
+        }
+        if (!respuesta.ok) {
+            return { correcto: false, mensaje: null, error: "No se ha podido enviar el mensaje", campos: [], sinSesion: false };
+        }
+        return { correcto: true, mensaje: await respuesta.json(), error: "", campos: [], sinSesion: false };
     }
 }
 
