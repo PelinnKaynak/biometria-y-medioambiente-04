@@ -516,6 +516,9 @@
 .nombre-lugar .zona { color: var(--texto-suave); font-size: 14px; }
 .lista-lugares .nivel { font-size: 13px; }
 .lista-lugares .vacio { color: var(--texto-suave); font-size: 14px; }
+/* Enlace a la página Mis lugares (T027) */
+.enlace-lugares { display: inline-block; margin-top: 10px; font-size: 14px; text-decoration: none; }
+.enlace-lugares:hover { text-decoration: underline; }
 
 /* ---------- Recompensas ---------- */
 

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mis lugares · AERIS</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="img/favicon-32.png" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="css/estilos.css">
+    <link rel="stylesheet" href="css/mi_cuenta.css">
+    <link rel="stylesheet" href="css/mis_lugares.css">
+    <link rel="stylesheet" href="css/pie.css">
+</head>
+<body class="pagina-cuenta">
+<!-- Página Mis lugares (T027 · H034). Diseño «Mis lugares» y «Mis lugares · móvil» de Figma,
+     que sigue la pantalla Mis lugares de la app -->
+<header class="cabecera-cuenta">
+    <a href="index.html" class="logo-cabecera"><img src="img/logo-aeris.svg" alt="AERIS"></a>
+
+    <nav id="menu-cuenta" class="menu-cuenta" aria-label="Menú principal">
+        <a href="mapa.html">Mapa</a>
+        <a href="contaminantes.html">Contaminantes</a>
+        <a href="ayuda.html">Ayuda</a>
+        <a href="mi_cuenta.html">Mi cuenta</a>
+        <a href="../web_admin/panel_nodos.html" id="enlace-panel" class="enlace-panel" hidden>Panel de administración</a>
+        <a href="login.html" class="salir-movil" data-salir>Salir</a>
+    </nav>
+
+    <div class="usuario-cabecera">
+        <!-- Campana de avisos (T028): número de avisos sin leer y panel con la lista -->
+        <div class="avisos-cabecera">
+            <button id="boton-avisos" type="button" class="boton-avisos" aria-label="Avisos"
+                    aria-haspopup="dialog" aria-expanded="false" aria-controls="panel-avisos">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" stroke="currentColor" stroke-width="2"
+                          stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" stroke="currentColor" stroke-width="2"
+                          stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span id="insignia-avisos" class="insignia-avisos oculto"></span>
+            </button>
+            <section id="panel-avisos" class="panel-avisos oculto" role="dialog" aria-labelledby="titulo-avisos" tabindex="-1">
+                <div class="cabecera-avisos">
+                    <div>
+                        <h2 id="titulo-avisos">Avisos</h2>
+                        <p id="resumen-avisos" class="resumen-avisos"></p>
+                    </div>
+                    <div class="acciones-avisos">
+                        <button id="marcar-leidos" type="button" class="marcar-leidos">Marcar todos como leídos</button>
+                        <button id="cerrar-avisos" type="button" class="cerrar-avisos" aria-label="Cerrar los avisos">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <ol id="lista-avisos" class="lista-avisos"></ol>
+                <p id="sin-avisos" class="sin-avisos oculto">No tienes avisos. Te avisaremos cuando el ozono supere tu umbral.</p>
+                <p id="error-avisos" class="aviso-error oculto" role="alert"></p>
+                <p class="nota-avisos">Te avisamos cuando el ozono supera tu umbral (180 µg/m³) donde estás o en tus lugares. El umbral se cambia desde la app.</p>
+            </section>
+        </div>
+        <span id="avatar" class="avatar" aria-hidden="true"></span>
+        <span id="nombre-cabecera" class="nombre-cabecera"></span>
+        <a href="login.html" class="salir" data-salir>Salir</a>
+        <button id="boton-menu" type="button" class="boton-menu"
+                aria-label="Abrir menú" aria-expanded="false" aria-controls="menu-cuenta">
+            <span></span><span></span><span></span>
+        </button>
+    </div>
+</header>
+<div id="velo-avisos" class="velo-avisos oculto"></div>
+
+<main class="contenido-cuenta contenido-lugares">
+    <h1>Mis lugares</h1>
+    <p class="subtitulo-lugares">Guarda tus ubicaciones habituales y gestiona sus avisos</p>
+
+    <div class="rejilla-lugares">
+
+        <div class="columna-formulario">
+            <section class="tarjeta contador-lugares" aria-live="polite">
+                <p class="fila-contador">
+                    <span class="icono-lugar pequeno" aria-hidden="true"></span>
+                    <span id="texto-contador">0 de 5 lugares guardados</span>
+                </p>
+                <p id="aviso-limite" class="aviso-limite oculto">Has alcanzado el límite máximo de 5 lugares. Elimina uno para añadir otro.</p>
+            </section>
+
+            <section id="tarjeta-formulario" class="tarjeta formulario-lugares" aria-labelledby="titulo-formulario">
+                <h2 id="titulo-formulario">Añadir nuevo lugar</h2>
+                <form id="formulario-lugar" novalidate>
+                    <label for="campo-nombre">Nombre</label>
+                    <input id="campo-nombre" class="campo" maxlength="80" autocomplete="off"
+                           placeholder="Nombre (ej. Casa, Trabajo, Colegio)">
+
+                    <label for="campo-direccion">Dirección o municipio</label>
+                    <input id="campo-direccion" class="campo" maxlength="255" autocomplete="off"
+                           placeholder="Dirección o municipio">
+
+                    <label for="campo-tipo">Tipo</label>
+                    <select id="campo-tipo" class="campo">
+                        <option value="casa">Casa</option>
+                        <option value="trabajo">Trabajo</option>
+                        <option value="colegio">Colegio</option>
+                        <option value="otro">Otro</option>
+                    </select>
+
+                    <span class="etiqueta-posicion" id="etiqueta-posicion">Posición en el mapa</span>
+                    <div id="mapa-lugar" class="mapa-lugar" role="application" aria-labelledby="etiqueta-posicion"></div>
+                    <div class="pie-posicion">
+                        <span id="texto-posicion" class="texto-posicion">Pulsa en el mapa para colocar el marcador</span>
+                        <button id="usar-ubicacion" type="button" class="enlace-boton">Usar mi ubicación</button>
+                    </div>
+
+                    <p id="error-lugar" class="aviso-error oculto" role="alert"></p>
+                    <p id="exito-lugar" class="aviso-exito oculto" role="status"></p>
+
+                    <button id="boton-guardar-lugar" type="submit" class="boton">Guardar lugar</button>
+                    <button id="cancelar-edicion" type="button" class="boton-secundario oculto">Cancelar</button>
+                </form>
+            </section>
+        </div>
+
+        <section class="columna-lista" aria-labelledby="titulo-lista">
+            <h2 id="titulo-lista">Tus lugares guardados</h2>
+            <p id="cargando-lugares" class="cargando">Cargando tus lugares…</p>
+            <p id="error-lugares" class="aviso-error oculto" role="alert"></p>
+            <ul id="lista-mis-lugares" class="lista-mis-lugares"></ul>
+            <div id="sin-lugares" class="tarjeta sin-lugares oculto">
+                <span class="icono-lugar grande" aria-hidden="true"></span>
+                <h3>Aún no tienes lugares guardados</h3>
+                <p>Guarda tus lugares habituales para consultar su nivel de ozono actual y activar alertas personalizadas.</p>
+            </div>
+        </section>
+    </div>
+</main>
+
+<!-- Confirmar el borrado, como en la app -->
+<div id="dialogo-borrar" class="fondo-dialogo-lugar oculto">
+    <div class="dialogo-lugar" role="alertdialog" aria-modal="true" aria-labelledby="titulo-borrar" aria-describedby="texto-borrar">
+        <h2 id="titulo-borrar">¿Eliminar lugar?</h2>
+        <p id="texto-borrar"></p>
+        <div class="botones-dialogo-lugar">
+            <button id="cancelar-borrar" type="button" class="boton-secundario">Cancelar</button>
+            <button id="confirmar-borrar" type="button" class="boton boton-eliminar">Eliminar</button>
+        </div>
+    </div>
+</div>
+
+<footer class="pie-web">
+    <div class="pie-contenido">
+        <div class="pie-marca">
+            <img src="img/logo-aeris.svg" alt="AERIS" class="pie-logo">
+            <p>El mapa del ozono hecho con los sensores de quienes viven en la ciudad.</p>
+        </div>
+        <nav class="pie-columnas" aria-label="Enlaces del pie">
+            <div>
+                <h2>AERIS</h2>
+                <ul>
+                    <li><a href="mapa.html">Mapa</a></li>
+                    <li><a href="index.html#proyecto">Cómo funciona</a></li>
+                    <li><a href="index.html#sensor">El sensor</a></li>
+                    <li><a href="index.html#la-app">La app</a></li>
+                    <li><a href="index.html#planes">Planes</a></li>
+                </ul>
+            </div>
+            <div>
+                <h2>Información</h2>
+                <ul>
+                    <li><a href="contaminantes.html">Contaminantes</a></li>
+                    <li><a href="normativa.html">Normativa</a></li>
+                    <li><a href="consejos.html">Consejos</a></li>
+                    <li><a href="index.html#preguntas">Preguntas frecuentes</a></li>
+                </ul>
+            </div>
+            <div>
+                <h2>Tu cuenta</h2>
+                <ul>
+                    <li><a href="mi_cuenta.html" aria-current="page">Mi cuenta</a></li>
+                </ul>
+            </div>
+        </nav>
+    </div>
+    <div class="pie-final">
+        <span>© 2026 SenseTech · AERIS</span>
+    </div>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="js/logica_cuenta_fake.js"></script>
+<script src="js/logica_cuenta_real.js"></script>
+<script src="js/logica_lugares_fake.js"></script>
+<script src="js/logica_lugares_real.js"></script>
+<script src="js/configuracion.js"></script>
+<script src="js/roles.js"></script>
+<script src="js/avisos_cuenta.js"></script>
+<script src="js/mis_lugares.js"></script>
+</body>
+</html>

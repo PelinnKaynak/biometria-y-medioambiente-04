@@ -43,7 +43,7 @@ Todas las peticiones y respuestas son JSON (`Content-Type: application/json`). L
 | `POST /responderVinculacion` | formulario `token`, `respuesta` | **200** HTML «Sensor vinculado» o «Vinculación rechazada» · **400** HTML «Enlace no válido»; al confirmar, asigna el sensor y activa el rol de portador (T037) |
 | `GET /miCuenta` 🔒 | — | **200** `Resumen`, incluidos los lugares del usuario con ozono actual o `null` si no hay mediciones recientes · **404** sin sensor vinculado o sin mediciones todavía · **401** — página Mi cuenta de la web |
 | `GET /miExposicion?periodo=semana\|mes\|3meses` 🔒 | — | **200** `[ { fecha, ozono } ]` media de cada día · **400** periodo no válido (`campos: ["periodo"]`) · **404** sin sensor vinculado · **401** — gráfica de Mi cuenta (T024) |
-| `GET /lugares` 🔒 | — | **200** `[ Lugar ]` del usuario, aunque no tenga sensor · **401** |
+| `GET /lugares` 🔒 | — | **200** `[ Lugar ]` del usuario, aunque no tenga sensor · **401** — los usan la pantalla Mis lugares de la app y la página Mis lugares de la web (T027), que también crea, edita (`PUT`), cambia los avisos (`PATCH { avisosActivos }`) y borra |
 | `POST /lugares` 🔒 | `{ nombre, tipo, direccion, latitud, longitud, avisosActivos? }` | **201** `Lugar` · **400** `{ error, campos }` · **409** límite de cinco · **401**. Tipo: `casa`, `trabajo`, `colegio` u `otro` (T046) |
 | `PUT /lugares/:idLugar` 🔒 | Todos los campos de `Lugar` | **200** `Lugar` actualizado · **400** `{ error, campos }` · **404** no existe o no pertenece al usuario · **401** (T046) |
 | `PATCH /lugares/:idLugar` 🔒 | Uno o más campos de `Lugar` | **200** `Lugar` actualizado · **400** `{ error, campos }` · **404** no existe o no pertenece al usuario · **401** (T046) |

@@ -50,6 +50,15 @@ function crearLogicaAyuda() {
   return USAR_LOGICA_FAKE ? new LogicaAyudaFake() : new LogicaAyudaReal(URL_SERVIDOR);
 }
 
+// --------------------------------------------------------
+// crearLogicaLugares() --> LogicaLugaresFake | LogicaLugaresReal
+//
+// Lógica de la página Mis lugares (T027 · H034).
+// --------------------------------------------------------
+function crearLogicaLugares() {
+  return USAR_LOGICA_FAKE ? new LogicaLugaresFake() : new LogicaLugaresReal(URL_SERVIDOR);
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     USAR_LOGICA_FAKE,
@@ -57,6 +66,7 @@ if (typeof module !== "undefined") {
     crearLogica,
     crearLogicaCuenta,
     crearLogicaMapa,
-    crearLogicaAyuda
+    crearLogicaAyuda,
+    crearLogicaLugares
   };
 }
