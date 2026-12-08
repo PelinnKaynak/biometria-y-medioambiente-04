@@ -466,18 +466,21 @@ function cargarReglasREST(servidor, logica) {
         respuesta.status(200).json(await logica.mediciones.ultima());
     }));
 
-    // GET /mediciones?contaminante=O3&horas=24  (pública, sin sesión: T009 · H007, H008, H010)
-    //   contaminante: O3 (si no se dice), NO2, SO2, CO, PM10 o PM2.5; horas: 1..168 (24 si no se dice)
-    //   200 [ { id, lat, lon, valor, unidad, tipo: "ciudadano", fecha, municipio } ]
-    //       la última medición de cada sensor, sin datos de quién la tomó ([] si no hay)
+    // GET /mediciones?contaminante=O3&horas=24&calculo=ultima  (pública, sin sesión: T009, T033 · H007, H008, H010)
+    //   contaminante: O3 (si no se dice), NO2, SO2, CO, PM10 o PM2.5; horas: 1..720 (24 si no se dice)
+    //   calculo: «ultima» (si no se dice) o «media» (la media de cada sensor en esas horas)
+    //   200 [ { id, lat, lon, valor, unidad, tipo: "ciudadano" | "oficial", fecha, municipio, mediciones? } ]
+    //       la última medición (o la media) de cada sensor y de cada estación oficial,
+    //       sin datos de quién la tomó ([] si no hay); con «media», mediciones = cuántas hay
     //   400 { error, campos }
     servidor.get('/mediciones', envolver(async (peticion, respuesta) => {
         const horas = textoDeConsulta(peticion.query.horas);
         respuesta.status(200).json(await logica.mapa.ultimasMediciones(
-            textoDeConsulta(peticion.query.contaminante), horas === undefined ? undefined : Number(horas)));
+            textoDeConsulta(peticion.query.contaminante), horas === undefined ? undefined : Number(horas),
+            new Date(), textoDeConsulta(peticion.query.calculo)));
     }));
 
-    // GET /mapa/interpolado?contaminante=O3&latMin=&latMax=&lngMin=&lngMax=&horas=24
+    // GET /mapa/interpolado?contaminante=O3&latMin=&latMax=&lngMin=&lngMax=&horas=24&calculo=ultima
     //   (pública, sin sesión: T009 · H014, H022)
     //   La zona puede medir como mucho 0,5° por lado.
     //   200 { contaminante, unidad, radioM, tamanoCeldaM, celdas: [ { lat, lon, valor } ] }
@@ -489,6 +492,7 @@ function cargarReglasREST(servidor, logica) {
         respuesta.status(200).json(await logica.mapa.interpolado({
             contaminante: textoDeConsulta(q.contaminante),
             horas: horas === undefined ? undefined : Number(horas),
+            calculo: textoDeConsulta(q.calculo),
             latMin: textoDeConsulta(q.latMin), latMax: textoDeConsulta(q.latMax),
             lngMin: textoDeConsulta(q.lngMin), lngMax: textoDeConsulta(q.lngMax)
         }));

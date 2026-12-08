@@ -191,6 +191,7 @@ ErrorLogica    = ( codigo: Texto, mensaje: Texto, campos: Lista<Texto> )
   - `test_mi_cuenta.js`: datos de la página Mi cuenta (T024).
   - `test_lugares.js`: CRUD, privacidad, límite e interpolación de lugares (T046).
   - `test_mapa.js`: suavizado, combinación de sensores cercanos, interpolación hasta 50 m, rejilla del mapa interpolado y última medición de cada sensor (T009).
+  - `test_estaciones_oficiales.js`: lectura de los CSV de la GVA, hora de España a UTC, unidades, filas «Sin datos», guardado sin duplicar, corrección de un valor y mediciones oficiales en el mapa (T033). La descarga se sustituye por textos con el formato real.
   - `test_huellas.js`: activar, entrar y quitar la huella, solo el hash en la BD, caducidad de 30 días, cambio de contraseña, cuenta dada de baja, máximo de 5 móviles y aislamiento entre usuarios (T023).
   - `test_incidencias.js`: incidencias (T041).
   - `test_mediciones.js`: mediciones (T017).
@@ -318,12 +319,29 @@ ErrorLogica    = ( codigo: Texto, mensaje: Texto, campos: Lista<Texto> )
 ```
 
 - **Mapa ambiental (T009 · H007, H008, H010, H014, H022):** está en `Mapa.js` (clase `Mapa`) y se usa como `logica.mapa.ultimasMediciones(…)` y `logica.mapa.interpolado(…)`. Las dos consultas son públicas, así que nunca devuelven el usuario, el correo ni el número de serie del sensor: cada punto lleva el `id` de la medición, no el del sensor.
-  - **Última medición de cada sensor:** la más nueva de cada sensor del contaminante pedido en las últimas `horas` (24 por defecto, de 1 a 168). Lleva su valor, la unidad, la ubicación, la fecha (ISO, UTC), `tipo: "ciudadano"` (las estaciones oficiales llegarán con T033) y el municipio más cercano de una lista fija (a menos de 20 km; si no, `""`), que usa el buscador de la web. Un contaminante sin mediciones da `[]`.
+  - **Última medición de cada sensor:** la más nueva de cada sensor del contaminante pedido en las últimas `horas` (24 por defecto, de 1 a 168). Lleva su valor, la unidad, la ubicación, la fecha (ISO, UTC), `tipo: "ciudadano"` y el municipio más cercano de una lista fija (a menos de 20 km; si no, `""`), que usa el buscador de la web. Un contaminante sin mediciones da `[]`.
   - **Postprocesado antes de interpolar (H022):**
     1. *Suavizado por sensor:* se toman la última lectura y las anteriores de los 10 minutos previos que estén a menos de 50 m (como mucho 5). Si hay 3 o más, el valor es su **mediana**, que quita un pico suelto del sensor; con 1 o 2 se usa la última, porque no hay con qué comparar.
     2. *Combinación de sensores cercanos:* los puntos a menos de 10 m se juntan en uno, con la media de sus valores y de sus posiciones.
   - **Interpolación:** inverso de la distancia al cuadrado, solo con los puntos a menos de `radioM` metros (50 por defecto; se cambia con `MAPA_RADIO_M` en el `.env`, entre 20 y 50). Si no hay ninguno, no hay valor (`null`). Los lugares guardados y sus alertas usan esta misma función.
   - **Mapa interpolado:** rejilla de celdas de unos 10 m. La rejilla es siempre la misma (no depende de la zona pedida), así las celdas no se mueven al desplazar el mapa. Solo se calculan las celdas de la zona cuyo centro está a menos de `radioM` de algún punto; el resto del mapa no tiene valor. La zona puede medir como mucho 0,5° por lado.
+  - **Estaciones oficiales (T033):** detrás de las mediciones de los sensores, `ultimasMediciones()` añade la última de cada estación oficial de la GVA para ese contaminante (`logica.estacionesOficiales.ultimas()`), con `tipo: "oficial"`, el nombre de la estación en `municipio` y un `id` negativo (así nunca coincide con el de una medición ciudadana). La GVA publica una vez al día, así que para las oficiales se miran como mínimo las últimas 72 horas, y más si `horas` es mayor (7 días = 168).
+  - **Media del periodo (`calculo=media`):** con `calculo: "media"` (selector del periodo de la app), `ultimasMediciones()` da, en lugar de la última medición, la media de todas las de cada sensor en las últimas `horas` (`mediasPorSensor()`), en el sitio y con la fecha de la más nueva, y `mediciones` = cuántas son. Para cada estación oficial, la media de las `horas` horas publicadas antes de su última medición (`estacionesOficiales.medias()`). `puntosProcesados()` e `interpolado()` usan esas medias (sin suavizar) cuando se pide `calculo=media`. `horas` puede llegar a 720 (un mes). La interpolación, los lugares y las alertas solo usan los sensores ciudadanos: una estación da la media de una hora de hace muchas horas y no debe mezclarse con mediciones de hace unos minutos.
+
+- **Estaciones oficiales de la GVA (T033 · H007, H008, H010):** `EstacionesOficiales.js` (clase `EstacionesOficiales`, `logica.estacionesOficiales`). Descarga de dadesobertes.gva.es dos CSV públicos (licencia CC BY 4.0): las estaciones de la Red Valenciana de Vigilancia y Control de la Contaminación Atmosférica con sus coordenadas (una vez, se guardan en memoria) y las últimas 2000 mediciones horarias de todas las estaciones (unas 4 horas). Lo hace en Node (`https`), no con `descargar_datos_gva.py` de la previsión, porque Plesk no deja ejecutar Python.
+  - **Qué se guarda:** solo O3, NO2, SO2, CO, PM10 y PM2.5, de estaciones con coordenadas y con dato (la GVA pone «Sin datos» en la columna `color` cuando la hora no tiene un valor válido). CO en mg/m³ (si viene en µg/m³ se divide entre 1000) y el resto en µg/m³, como el mapa. La fecha y la hora de la GVA están en hora de España y se pasan a UTC (+1 h en invierno, +2 h en verano; «24:00» es las 00:00 del día siguiente).
+  - **Sin duplicados:** `INSERT … ON DUPLICATE KEY UPDATE` sobre (`codigoEstacion`, `contaminante`, `fechaHora`): si la GVA corrige un dato provisional, se actualiza.
+  - **Cuándo:** `mainServidorREST.js` llama a `actualizar()` al arrancar y cada hora. Si la GVA no responde, se escribe un aviso en la consola y se vuelve a probar a la hora siguiente; el resto del servidor sigue igual. `ESTACIONES_OFICIALES=0` en el `.env` lo desactiva.
+
+```text
+  --> estacionesOficiales.actualizar() --> ( leidas: N, guardadas: N )         | error de la descarga
+  mediciones: Lista<MedicionOficial> --> estacionesOficiales.guardar() --> N
+  contaminante: Texto, ahora: Fecha  --> estacionesOficiales.ultimas() --> Lista<MedicionMapa>   (tipo "oficial")
+  csv: Texto                         --> leerEstaciones() --> Mapa<codigo, ( latitud, longitud, activa )>
+  csv: Texto, estaciones             --> leerMediciones() --> Lista<MedicionOficial>
+  fecha: Texto, hora: Texto          --> horaDeEspanaAUTC() --> Fecha | null
+  MedicionOficial = ( codigoEstacion, nombreEstacion, contaminante, valor, unidad, latitud, longitud, fecha )
+```
 
 ```text
   contaminante: Texto, horas: N, ahora: Fecha
@@ -335,7 +353,7 @@ ErrorLogica    = ( codigo: Texto, mensaje: Texto, campos: Lista<Texto> )
   lecturas: Lista<Lectura>             --> suavizarSensor() --> Punto | null
   puntos: Lista<Punto>, radioM: R      --> combinarCercanos() --> Lista<Punto>
   latitud: R, longitud: R, puntos: Lista<Punto>, radioM: R --> interpolar() --> R | null
-  MedicionMapa = ( id, lat, lon, valor, unidad, tipo: "ciudadano", fecha: Texto ISO, municipio: Texto )
+  MedicionMapa = ( id, lat, lon, valor, unidad, tipo: "ciudadano" | "oficial", fecha: Texto ISO, municipio: Texto )
   MapaInterpolado = ( contaminante, unidad, radioM, tamanoCeldaM, celdas: Lista<( lat, lon, valor )> )
   contaminante = O3 | NO2 | SO2 | CO | PM10 | PM2.5
 ```

@@ -58,7 +58,16 @@ public class LogicaFakeMapa {
     //               in the last 24 hours.
     // -----------------------------------------------------------------------
     public void obtenerMediciones(final EscalaMapa escala, final Respuesta respuesta) {
-        new PeticionarioREST().hacerPeticionREST("GET", url(escala, HORAS_POR_DEFECTO), null,
+        obtenerMediciones(escala, PeriodoMapa.porDefecto(), respuesta);
+    }
+
+    // -----------------------------------------------------------------------
+    // escala: EscalaMapa, periodo: PeriodoMapa --> obtenerMediciones() -->
+    // What it does: the same for the chosen period: the newest measurement
+    //               («Ahora») or the mean of 24 h, 3 días, 7 días or 1 mes.
+    // -----------------------------------------------------------------------
+    public void obtenerMediciones(final EscalaMapa escala, PeriodoMapa periodo, final Respuesta respuesta) {
+        new PeticionarioREST().hacerPeticionREST("GET", url(escala, periodo), null,
                 (codigo, cuerpo) -> notificar(escala, codigo, cuerpo, respuesta));
     }
 
@@ -69,7 +78,13 @@ public class LogicaFakeMapa {
     // -----------------------------------------------------------------------
     public void obtenerInterpolado(final EscalaMapa escala, MapaInterpolado.Zona zona,
                                    final RespuestaInterpolado respuesta) {
-        new PeticionarioREST().hacerPeticionREST("GET", urlInterpolado(escala, zona, HORAS_POR_DEFECTO), null,
+        obtenerInterpolado(escala, zona, PeriodoMapa.porDefecto(), respuesta);
+    }
+
+    // escala: EscalaMapa, zona: MapaInterpolado.Zona, periodo: PeriodoMapa --> obtenerInterpolado() -->
+    public void obtenerInterpolado(final EscalaMapa escala, MapaInterpolado.Zona zona, PeriodoMapa periodo,
+                                   final RespuestaInterpolado respuesta) {
+        new PeticionarioREST().hacerPeticionREST("GET", urlInterpolado(escala, zona, periodo), null,
                 (codigo, cuerpo) -> notificarInterpolado(escala, codigo, cuerpo, respuesta));
     }
 
@@ -81,6 +96,11 @@ public class LogicaFakeMapa {
     // -----------------------------------------------------------------------
     static String url(EscalaMapa escala, int horas) {
         return LogicaFakeRegistro.URL_SERVIDOR + "/mediciones?contaminante=" + codigoEnURL(escala) + "&horas=" + horas;
+    }
+
+    // escala: EscalaMapa, periodo: PeriodoMapa --> url() --x   (añade &calculo=media si es una media)
+    static String url(EscalaMapa escala, PeriodoMapa periodo) {
+        return url(escala, periodo.horas) + (periodo.media ? "&calculo=media" : "");
     }
 
     // -----------------------------------------------------------------------
@@ -95,6 +115,11 @@ public class LogicaFakeMapa {
                 + "&latMin=" + grados(zona.latMin) + "&latMax=" + grados(zona.latMax)
                 + "&lngMin=" + grados(zona.lngMin) + "&lngMax=" + grados(zona.lngMax)
                 + "&horas=" + horas;
+    }
+
+    // escala: EscalaMapa, zona, periodo: PeriodoMapa --> urlInterpolado() --x   (con &calculo=media si es una media)
+    static String urlInterpolado(EscalaMapa escala, MapaInterpolado.Zona zona, PeriodoMapa periodo) {
+        return urlInterpolado(escala, zona, periodo.horas) + (periodo.media ? "&calculo=media" : "");
     }
 
     private static String grados(double valor) {

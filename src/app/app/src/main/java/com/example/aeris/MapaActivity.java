@@ -10,10 +10,16 @@
 //              ve. Debajo de los puntos, la capa interpolada (T014): la zona
 //              a menos de 50 m de una medición, coloreada con el valor que
 //              estima el servidor (GET /mapa/interpolado); se puede ocultar.
+//              Las estaciones oficiales de la GVA (T033) salen como cuadrados
+//              con borde oscuro; dos botones muestran u ocultan los sensores
+//              ciudadanos y las estaciones oficiales (CapasMapa).
+//              El botón del periodo (PeriodoMapa): «Ahora» enseña la última
+//              medición de cada sensor; «24 h», «3 días», «7 días» y «1 mes»,
+//              la media de cada sensor en ese periodo.
 //              También es el mapa sin cuenta (T015): desde la bienvenida se
 //              abre sin la barra, con «volver» y con la tarjeta para
 //              registrarse o iniciar sesión (ModoMapa).
-//              Diseño en doc/app_design.md. Tarea T013, T014, T015 · H007, H008, H010, H014, H022.
+//              Diseño en doc/app_design.md. Tarea T013, T014, T015, T033 · H007, H008, H010, H014, H022.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       05/12/2026
 // Copyright:   (c) 2026 Equipo 04 - Proyecto Biometría y Medio Ambiente, EPSG-UPV
@@ -72,6 +78,7 @@ public class MapaActivity extends AppCompatActivity {
     static final double RADIO_ZONA_M = 2000;            // «Tu zona ahora»: la medición más cercana a menos de 2 km
     static final long CADA_5_MINUTOS_MS = 5 * 60 * 1000;
     static final int TAMANO_PUNTO_DP = 16;
+    static final int TAMANO_ESTACION_DP = 20;           // las estaciones oficiales, algo más grandes (T033)
     static final double ZOOM_MINIMO_CAPA = 13.0;        // más lejos, las celdas de 10 m no se verían
     static final long ESPERA_TRAS_MOVER_MS = 400;       // pide la capa cuando el mapa deja de moverse
 
@@ -84,6 +91,7 @@ public class MapaActivity extends AppCompatActivity {
     private final Runnable recargar = this::cargarMediciones;
 
     private ModoMapa modo = ModoMapa.CON_CUENTA;
+    private PeriodoMapa periodo = PeriodoMapa.porDefecto();
     private EscalaMapa escala = EscalaMapa.OZONO;
     private EscalaMapa ultimoContaminante = EscalaMapa.OZONO;
     private List<MedicionMapa> mediciones = new ArrayList<>();
@@ -96,11 +104,12 @@ public class MapaActivity extends AppCompatActivity {
     private MapView mapa;
     private MyLocationNewOverlay miUbicacion;
     private View chipContaminante, fichaMapa, errorPanel;
-    private TextView textoChipContaminante, chipTemperatura, avisoMapa, error;
+    private TextView textoChipContaminante, chipTemperatura, chipPeriodo, avisoMapa, error;
     private TextView valorFicha, fechaFicha, origenFicha;
     private TextView tituloZona, valorZona, actualizadoZona;
     private ImageView flechaChip, botonCapa;
-    private TextView notaCapa;
+    private TextView notaCapa, chipCiudadanos, chipOficiales;
+    private final CapasMapa capas = new CapasMapa();
     private ProgressBar progreso;
 
     // Pide la ubicación al abrir el mapa; sin ella el mapa se queda en Gandia
@@ -133,6 +142,7 @@ public class MapaActivity extends AppCompatActivity {
         textoChipContaminante = findViewById(R.id.textoChipContaminante);
         flechaChip = findViewById(R.id.flechaChipContaminante);
         chipTemperatura = findViewById(R.id.chipTemperatura);
+        chipPeriodo = findViewById(R.id.chipPeriodo);
         avisoMapa = findViewById(R.id.avisoMapa);
         progreso = findViewById(R.id.progresoMapa);
         fichaMapa = findViewById(R.id.fichaMapa);
@@ -146,18 +156,30 @@ public class MapaActivity extends AppCompatActivity {
         actualizadoZona = findViewById(R.id.actualizadoZonaMapa);
         botonCapa = findViewById(R.id.botonCapaInterpolada);
         notaCapa = findViewById(R.id.notaCapaMapa);
+        chipCiudadanos = findViewById(R.id.chipCiudadanosMapa);
+        chipOficiales = findViewById(R.id.chipOficialesMapa);
 
         chipContaminante.setOnClickListener(this::elegirContaminante);
         chipTemperatura.setOnClickListener(vista -> cambiarEscala(EscalaMapa.TEMPERATURA));
+        chipPeriodo.setOnClickListener(this::elegirPeriodo);
         findViewById(R.id.botonReintentarMapa).setOnClickListener(vista -> cargarMediciones());
         findViewById(R.id.botonMiUbicacion).setOnClickListener(vista -> irAMiUbicacion());
         botonCapa.setOnClickListener(vista -> cambiarCapa());
+        chipCiudadanos.setOnClickListener(vista -> {
+            capas.cambiarCiudadanos();
+            alCambiarCapasDePuntos();
+        });
+        chipOficiales.setOnClickListener(vista -> {
+            capas.cambiarOficiales();
+            alCambiarCapasDePuntos();
+        });
         fichaMapa.setOnClickListener(vista -> fichaMapa.setVisibility(View.GONE));
 
         prepararMapa();
         pintarSelector();
         pintarLeyenda();
         pintarBotonCapa();
+        pintarChipsCapas();
         if (tieneUbicacion()) {
             activarMiUbicacion();
         } else {
@@ -290,10 +312,11 @@ public class MapaActivity extends AppCompatActivity {
         progreso.setVisibility(View.VISIBLE);
         cargarInterpolado();
         final EscalaMapa pedida = escala;
-        logica.obtenerMediciones(pedida, new LogicaFakeMapa.Respuesta() {
+        final PeriodoMapa periodoPedido = periodo;
+        logica.obtenerMediciones(pedida, periodoPedido, new LogicaFakeMapa.Respuesta() {
             @Override
             public void medicionesObtenidas(EscalaMapa escalaRespuesta, List<MedicionMapa> lista) {
-                if (isFinishing() || escalaRespuesta != escala) {
+                if (isFinishing() || escalaRespuesta != escala || periodoPedido != periodo) {
                     return;                             // ya se ha elegido otra cosa
                 }
                 progreso.setVisibility(View.GONE);
@@ -306,7 +329,7 @@ public class MapaActivity extends AppCompatActivity {
 
             @Override
             public void error(String mensaje) {
-                if (isFinishing() || pedida != escala) {
+                if (isFinishing() || pedida != escala || periodoPedido != periodo) {
                     return;
                 }
                 progreso.setVisibility(View.GONE);
@@ -339,7 +362,7 @@ public class MapaActivity extends AppCompatActivity {
             return;
         }
         final EscalaMapa pedida = escala;
-        logica.obtenerInterpolado(pedida, zona, new LogicaFakeMapa.RespuestaInterpolado() {
+        logica.obtenerInterpolado(pedida, zona, periodo, new LogicaFakeMapa.RespuestaInterpolado() {
             @Override
             public void interpoladoObtenido(EscalaMapa escalaRespuesta, MapaInterpolado nuevo) {
                 if (isFinishing() || peticion != peticionCapa || escalaRespuesta != escala) {
@@ -405,20 +428,28 @@ public class MapaActivity extends AppCompatActivity {
 
     // -----------------------------------------------------------------------
     // pintarPuntos() -->
-    // What it does: one round point per measurement, of the colour of its
-    //               level, with a white border. Touching it opens its card.
-    //               Without measurements it says so on top of the map.
+    // What it does: one point per measurement of the layers that are shown,
+    //               of the colour of its level: round with a white border for
+    //               a citizen sensor, a square with a dark border for an
+    //               official station (T033). Touching it opens its card.
+    //               Without measurements, or with both layers hidden, it says
+    //               so on top of the map.
     // -----------------------------------------------------------------------
     private void pintarPuntos() {
         mapa.getOverlays().removeAll(puntos);
         puntos.clear();
         fichaMapa.setVisibility(View.GONE);
-        int tamano = Math.round(TAMANO_PUNTO_DP * getResources().getDisplayMetrics().density);
-        for (MedicionMapa m : mediciones) {
+        float densidad = getResources().getDisplayMetrics().density;
+        int tamano = Math.round(TAMANO_PUNTO_DP * densidad);
+        int tamanoEstacion = Math.round(TAMANO_ESTACION_DP * densidad);
+        int bordeEstacion = ContextCompat.getColor(this, R.color.texto_principal);
+        List<MedicionMapa> visibles = capas.filtrar(mediciones);
+        for (MedicionMapa m : visibles) {
             Marker punto = new Marker(mapa);
             punto.setPosition(new GeoPoint(m.latitud, m.longitud));
             punto.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
-            punto.setIcon(circulo(colorNivel(escala.nivel(m.valor)), tamano));
+            int color = colorNivel(escala.nivel(m.valor));
+            punto.setIcon(m.esOficial() ? cuadrado(color, bordeEstacion, tamanoEstacion) : circulo(color, tamano));
             punto.setOnMarkerClickListener((marcador, vistaMapa) -> {
                 mostrarFicha(m);                        // la ficha es nuestra, no la burbuja de osmdroid
                 return true;
@@ -430,12 +461,38 @@ public class MapaActivity extends AppCompatActivity {
 
         if (mediciones.isEmpty()) {
             avisoMapa.setText(escala.esContaminante()
-                    ? getString(R.string.mapa_sin_datos, escala == EscalaMapa.OZONO ? "ozono" : escala.nombre)
+                    ? getString(R.string.mapa_sin_datos, escala == EscalaMapa.OZONO ? "ozono" : escala.nombre, periodo.enFrase)
                     : getString(R.string.mapa_sin_temperatura));
+            avisoMapa.setVisibility(View.VISIBLE);
+        } else if (visibles.isEmpty()) {
+            avisoMapa.setText(R.string.mapa_capas_ocultas);
             avisoMapa.setVisibility(View.VISIBLE);
         } else {
             avisoMapa.setVisibility(View.GONE);
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // alCambiarCapasDePuntos() / pintarChipsCapas() -->
+    // What it does: the two buttons under the map show or hide the citizen
+    //               sensors and the official stations. The shown one is
+    //               violet; the hidden one, white with a violet border.
+    // -----------------------------------------------------------------------
+    private void alCambiarCapasDePuntos() {
+        pintarChipsCapas();
+        pintarPuntos();
+        actualizarZona();
+    }
+
+    private void pintarChipsCapas() {
+        pintarChip(chipCiudadanos, capas.ciudadanos());
+        pintarChip(chipOficiales, capas.oficiales());
+    }
+
+    private void pintarChip(TextView chip, boolean activo) {
+        chip.setBackgroundResource(activo ? R.drawable.fondo_chip_mapa_activo : R.drawable.fondo_chip_mapa);
+        chip.setTextColor(ContextCompat.getColor(this, activo ? R.color.blanco : R.color.violeta));
+        chip.setSelected(activo);
     }
 
     // -----------------------------------------------------------------------
@@ -448,7 +505,10 @@ public class MapaActivity extends AppCompatActivity {
         int nivel = escala.nivel(m.valor);
         valorFicha.setText(getString(R.string.mapa_ficha_valor, escala.enTexto(m.valor), getString(nombreNivel(nivel))));
         valorFicha.setTextColor(ContextCompat.getColor(this, R.color.texto_principal));
-        fechaFicha.setText(m.fechaEnTexto(ZoneId.systemDefault()));
+        fechaFicha.setText(periodo.media && m.mediciones > 0
+                ? getResources().getQuantityString(R.plurals.mapa_ficha_media, m.mediciones,
+                        periodo.enFicha, m.mediciones, m.fechaEnTexto(ZoneId.systemDefault()))
+                : m.fechaEnTexto(ZoneId.systemDefault()));
         String origen = getString(m.esOficial() ? R.string.mapa_ficha_oficial : R.string.mapa_ficha_ciudadano);
         origenFicha.setText(m.municipio.isEmpty() ? origen : getString(R.string.mapa_ficha_origen, origen, m.municipio));
         fichaMapa.setVisibility(View.VISIBLE);
@@ -466,6 +526,33 @@ public class MapaActivity extends AppCompatActivity {
         }
         menu.setOnMenuItemClickListener(opcion -> {
             cambiarEscala(CONTAMINANTES[opcion.getItemId()]);
+            return true;
+        });
+        menu.show();
+    }
+
+    // -----------------------------------------------------------------------
+    // vista: View --> elegirPeriodo() -->
+    // What it does: Ahora, 24 h, 3 días, 7 días or 1 mes. The points and the
+    //               coloured zone are asked again: the newest measurement
+    //               (Ahora) or the mean of each sensor in the period.
+    // -----------------------------------------------------------------------
+    private void elegirPeriodo(View vista) {
+        PopupMenu menu = new PopupMenu(this, vista);
+        PeriodoMapa[] periodos = PeriodoMapa.values();
+        for (int i = 0; i < periodos.length; i++) {
+            menu.getMenu().add(0, i, i, periodos[i].nombre);
+        }
+        menu.setOnMenuItemClickListener(opcion -> {
+            PeriodoMapa nuevo = periodos[opcion.getItemId()];
+            if (nuevo != periodo) {
+                periodo = nuevo;
+                pintarSelector();
+                capa.cambiar(MapaInterpolado.vacio());
+                avisoMapa.setVisibility(View.GONE);
+                actualizarZona();
+                cargarMediciones();
+            }
             return true;
         });
         menu.show();
@@ -507,6 +594,7 @@ public class MapaActivity extends AppCompatActivity {
         ImageViewCompat.setImageTintList(flechaChip, ColorStateList.valueOf(contaminante ? blanco : violeta));
         chipTemperatura.setBackgroundResource(contaminante ? R.drawable.fondo_chip_mapa : R.drawable.fondo_chip_mapa_activo);
         chipTemperatura.setTextColor(contaminante ? violeta : blanco);
+        chipPeriodo.setText(getString(R.string.mapa_periodo_chip, periodo.nombre));
     }
 
     // -----------------------------------------------------------------------
@@ -530,7 +618,8 @@ public class MapaActivity extends AppCompatActivity {
     // -----------------------------------------------------------------------
     private void actualizarZona() {
         actualizadoZona.setVisibility(View.GONE);
-        tituloZona.setText(R.string.mapa_zona_titulo_sin_nombre);
+        tituloZona.setText(periodo.media ? getString(R.string.mapa_zona_titulo_media, periodo.enFicha)
+                : getString(R.string.mapa_zona_titulo_sin_nombre));
         if (!tieneUbicacion()) {
             valorZona.setText(R.string.mapa_zona_sin_ubicacion);
             return;
@@ -540,14 +629,16 @@ public class MapaActivity extends AppCompatActivity {
             valorZona.setText(R.string.mapa_zona_cargando);
             return;
         }
-        MedicionMapa cercana = MedicionMapa.masCercana(mediciones, yo.getLatitude(), yo.getLongitude(), RADIO_ZONA_M);
+        MedicionMapa cercana = MedicionMapa.masCercana(capas.filtrar(mediciones), yo.getLatitude(), yo.getLongitude(), RADIO_ZONA_M);
         if (cercana == null) {
             valorZona.setText(escala.esContaminante() || !mediciones.isEmpty()
                     ? getString(R.string.mapa_zona_lejos) : getString(R.string.mapa_sin_temperatura));
             return;
         }
         if (!cercana.municipio.isEmpty()) {
-            tituloZona.setText(getString(R.string.mapa_zona_titulo, cercana.municipio));
+            tituloZona.setText(periodo.media
+                    ? getString(R.string.mapa_zona_titulo_media_lugar, periodo.enFicha, cercana.municipio)
+                    : getString(R.string.mapa_zona_titulo, cercana.municipio));
         }
         valorZona.setText(getString(R.string.mapa_zona_valor, escala.nombre, escala.enTexto(cercana.valor),
                 getString(nombreNivel(escala.nivel(cercana.valor)))));
@@ -644,6 +735,24 @@ public class MapaActivity extends AppCompatActivity {
         punto.setShape(GradientDrawable.OVAL);
         punto.setColor(color);
         punto.setStroke(Math.max(2, tamano / 7), Color.WHITE);
+        punto.setSize(tamano, tamano);
+        punto.setBounds(0, 0, tamano, tamano);
+        return punto;
+    }
+
+    // -----------------------------------------------------------------------
+    // color: Z, borde: Z, tamano: Z --> cuadrado() --x
+    // GradientDrawable <--
+    // What it does: the point of an official station: a square with rounded
+    //               corners and a dark border, so it is not confused with a
+    //               citizen sensor (T033).
+    // -----------------------------------------------------------------------
+    private static GradientDrawable cuadrado(int color, int borde, int tamano) {
+        GradientDrawable punto = new GradientDrawable();
+        punto.setShape(GradientDrawable.RECTANGLE);
+        punto.setCornerRadius(tamano / 5f);
+        punto.setColor(color);
+        punto.setStroke(Math.max(2, tamano / 8), borde);
         punto.setSize(tamano, tamano);
         punto.setBounds(0, 0, tamano, tamano);
         return punto;

@@ -7,6 +7,8 @@
 //              T015: con cuenta o sin cuenta (ModoMapa).
 //              T014: capa interpolada (MapaInterpolado y
 //              LogicaFakeMapa.notificarInterpolado()).
+//              T033: capas de sensores ciudadanos y estaciones oficiales
+//              (CapasMapa). Periodo del mapa (PeriodoMapa).
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       05/12/2026
 // ---------------------------------------------------------------------------
@@ -398,5 +400,107 @@ public class MapaTest {
         LogicaFakeMapa.notificarInterpolado(EscalaMapa.OZONO, 503, "", r2);
         assertEquals("error", r2.llamado);
         assertTrue(r2.mensaje.contains("503"));
+    }
+    // ---------------------------------------------------------------------
+    // T033 · Capas «Sensores ciudadanos» y «Estaciones oficiales» (CapasMapa)
+    // ---------------------------------------------------------------------
+
+    @Test
+    public void capas_alAbrirSeVenLasDos() {
+        CapasMapa capas = new CapasMapa();
+        List<MedicionMapa> lista = MedicionMapa.listaDesdeJSON(DOS_MEDICIONES);
+        assertTrue(capas.ciudadanos());
+        assertTrue(capas.oficiales());
+        assertEquals(2, capas.filtrar(lista).size());
+    }
+
+    @Test
+    public void capas_ocultarLasOficiales_soloCiudadanos() {
+        CapasMapa capas = new CapasMapa();
+        capas.cambiarOficiales();
+        List<MedicionMapa> visibles = capas.filtrar(MedicionMapa.listaDesdeJSON(DOS_MEDICIONES));
+        assertEquals(1, visibles.size());
+        assertFalse(visibles.get(0).esOficial());
+    }
+
+    @Test
+    public void capas_ocultarLosCiudadanos_soloOficiales() {
+        CapasMapa capas = new CapasMapa();
+        capas.cambiarCiudadanos();
+        List<MedicionMapa> visibles = capas.filtrar(MedicionMapa.listaDesdeJSON(DOS_MEDICIONES));
+        assertEquals(1, visibles.size());
+        assertTrue(visibles.get(0).esOficial());
+    }
+
+    @Test
+    public void capas_lasDosOcultas_nadaYVolverAMostrar() {
+        CapasMapa capas = new CapasMapa();
+        capas.cambiarCiudadanos();
+        capas.cambiarOficiales();
+        List<MedicionMapa> lista = MedicionMapa.listaDesdeJSON(DOS_MEDICIONES);
+        assertTrue(capas.filtrar(lista).isEmpty());
+        capas.cambiarCiudadanos();
+        assertEquals(1, capas.filtrar(lista).size());
+    }
+
+    @Test
+    public void estacionOficial_leidaDelServidor() {
+        List<MedicionMapa> lista = MedicionMapa.listaDesdeJSON(
+                "[{\"id\":-12,\"lat\":38.96797739,\"lon\":-0.19109882,\"valor\":22,\"unidad\":\"µg/m³\","
+                + "\"tipo\":\"oficial\",\"fecha\":\"2026-12-05T22:00:00.000Z\",\"municipio\":\"Gandia\"}]");
+        assertEquals(1, lista.size());
+        MedicionMapa m = lista.get(0);
+        assertTrue(m.esOficial());
+        assertEquals(-12, m.id);
+        assertEquals("Gandia", m.municipio);
+    }
+    // ---------------------------------------------------------------------
+    // Periodo del mapa: Ahora (última) y medias de 24 h, 3 días, 7 días, 1 mes (PeriodoMapa)
+    // ---------------------------------------------------------------------
+
+    @Test
+    public void periodo_porDefectoAhoraConLaUltimaMedicion() {
+        assertSame(PeriodoMapa.AHORA, PeriodoMapa.porDefecto());
+        assertEquals(24, PeriodoMapa.AHORA.horas);
+        assertFalse(PeriodoMapa.AHORA.media);
+        assertEquals("ultima", PeriodoMapa.AHORA.calculo());
+    }
+
+    @Test
+    public void periodo_losDemasSonMediasDentroDeLoQueAceptaElServidor() {
+        assertEquals(5, PeriodoMapa.values().length);
+        assertEquals(720, PeriodoMapa.MES.horas);
+        for (PeriodoMapa p : PeriodoMapa.values()) {
+            assertTrue(p.name(), p.horas >= 1 && p.horas <= 720);
+            assertFalse(p.nombre.isEmpty());
+            assertFalse(p.enFrase.isEmpty());
+            if (p != PeriodoMapa.AHORA) {
+                assertTrue(p.name(), p.media);
+                assertEquals("media", p.calculo());
+                assertFalse(p.enFicha.isEmpty());
+            }
+        }
+        assertEquals(24, PeriodoMapa.HORAS_24.horas);
+        assertEquals("el último mes", PeriodoMapa.MES.enFrase);
+    }
+
+    @Test
+    public void periodo_seEnviaEnLasPeticiones() {
+        assertTrue(LogicaFakeMapa.url(EscalaMapa.OZONO, PeriodoMapa.AHORA).endsWith("/mediciones?contaminante=O3&horas=24"));
+        assertTrue(LogicaFakeMapa.url(EscalaMapa.OZONO, PeriodoMapa.DIAS_7).endsWith("&horas=168&calculo=media"));
+        MapaInterpolado.Zona z = new MapaInterpolado.Zona(38.99, 39.01, -0.18, -0.15);
+        assertTrue(LogicaFakeMapa.urlInterpolado(EscalaMapa.OZONO, z, PeriodoMapa.MES).endsWith("&horas=720&calculo=media"));
+        assertTrue(LogicaFakeMapa.urlInterpolado(EscalaMapa.OZONO, z, PeriodoMapa.AHORA).endsWith("&horas=24"));
+    }
+
+    @Test
+    public void media_leeCuantasMedicionesSon() {
+        List<MedicionMapa> lista = MedicionMapa.listaDesdeJSON(
+                "[{\"id\":5,\"lat\":38.99,\"lon\":-0.16,\"valor\":100,\"unidad\":\"µg/m³\",\"tipo\":\"ciudadano\","
+                + "\"fecha\":\"2026-12-08T10:00:00.000Z\",\"municipio\":\"Gandia\",\"mediciones\":128},"
+                + "{\"id\":6,\"lat\":38.99,\"lon\":-0.16,\"valor\":90,\"unidad\":\"µg/m³\",\"tipo\":\"ciudadano\","
+                + "\"fecha\":\"2026-12-08T10:00:00.000Z\",\"municipio\":\"Gandia\"}]");
+        assertEquals(128, lista.get(0).mediciones);
+        assertEquals(0, lista.get(1).mediciones);                       // la última medición no la trae
     }
 }

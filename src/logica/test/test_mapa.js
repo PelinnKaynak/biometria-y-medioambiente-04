@@ -185,6 +185,47 @@ describe('Mapa con la base de datos (T009)', function () {
         assert.strictEqual((await logica.mapa.ultimasMediciones('O3', 48, AHORA)).length, 1);
     });
 
+    it('con calculo "media" da la media de cada sensor en el periodo y cuántas mediciones son', async function () {
+        const s1 = await crearSensor();
+        const s2 = await crearSensor();
+        await medir(s1, 0, 80, 3 * 24 * 60);     // hace 3 días
+        await medir(s1, 0, 100, 25 * 60);        // hace 25 horas
+        await medir(s1, 0, 120, 5);              // la última
+        await medir(s2, 200, 60, 10 * 24 * 60);  // hace 10 días: fuera de 7 días
+        const semana = await logica.mapa.ultimasMediciones('O3', 168, AHORA, 'media');
+        assert.strictEqual(semana.length, 1);
+        assert.strictEqual(semana[0].valor, 100);                 // (80 + 100 + 120) / 3
+        assert.strictEqual(semana[0].mediciones, 3);
+        assert.strictEqual(semana[0].fecha, new Date(AHORA.getTime() - 5 * 60000).toISOString());
+        assert.strictEqual(semana[0].tipo, 'ciudadano');
+        const mes = await logica.mapa.ultimasMediciones('O3', 720, AHORA, 'media');
+        assert.strictEqual(mes.length, 2);
+        const dia = await logica.mapa.ultimasMediciones('O3', 24, AHORA, 'media');
+        assert.strictEqual(dia[0].valor, 120);                    // solo la de hace 5 min
+        const ultima = await logica.mapa.ultimasMediciones('O3', 168, AHORA);
+        assert.strictEqual(ultima[0].valor, 120);
+        assert.ok(!('mediciones' in ultima[0]));
+    });
+
+    it('el mapa interpolado con calculo "media" usa la media de cada sensor', async function () {
+        const s1 = await crearSensor();
+        await medir(s1, 0, 50, 2 * 24 * 60);
+        await medir(s1, 0, 150, 5);
+        const zona = { latMin: '38.96', latMax: '38.98', lngMin: '-0.19', lngMax: '-0.17' };
+        const conMedia = await logica.mapa.interpolado({ ...zona, horas: '168', calculo: 'media' }, AHORA);
+        const cerca = conMedia.celdas.reduce((a, c) => (Math.abs(c.lat - GANDIA.latitud) + Math.abs(c.lon - GANDIA.longitud)
+            < Math.abs(a.lat - GANDIA.latitud) + Math.abs(a.lon - GANDIA.longitud) ? c : a));
+        assert.ok(Math.abs(cerca.valor - 100) < 0.01, JSON.stringify(cerca));
+    });
+
+    it('acepta hasta 720 horas (un mes) y un calculo desconocido da error', async function () {
+        assert.deepStrictEqual(await logica.mapa.ultimasMediciones('O3', 720, AHORA), []);
+        await assert.rejects(logica.mapa.ultimasMediciones('O3', 721, AHORA),
+            (e) => e.codigo === 'DATOS_NO_VALIDOS' && e.campos.includes('horas'));
+        await assert.rejects(logica.mapa.ultimasMediciones('O3', 24, AHORA, 'suma'),
+            (e) => e.codigo === 'DATOS_NO_VALIDOS' && e.campos.includes('calculo'));
+    });
+
     it('un contaminante sin mediciones da una lista vacía; uno desconocido, error', async function () {
         assert.deepStrictEqual(await logica.mapa.ultimasMediciones('NO2', undefined, AHORA), []);
         await assert.rejects(logica.mapa.ultimasMediciones('XYZ', undefined, AHORA),

@@ -53,6 +53,7 @@ async function vaciarTablas(conexion) {
     await conexion.query('DELETE FROM Lugares');
     await conexion.query('DELETE FROM Incidencias');
     await conexion.query('DELETE FROM Mediciones');
+    await conexion.query('DELETE FROM MedicionesOficiales');
     await conexion.query('DELETE FROM Sensores');
     await conexion.query('DELETE FROM Contaminantes');
     await conexion.query('DELETE FROM Usuarios');

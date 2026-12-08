@@ -12,8 +12,13 @@
 //              interpolación (Lugares.js, Alertas.js).
 //              Las respuestas son públicas: nunca llevan el usuario, el
 //              correo ni el número de serie del sensor.
-//              Usa las tablas Mediciones y Contaminantes. Diseño en
-//              doc/logica_design.md. Tarea T009 · H007, H008, H010, H014, H022.
+//              El mapa de puntos lleva también la última medición de cada
+//              estación oficial de la GVA (tipo "oficial", T033,
+//              EstacionesOficiales.js). La interpolación solo usa los
+//              sensores ciudadanos.
+//              Usa las tablas Mediciones, Contaminantes y MedicionesOficiales.
+//              Diseño en doc/logica_design.md.
+//              Tarea T009, T033 · H007, H008, H010, H014, H022.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       03/12/2026
 // Copyright:   (c) 2026 Equipo 04 - Proyecto Biometría y Medio Ambiente, EPSG-UPV
@@ -29,7 +34,8 @@ const MIN_LECTURAS_SUAVIZADO = 3;               // con menos, la mediana no quit
 const DISTANCIA_SUAVIZADO_M = 50;                // si el sensor se ha movido más, no se mezclan
 const TAMANO_CELDA_M = 10;
 const HORAS_POR_DEFECTO = 24;
-const HORAS_MAXIMAS = 168;                       // una semana
+const HORAS_MAXIMAS = 720;                       // un mes (30 días)
+const CALCULOS = ['ultima', 'media'];            // la última medición o la media del periodo
 const LADO_MAXIMO_GRADOS = 0.5;                  // zona de unos 50 km como mucho
 const METROS_POR_GRADO = 111320;
 const RADIO_TIERRA_M = 6371008.8;
@@ -264,19 +270,72 @@ class Mapa {
     }
 
     // -----------------------------------------------------------------------
-    // contaminante: Texto, horas: N | undefined --> validarConsulta() --> { codigo, horas }
+    // contaminante: Texto, horas: N | undefined, calculo: Texto | undefined
+    //     --> validarConsulta() --> { codigo, horas, calculo }
     // What it does: checks the pollutant code (O3, NO2, SO2, CO, PM10, PM2.5;
-    //               O3 if missing) and the hours (1..168; 24 if missing).
+    //               O3 if missing), the hours (1..720; 24 if missing) and the
+    //               calculation («ultima» if missing, or «media»).
     //               Throws DATOS_NO_VALIDOS with the wrong fields.
     // -----------------------------------------------------------------------
-    validarConsulta(contaminante, horas) {
+    validarConsulta(contaminante, horas, calculo) {
         const campos = [];
         const codigo = contaminante === undefined ? 'O3' : String(contaminante).trim().toUpperCase();
         if (!CONTAMINANTES[codigo]) campos.push('contaminante');
         const horasValidas = horas === undefined ? HORAS_POR_DEFECTO : Number(horas);
         if (!Number.isInteger(horasValidas) || horasValidas < 1 || horasValidas > HORAS_MAXIMAS) campos.push('horas');
+        const calculoValido = calculo === undefined ? 'ultima' : String(calculo).trim().toLowerCase();
+        if (!CALCULOS.includes(calculoValido)) campos.push('calculo');
         if (campos.length > 0) throw this.error('DATOS_NO_VALIDOS', 'Consulta del mapa no válida', campos);
-        return { codigo, horas: horasValidas };
+        return { codigo, horas: horasValidas, calculo: calculoValido };
+    }
+
+    // -----------------------------------------------------------------------
+    // codigo: Texto, horas: N, ahora: Date --> mediasPorSensor() --> { unidad, medias: [ Media ] }
+    // Media = { idMedicion, valor, latitud, longitud, fecha: Date, mediciones: N }
+    //
+    // What it does: for every sensor with measurements of that pollutant in
+    //               the last hours, the mean of all of them, how many there
+    //               are and the place and date of the newest one (a sensor is
+    //               carried around; it is drawn where it measured last).
+    //               Newest first.
+    // -----------------------------------------------------------------------
+    async mediasPorSensor(codigo, horas, ahora) {
+        const nombres = CONTAMINANTES[codigo];
+        const [contaminantes] = await this.conexion.query(
+            'SELECT idContaminante, unidad FROM Contaminantes WHERE UPPER(nombre) IN (?)', [nombres]);
+        if (contaminantes.length === 0) return { unidad: codigo === 'CO' ? 'mg/m³' : 'µg/m³', medias: [] };
+
+        const ids = contaminantes.map((c) => c.idContaminante);
+        const desde = new Date(ahora.getTime() - horas * 3600 * 1000);
+        const [filas] = await this.conexion.query(
+            `SELECT a.idSensor, a.media, a.total, MAX(m.idMedicion) AS idMedicion, m.fechaHora,
+                    ST_Y(m.ubicacion) AS latitud, ST_X(m.ubicacion) AS longitud
+               FROM (SELECT idSensor, AVG(valorMedicion) AS media, COUNT(*) AS total, MAX(fechaHora) AS ultima
+                       FROM Mediciones
+                      WHERE idContaminante IN (?) AND fechaHora >= ? AND fechaHora <= ?
+                      GROUP BY idSensor) a
+               JOIN Mediciones m
+                 ON m.idSensor = a.idSensor AND m.fechaHora = a.ultima AND m.idContaminante IN (?)
+              GROUP BY a.idSensor, a.media, a.total, m.fechaHora, latitud, longitud
+              ORDER BY m.fechaHora DESC, a.idSensor`,
+            [ids, desde, ahora, ids]);
+
+        const vistos = new Set();
+        const medias = [];
+        for (const f of filas) {
+            const idSensor = Number(f.idSensor);
+            if (vistos.has(idSensor)) continue;       // dos mediciones a la misma hora: una sola
+            vistos.add(idSensor);
+            medias.push({
+                idMedicion: Number(f.idMedicion),
+                valor: redondear(Number(f.media), 2),
+                latitud: Number(f.latitud),
+                longitud: Number(f.longitud),
+                fecha: new Date(f.fechaHora),
+                mediciones: Number(f.total)
+            });
+        }
+        return { unidad: contaminantes[0].unidad, medias };
     }
 
     // -----------------------------------------------------------------------
@@ -324,16 +383,29 @@ class Mapa {
     }
 
     // -----------------------------------------------------------------------
-    // contaminante: Texto, horas: N, ahora: Date --> ultimasMediciones() --> [ MedicionMapa ]
-    // MedicionMapa = { id, lat, lon, valor, unidad, tipo: "ciudadano", fecha: ISO, municipio }
+    // contaminante: Texto, horas: N, ahora: Date, calculo: Texto
+    //     --> ultimasMediciones() --> [ MedicionMapa ]
+    // MedicionMapa = { id, lat, lon, valor, unidad, tipo: "ciudadano", fecha: ISO, municipio,
+    //                  mediciones?: N }
+    //
+    // With calculo = "media" (selector of the period of the app, T013):
+    //               valor is the mean of each sensor (and of each station) in
+    //               the period, fecha its newest measurement and mediciones
+    //               how many there are.
     //
     // What it does: the newest measurement of each sensor (GET /mediciones).
     //               id is the measurement's, never the sensor's or the user's.
+    //               After them, the newest one of each official station of
+    //               the GVA (tipo "oficial", T033), which are published once
+    //               a day, so they look back at least 72 hours (or «horas» if
+    //               it is more).
     // -----------------------------------------------------------------------
-    async ultimasMediciones(contaminante, horas, ahora = new Date()) {
-        const consulta = this.validarConsulta(contaminante, horas);
+    async ultimasMediciones(contaminante, horas, ahora = new Date(), calculo = undefined) {
+        const consulta = this.validarConsulta(contaminante, horas, calculo);
+        if (consulta.calculo === 'media') return this.medias(consulta, ahora);
         const { unidad, porSensor } = await this.lecturasRecientes(consulta.codigo, consulta.horas, ahora);
-        return [...porSensor.values()]
+        const oficiales = await this.logica.estacionesOficiales.ultimas(consulta.codigo, ahora, consulta.horas);
+        const ciudadanas = [...porSensor.values()]
             .map((lecturas) => lecturas[0])
             .sort((a, b) => b.fecha - a.fecha)
             .map((l) => ({
@@ -346,22 +418,48 @@ class Mapa {
                 fecha: l.fecha.toISOString(),
                 municipio: municipioCercano(l.latitud, l.longitud)
             }));
+        return ciudadanas.concat(oficiales);
+    }
+
+    // consulta: { codigo, horas }, ahora: Date --> medias() --> [ MedicionMapa ]   (con mediciones)
+    async medias(consulta, ahora) {
+        const { unidad, medias } = await this.mediasPorSensor(consulta.codigo, consulta.horas, ahora);
+        const oficiales = await this.logica.estacionesOficiales.medias(consulta.codigo, ahora, consulta.horas);
+        const ciudadanas = medias.map((m) => ({
+            id: m.idMedicion,
+            lat: m.latitud,
+            lon: m.longitud,
+            valor: m.valor,
+            unidad,
+            tipo: 'ciudadano',
+            fecha: m.fecha.toISOString(),
+            municipio: municipioCercano(m.latitud, m.longitud),
+            mediciones: m.mediciones
+        }));
+        return ciudadanas.concat(oficiales);
     }
 
     // -----------------------------------------------------------------------
-    // contaminante: Texto, horas: N, ahora: Date --> puntosProcesados() --> { unidad, puntos: [ Punto ] }
+    // contaminante: Texto, horas: N, ahora: Date, calculo: Texto
+    //     --> puntosProcesados() --> { unidad, puntos: [ Punto ] }
     // What it does: the measurements ready to interpolate: smoothed by sensor
-    //               and with the sensors that are very close combined.
+    //               and with the sensors that are very close combined. With
+    //               calculo = "media", the mean of each sensor in the period
+    //               instead of the smoothed newest value.
     // -----------------------------------------------------------------------
-    async puntosProcesados(contaminante, horas, ahora = new Date()) {
-        const consulta = this.validarConsulta(contaminante, horas);
+    async puntosProcesados(contaminante, horas, ahora = new Date(), calculo = undefined) {
+        const consulta = this.validarConsulta(contaminante, horas, calculo);
+        if (consulta.calculo === 'media') {
+            const { unidad, medias } = await this.mediasPorSensor(consulta.codigo, consulta.horas, ahora);
+            return { unidad, puntos: combinarCercanos(medias) };
+        }
         const { unidad, porSensor } = await this.lecturasRecientes(consulta.codigo, consulta.horas, ahora);
         const suavizados = [...porSensor.values()].map(suavizarSensor).filter(Boolean);
         return { unidad, puntos: combinarCercanos(suavizados) };
     }
 
     // -----------------------------------------------------------------------
-    // consulta: { contaminante?, horas?, latMin, latMax, lngMin, lngMax }, ahora: Date
+    // consulta: { contaminante?, horas?, calculo?, latMin, latMax, lngMin, lngMax }, ahora: Date
     //     --> interpolado() --> MapaInterpolado
     // MapaInterpolado = { contaminante, unidad, radioM, tamanoCeldaM, celdas: [ Celda ] }
     //
@@ -370,9 +468,9 @@ class Mapa {
     //               50 m from every measurement are not in the answer.
     // -----------------------------------------------------------------------
     async interpolado(consulta = {}, ahora = new Date()) {
-        const { codigo, horas } = this.validarConsulta(consulta.contaminante, consulta.horas);
+        const { codigo, horas, calculo } = this.validarConsulta(consulta.contaminante, consulta.horas, consulta.calculo);
         const zona = this.validarZona(consulta);
-        const { unidad, puntos } = await this.puntosProcesados(codigo, horas, ahora);
+        const { unidad, puntos } = await this.puntosProcesados(codigo, horas, ahora, calculo);
         return {
             contaminante: codigo,
             unidad,

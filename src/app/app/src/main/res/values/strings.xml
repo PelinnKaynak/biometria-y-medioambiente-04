@@ -182,7 +182,16 @@
     <string name="mapa_elegir_contaminante">Elegir el contaminante del mapa</string>
     <string name="mapa_descripcion">Mapa con las mediciones de los sensores</string>
     <string name="mapa_mi_ubicacion">Centrar el mapa en mi ubicación</string>
-    <string name="mapa_sin_datos">No hay mediciones de %1$s en las últimas 24 horas.</string>
+    <string name="mapa_sin_datos">No hay mediciones de %1$s en %2$s.</string>
+    <string name="mapa_elegir_periodo">Elegir de cuántas horas atrás son las mediciones del mapa</string>
+    <string name="mapa_periodo_chip">%1$s ▾</string>
+    <string name="mapa_periodo_por_defecto">Ahora ▾</string>
+    <plurals name="mapa_ficha_media">
+        <item quantity="one">Media de %1$s · %2$d medición · última %3$s</item>
+        <item quantity="other">Media de %1$s · %2$d mediciones · última %3$s</item>
+    </plurals>
+    <string name="mapa_zona_titulo_media">Tu zona · media de %1$s</string>
+    <string name="mapa_zona_titulo_media_lugar">Tu zona · media de %1$s · %2$s</string>
     <string name="mapa_sin_temperatura">Todavía no hay mediciones de temperatura de los sensores.</string>
     <string name="mapa_sin_ubicacion_mapa">No se sabe dónde estás. Activa la ubicación del móvil.</string>
     <string name="mapa_ficha_valor">%1$s · %2$s</string>
@@ -200,6 +209,10 @@
     <string name="mapa_temperatura_templada">Templado</string>
     <string name="mapa_temperatura_calor">Calor</string>
     <string name="mapa_temperatura_mucho_calor">Mucho calor</string>
+    <!-- Capas de puntos del mapa: sensores y estaciones oficiales de la GVA (T033) -->
+    <string name="mapa_capa_ciudadanos">● Sensores ciudadanos</string>
+    <string name="mapa_capa_oficiales">■ Estaciones oficiales</string>
+    <string name="mapa_capas_ocultas">Has ocultado los sensores y las estaciones. Actívalos con los botones de debajo del mapa.</string>
     <!-- Capa interpolada del mapa (T014) -->
     <string name="mapa_mostrar_capa">Mostrar la capa interpolada</string>
     <string name="mapa_ocultar_capa">Ocultar la capa interpolada</string>

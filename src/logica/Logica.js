@@ -31,6 +31,7 @@ const { Mediciones } = require('./Mediciones');
 const { Nodos } = require('./Nodos');
 const { Lugares } = require('./Lugares');
 const { Mapa } = require('./Mapa');
+const { EstacionesOficiales } = require('./EstacionesOficiales');
 const { Usuarios } = require('./Usuarios');
 const { Huellas } = require('./Huellas');
 const MiCuenta = require('./MiCuenta');
@@ -137,6 +138,7 @@ class Logica {
         this.nodos = new Nodos(this);                 // T021: logica.nodos.buscar(…), …
         this.lugares = new Lugares(this);             // T046: CRUD y exposición interpolada.
         this.mapa = new Mapa(this);                   // T009: mapa de puntos e interpolado.
+        this.estacionesOficiales = new EstacionesOficiales(this);   // T033: datos de la GVA.
         this.usuarios = new Usuarios(this);           // T027: gestión de cuentas del panel.
         this.huellas = new Huellas(this);             // T023: entrar con la huella del móvil.
     }
