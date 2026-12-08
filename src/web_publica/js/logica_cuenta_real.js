@@ -8,7 +8,7 @@
 //   POST /actualizarDatos   editar nombre, apellidos y correo
 // La vinculación del sensor (T045) usa las rutas de T005:
 //   POST /solicitarVinculacion   solicita el vínculo y envía el correo
-// Propuestas para T024 (todavía no están en el servidor):
+// Resumen y exposición de T024:
 //   GET  /miCuenta                     resumen, lugares y últimas mediciones
 //   GET  /miExposicion?periodo=mes     medias diarias de ozono
 //   GET  /estadoVinculacion            estado de la vinculación del sensor (T005)
@@ -16,8 +16,8 @@
 // Avisos de la campana (T028):
 //   GET  /avisos                 ya existe (T020); cada aviso traerá «leido» con la T012
 //   POST /marcarAvisosLeidos     propuesta para la T012: { ids: [ N ] } --> 204
-// Mientras T024 no exista, el servidor responde 404 y la
-// página muestra que todavía no hay datos del sensor.
+// Historial de aportaciones (T029):
+//   GET  /misDatos?desde=<epoch-ms>&hasta=<epoch-ms> mediciones del portador
 // ------------------------------------------------------------
 
 const sesionCuenta = typeof module !== "undefined" ? require("./logica_cuenta_fake") : window;
@@ -107,14 +107,48 @@ class LogicaCuentaReal {
     // --------------------------------------------------------
     // obtenerResumen() --> r: ResultadoResumen <--
     //
-    // GET /miCuenta (T024)  200 Resumen · 404 todavía sin datos
+    // GET /miCuenta (T024)  200 Resumen · 404 sin sensor o sin mediciones
     // --------------------------------------------------------
     async obtenerResumen() {
         const respuesta = await this.pedir("/miCuenta");
         if (respuesta === null) return { correcto: false, resumen: null, error: "No se puede conectar con el servidor" };
         if (respuesta.status === 404) return { correcto: true, resumen: null, error: "" };
+        if (respuesta.status === 401) {
+            return { correcto: false, resumen: null, error: "Tu sesión ha caducado", sinSesion: true };
+        }
         if (!respuesta.ok) return { correcto: false, resumen: null, error: "No se han podido cargar tus datos" };
         return { correcto: true, resumen: await respuesta.json(), error: "" };
+    }
+
+    // --------------------------------------------------------
+    // desde: Fecha, hasta: Fecha --> obtenerMedicionesPeriodo()
+    // --> r: ResultadoMediciones <--
+    //
+    // GET /misDatos?desde=<epoch-ms>&hasta=<epoch-ms>
+    //   200 [ Medicion ] del usuario autenticado · 400 · 401 · 404 sin sensor
+    // --------------------------------------------------------
+    async obtenerMedicionesPeriodo(desde, hasta) {
+        const consulta = new URLSearchParams({
+            desde: String(desde.getTime()),
+            hasta: String(hasta.getTime())
+        });
+        const respuesta = await this.pedir("/misDatos?" + consulta.toString());
+        if (respuesta === null) {
+            return { correcto: false, mediciones: [], error: "No se puede conectar con el servidor" };
+        }
+        if (respuesta.status === 401) {
+            return { correcto: false, mediciones: [], error: "Tu sesión ha caducado", sinSesion: true };
+        }
+        if (respuesta.status === 404) {
+            return { correcto: true, mediciones: [], error: "", sinSensor: true };
+        }
+        if (respuesta.status === 400) {
+            return { correcto: false, mediciones: [], error: "El periodo seleccionado no es válido" };
+        }
+        if (!respuesta.ok) {
+            return { correcto: false, mediciones: [], error: "No se han podido cargar las mediciones" };
+        }
+        return { correcto: true, mediciones: await respuesta.json(), error: "" };
     }
 
     // --------------------------------------------------------

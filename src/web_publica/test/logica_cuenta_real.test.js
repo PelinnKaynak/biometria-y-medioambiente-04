@@ -48,11 +48,17 @@ test("obtenerPerfil() sin sesión guardada no llama al servidor", async () => {
     expect(r.sinSesion).toBe(true);
 });
 
-test("obtenerResumen() con 404 (T024 sin hacer) devuelve resumen vacío", async () => {
+test("obtenerResumen() con 404 sin sensor o mediciones devuelve resumen vacío", async () => {
     fetch.mockReturnValue(respuestaFalsa(404, { error: "Ruta no encontrada" }));
     const r = await new LogicaCuentaReal("").obtenerResumen();
     expect(fetch.mock.calls[0][0]).toBe("/miCuenta");
     expect(r).toEqual({ correcto: true, resumen: null, error: "" });
+});
+
+test("obtenerResumen() con 401 indica que la sesión ha caducado", async () => {
+    fetch.mockReturnValue(respuestaFalsa(401, {}));
+    const r = await new LogicaCuentaReal("").obtenerResumen();
+    expect(r).toMatchObject({ correcto: false, sinSesion: true });
 });
 
 test("obtenerExposicion() pasa el periodo en la dirección", async () => {
@@ -60,6 +66,18 @@ test("obtenerExposicion() pasa el periodo en la dirección", async () => {
     const r = await new LogicaCuentaReal("").obtenerExposicion("semana");
     expect(fetch.mock.calls[0][0]).toBe("/miExposicion?periodo=semana");
     expect(r.puntos).toHaveLength(1);
+});
+
+test("obtenerMedicionesPeriodo() envía el intervalo y el token de sesión", async () => {
+    fetch.mockReturnValue(respuestaFalsa(200, [{ fecha: "2026-11-08T10:00:00Z", valor: 84, unidad: "µg/m³" }]));
+    const desde = new Date("2026-11-08T09:00:00Z");
+    const hasta = new Date("2026-11-08T10:00:00Z");
+
+    const r = await new LogicaCuentaReal("").obtenerMedicionesPeriodo(desde, hasta);
+
+    expect(fetch.mock.calls[0][0]).toBe(`/misDatos?desde=${desde.getTime()}&hasta=${hasta.getTime()}`);
+    expect(fetch.mock.calls[0][1].headers.Authorization).toBe("Bearer abc");
+    expect(r).toMatchObject({ correcto: true, mediciones: [{ valor: 84 }] });
 });
 
 test("actualizarDatos() llama a POST /actualizarDatos y actualiza la sesión", async () => {

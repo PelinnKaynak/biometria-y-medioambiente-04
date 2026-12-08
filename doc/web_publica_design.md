@@ -302,6 +302,7 @@ Página `mi_cuenta.html`. Es donde llega el portador después de iniciar sesión
 - Mis lugares con la calidad del aire actual de cada uno. Se añaden y se editan desde la app.
 - Recompensas: puntos que faltan para el siguiente nivel y barra de progreso.
 - Últimas mediciones (solo en escritorio).
+- El enlace «Ver historial completo» abre `historial.html`.
 - Tu perfil: nombre, correo, aviso de ozono y plan. El botón «Editar perfil» abre un diálogo para cambiar nombre, apellidos y correo. La contraseña, la foto y los avisos se cambian desde la app.
 - Sin sesión, o con la sesión caducada (401), la página vuelve a `login.html`.
 - Si todavía no hay datos del sensor, se muestra «Todavía no hay mediciones» y solo el perfil.
@@ -322,24 +323,35 @@ Página `mi_cuenta.html`. Es donde llega el portador después de iniciar sesión
 |---|---|---|
 | `obtenerPerfil()` | `GET /usuarioActual` | Ya está en el servidor (T016, T010) |
 | `actualizarDatos(datos)` | `POST /actualizarDatos { nombre, apellidos, correo }` · 200 · 400 · 409 | Ya está en el servidor (T010) |
-| `obtenerResumen()` | `GET /miCuenta` | Propuesta para T024 |
-| `obtenerExposicion(periodo)` | `GET /miExposicion?periodo=semana, mes o 3meses` | Propuesta para T024 |
+| `obtenerResumen()` | `GET /miCuenta` | Implementado (T024) |
+| `obtenerExposicion(periodo)` | `GET /miExposicion?periodo=semana, mes o 3meses` | Implementado (T024) |
 
-Todas las peticiones llevan la cabecera `Authorization: Bearer <token>`. Mientras T024 no esté hecha, el servidor responde 404 a las dos rutas nuevas y la página muestra el aviso de que todavía no hay mediciones. Con la lógica fake se ve la página completa con datos de ejemplo.
+Todas las peticiones llevan la cabecera `Authorization: Bearer <token>`. Si el usuario no tiene sensor vinculado o todavía no ha enviado mediciones, la página muestra el estado vacío correspondiente. Con la lógica fake se ve la página completa con datos de ejemplo.
 
-Respuesta propuesta de `GET /miCuenta`:
+Respuesta de `GET /miCuenta`:
 
 ```
 { nodo, ultimaSincronizacion, medicionesMes, medicionesMesAnterior,
+  medicionesTotal,
   puntos, nivel, siguienteNivel, puntosSiguienteNivel,
   exposicionMedia, horasOzonoAlto,
   lugares: [ { nombre, zona, ozono } ],
   ultimasMediciones: [ { fecha, lugar, ozono } ] }
 ```
 
-Respuesta propuesta de `GET /miExposicion`: `[ { fecha, ozono } ]`, una media por día.
+Respuesta de `GET /miExposicion`: `[ { fecha, ozono } ]`, una media por día.
 
 Funciones principales de `js/mi_cuenta.js`: `nivelOzono()`, `formatearNumero()`, `formatearFecha()`, `textoHace()`, `textoVariacion()`, `calcularGrafica()`, `cargarCuenta()`, `cambiarPeriodo()`, `validarPerfil()` y `guardarPerfil()`.
+
+### 7a. Historial de aportaciones (T029 · H013)
+
+Página `historial.html`, diseñada para escritorio y móvil en el archivo de Figma «Diseño web», marco «Histórico». Requiere una sesión de un usuario con rol de portador; las peticiones usan el token de esa sesión y el servidor filtra por su `idUsuario`.
+
+- El periodo se elige con fecha y hora de inicio y fin; no puede superar 26 horas y se consulta como intervalo `[desde, hasta)`, compatible con `GET /misDatos`.
+- Muestra el número de mediciones del periodo y el total histórico (`medicionesTotal` de `GET /miCuenta`), una gráfica de valores de ozono y una tabla ordenada cronológicamente.
+- La tabla se pagina de 25 en 25; la gráfica reduce la cantidad de puntos dibujados cuando el intervalo contiene muchas lecturas, manteniendo el listado completo.
+- Si no hay lecturas, el contador muestra cero y la página informa que no hay mediciones en ese intervalo. Si no hay sesión o esta caduca, vuelve a `login.html`.
+- La lógica de presentación está en `js/historial.js`; las peticiones reales y falsas implementan `obtenerMedicionesPeriodo(desde, hasta)` en `logica_cuenta_real.js` y `logica_cuenta_fake.js`. Las pruebas están en `test/historial.test.js` y `test/logica_cuenta_real.test.js`.
 
 ### 8. Página de inicio y mapa (T012)
 

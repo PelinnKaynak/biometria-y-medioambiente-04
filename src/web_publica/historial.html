@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Historial de aportaciones · AERIS</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="img/favicon-32.png" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+    <link rel="stylesheet" href="css/estilos.css">
+    <link rel="stylesheet" href="css/mi_cuenta.css">
+    <link rel="stylesheet" href="css/historial.css">
+    <link rel="stylesheet" href="css/pie.css">
+</head>
+<body class="pagina-cuenta pagina-historial">
+<header class="cabecera-cuenta">
+    <a href="index.html" class="logo-cabecera"><img src="img/logo-aeris.svg" alt="AERIS"></a>
+    <nav id="menu-cuenta" class="menu-cuenta" aria-label="Menú principal">
+        <a href="mapa.html">Mapa</a>
+        <a href="contaminantes.html">Contaminantes</a>
+        <a href="ayuda.html">Ayuda</a>
+        <a href="mi_cuenta.html">Mi cuenta</a>
+        <a href="historial.html" aria-current="page">Historial</a>
+        <a href="../web_admin/panel_nodos.html" id="enlace-panel" class="enlace-panel" hidden>Panel de administración</a>
+        <a href="login.html" class="salir-movil" data-salir>Salir</a>
+    </nav>
+    <div class="usuario-cabecera">
+        <span id="avatar" class="avatar" aria-hidden="true"></span>
+        <span id="nombre-cabecera" class="nombre-cabecera"></span>
+        <a href="login.html" class="salir" data-salir>Salir</a>
+        <button id="boton-menu" type="button" class="boton-menu"
+                aria-label="Abrir menú" aria-expanded="false" aria-controls="menu-cuenta">
+            <span></span><span></span><span></span>
+        </button>
+    </div>
+</header>
+
+<main class="contenido-cuenta contenido-historial">
+    <p id="cargando" class="cargando" role="status">Cargando tu historial…</p>
+    <p id="error-carga" class="aviso-carga oculto" role="alert"></p>
+    <section id="historial" class="oculto" aria-labelledby="titulo-historial">
+        <div class="titulo-historial">
+            <div>
+                <p class="sobretitulo">MIS APORTACIONES</p>
+                <h1 id="titulo-historial">Historial de mediciones</h1>
+                <p class="intro-historial">Consulta las mediciones que ha enviado tu sensor.</p>
+            </div>
+            <a class="enlace-volver" href="mi_cuenta.html">Volver a Mi cuenta</a>
+        </div>
+
+        <form id="formulario-periodo" class="tarjeta filtro-periodo" novalidate>
+            <div class="campos-periodo">
+                <label for="fecha-desde">Desde
+                    <input id="fecha-desde" class="campo" type="datetime-local" required>
+                </label>
+                <label for="fecha-hasta">Hasta
+                    <input id="fecha-hasta" class="campo" type="datetime-local" required>
+                </label>
+                <button id="boton-consultar" class="boton" type="submit">Consultar</button>
+            </div>
+            <p class="nota-periodo">El intervalo incluye el inicio y excluye la hora final. Puedes consultar hasta 26 horas.</p>
+            <p id="error-periodo" class="aviso-error oculto" role="alert"></p>
+        </form>
+
+        <section class="resumen-historial" aria-label="Resumen de aportaciones">
+            <article class="tarjeta indicador-historial">
+                <span>Mediciones en el periodo</span>
+                <strong id="total-periodo">0</strong>
+            </article>
+            <article class="tarjeta indicador-historial">
+                <span>Mediciones totales</span>
+                <strong id="total-historico">0</strong>
+            </article>
+        </section>
+
+        <section class="tarjeta grafica-historial" aria-labelledby="titulo-grafica">
+            <div class="cabecera-seccion">
+                <div>
+                    <h2 id="titulo-grafica">Mediciones del periodo</h2>
+                    <p class="subtitulo">Ozono medido por tu sensor · µg/m³</p>
+                </div>
+            </div>
+            <p id="sin-mediciones" class="estado-vacio oculto" role="status">
+                No hay mediciones en este periodo. Prueba con otras fechas.
+            </p>
+            <div id="zona-grafica" class="zona-grafica-historial">
+                <div id="eje-y" class="eje-y-historial" aria-hidden="true"></div>
+                <svg id="grafica-mediciones" viewBox="0 0 1000 300" preserveAspectRatio="none"
+                     role="img" aria-label="Gráfica de tus mediciones de ozono"></svg>
+                <div class="etiquetas-eje-x">
+                    <time id="etiqueta-inicio"></time>
+                    <time id="etiqueta-fin"></time>
+                </div>
+            </div>
+        </section>
+
+        <section class="tarjeta lista-historial" aria-labelledby="titulo-lista">
+            <div class="cabecera-seccion">
+                <div>
+                    <h2 id="titulo-lista">Detalle de mediciones</h2>
+                    <p id="resumen-lista" class="subtitulo"></p>
+                </div>
+            </div>
+            <div class="tabla-desplazable">
+                <table>
+                    <thead><tr><th>Fecha y hora</th><th>Ozono</th></tr></thead>
+                    <tbody id="filas-mediciones"></tbody>
+                </table>
+            </div>
+            <nav id="paginacion" class="paginacion-historial oculto" aria-label="Páginas de mediciones">
+                <button id="pagina-anterior" type="button" class="boton-borde">Anterior</button>
+                <span id="pagina-actual" aria-live="polite"></span>
+                <button id="pagina-siguiente" type="button" class="boton-borde">Siguiente</button>
+            </nav>
+        </section>
+    </section>
+</main>
+
+<footer class="pie-web">
+    <div class="pie-contenido">
+        <div class="pie-marca">
+            <img src="img/logo-aeris.svg" alt="AERIS" class="pie-logo">
+            <p>El mapa del ozono hecho con los sensores de quienes viven en la ciudad.</p>
+        </div>
+        <nav class="pie-columnas" aria-label="Enlaces del pie">
+            <div><h2>AERIS</h2><ul><li><a href="mapa.html">Mapa</a></li><li><a href="index.html#proyecto">Cómo funciona</a></li></ul></div>
+            <div><h2>Información</h2><ul><li><a href="contaminantes.html">Contaminantes</a></li><li><a href="ayuda.html">Ayuda</a></li></ul></div>
+            <div><h2>Tu cuenta</h2><ul><li><a href="mi_cuenta.html">Mi cuenta</a></li><li><a href="historial.html" aria-current="page">Historial</a></li></ul></div>
+        </nav>
+    </div>
+    <div class="pie-final"><span>© 2026 SenseTech · AERIS</span></div>
+</footer>
+
+<script src="js/logica_cuenta_fake.js"></script>
+<script src="js/logica_cuenta_real.js"></script>
+<script src="js/configuracion.js"></script>
+<script src="js/roles.js"></script>
+<script src="js/historial.js"></script>
+</body>
+</html>
