@@ -377,6 +377,8 @@ class Logica {
             [alertas, idUsuario]);
     }
 
+    // T012: incluye el estado de lectura almacenado en el servidor.
+    // Conserva el contrato paginado que ya consumen la app y la web.
     async listarAvisos(idUsuario, desdeId = 0) {
         if (!Number.isSafeInteger(desdeId) || desdeId < 0) {
             throw new ErrorLogica('DATOS_NO_VALIDOS', 'desdeId no es válido', ['desdeId']);
@@ -384,7 +386,7 @@ class Logica {
 
         const [avisos] = await this.conexion.execute(
             `SELECT idAviso, tipo, contaminante, valor, unidad, zona,
-                latitud, longitud, fechaCreacion
+                latitud, longitud, fechaCreacion, leido
            FROM Avisos
           WHERE idUsuario = ? AND idAviso > ?
           ORDER BY idAviso
@@ -393,6 +395,34 @@ class Logica {
         );
 
         return avisos;
+    }
+
+    // T012: contador global, sin límite de paginación.
+    async contarAvisosSinLeer(idUsuario) {
+        const [[fila]] = await this.conexion.execute(
+            'SELECT COUNT(*) AS sinLeer FROM Avisos WHERE idUsuario = ? AND leido = FALSE',
+            [idUsuario]
+        );
+        return Number(fila.sinLeer);
+    }
+
+    // T012: actualización idempotente y aislada por usuario.
+    // Un ID inexistente o ajeno no se modifica ni revela si existe.
+    async marcarAvisosLeidos(idUsuario, ids) {
+        const MAX_IDS = 1000; // la web puede marcar hasta 10 paginas de 100
+        if (!Array.isArray(ids) || ids.length > MAX_IDS ||
+            ids.some(id => !Number.isSafeInteger(id) || id <= 0)) {
+            throw new ErrorLogica('DATOS_NO_VALIDOS',
+                'ids debe ser una lista de hasta 1000 identificadores positivos', ['ids']);
+        }
+        const unicos = [...new Set(ids)];
+        if (unicos.length === 0) return;
+
+        const marcadores = unicos.map(() => '?').join(', ');
+        await this.conexion.execute(
+            `UPDATE Avisos SET leido = TRUE WHERE idUsuario = ? AND idAviso IN (${marcadores})`,
+            [idUsuario, ...unicos]
+        );
     }
 
     // -----------------------------------------------------------------------

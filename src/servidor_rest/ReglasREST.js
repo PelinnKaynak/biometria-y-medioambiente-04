@@ -142,6 +142,20 @@ function cargarReglasREST(servidor, logica) {
         respuesta.status(200).json(avisos);
     }));
 
+    // T012 · H015: contador de TODOS los avisos pendientes del usuario autenticado.
+    // GET /avisos/sinLeer --> 200 { sinLeer: N } · 401
+    servidor.get('/avisos/sinLeer', requiereSesion(logica), envolver(async (peticion, respuesta) => {
+        const sinLeer = await logica.contarAvisosSinLeer(peticion.usuario.idUsuario);
+        respuesta.status(200).json({ sinLeer });
+    }));
+
+    // T012 · H015: ruta ya prevista por LogicaCuentaReal en la web.
+    // POST /marcarAvisosLeidos { ids: [ N ] } --> 204 · 400 · 401
+    servidor.post('/marcarAvisosLeidos', requiereSesion(logica), envolver(async (peticion, respuesta) => {
+        await logica.marcarAvisosLeidos(peticion.usuario.idUsuario, peticion.body?.ids);
+        respuesta.status(204).end();
+    }));
+
     // POST /actualizarDatos  { nombre, apellidos, correo }  🔒            (T010)
     //   200 { nombre, apellidos, correo } · 400 { error, campos } · 409 correo de otra cuenta · 401
     servidor.post('/actualizarDatos', requiereSesion(logica), envolver(async (peticion, respuesta) => {
