@@ -39,9 +39,15 @@ public class MedicionMapa {
     public final String tipo;           // "ciudadano" (o "oficial", T033)
     public final long fechaMs;          // 0 si no se pudo leer
     public final String municipio;      // "" si no hay ninguno cerca
+    public final int mediciones;        // con la media del periodo: cuántas mediciones; si no, 0
 
     public MedicionMapa(long id, double latitud, double longitud, double valor, String unidad,
                         String tipo, long fechaMs, String municipio) {
+        this(id, latitud, longitud, valor, unidad, tipo, fechaMs, municipio, 0);
+    }
+
+    public MedicionMapa(long id, double latitud, double longitud, double valor, String unidad,
+                        String tipo, long fechaMs, String municipio, int mediciones) {
         this.id = id;
         this.latitud = latitud;
         this.longitud = longitud;
@@ -50,6 +56,7 @@ public class MedicionMapa {
         this.tipo = tipo == null || tipo.isEmpty() ? "ciudadano" : tipo;
         this.fechaMs = fechaMs;
         this.municipio = municipio == null ? "" : municipio;
+        this.mediciones = Math.max(0, mediciones);
     }
 
     // -----------------------------------------------------------------------
@@ -124,7 +131,7 @@ public class MedicionMapa {
             }
             lista.add(new MedicionMapa(e.optLong("id", 0), lat, lon, valor, e.optString("unidad", ""),
                     e.optString("tipo", "ciudadano"), leerFecha(e.optString("fecha", "")),
-                    e.optString("municipio", "")));
+                    e.optString("municipio", ""), e.optInt("mediciones", 0)));
         }
         return Collections.unmodifiableList(lista);
     }

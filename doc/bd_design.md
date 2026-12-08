@@ -4,7 +4,7 @@ Motor: **MySQL / MariaDB** (XAMPP en local).
 Base de datos: `aeris` (codificación `utf8mb4`).
 Script: [`src/bd/usuarios.sql`](../src/bd/usuarios.sql)
 
-Sigue el diagrama de la BD en Figma (enlace en el README). Ahora hay 11 tablas: `Usuarios`, `Contaminantes`, `Sensores`, `Mediciones` (T015), `Incidencias` (T041), `MensajesIncidencia` (T043), `Lugares` (T046), las tres de las alertas, `Avisos`, `EstadoAlertaPersonal` y `EstadoAlertaLugar` (T020), y `Huellas` (T023). La solicitud de vinculación va en columnas de `Sensores` (T005) y los roles, en tres columnas de `Usuarios` (roles múltiples, T036). Las sesiones y los enlaces de recuperación de contraseña de T016 son tokens firmados por el servidor, así que no necesitan tablas (ver `logica_design.md`). El resto (MovimientosPuntos, Insignias, UsuarioInsignia, Recompensas, Canjes, Campañas, ZonasSensibles) se añadirá en las tareas correspondientes.
+Sigue el diagrama de la BD en Figma (enlace en el README). Ahora hay 12 tablas: `Usuarios`, `Contaminantes`, `Sensores`, `Mediciones` (T015), `Incidencias` (T041), `MensajesIncidencia` (T043), `Lugares` (T046), las tres de las alertas, `Avisos`, `EstadoAlertaPersonal` y `EstadoAlertaLugar` (T020), `Huellas` (T023) y `MedicionesOficiales` (T033). La solicitud de vinculación va en columnas de `Sensores` (T005) y los roles, en tres columnas de `Usuarios` (roles múltiples, T036). Las sesiones y los enlaces de recuperación de contraseña de T016 son tokens firmados por el servidor, así que no necesitan tablas (ver `logica_design.md`). El resto (MovimientosPuntos, Insignias, UsuarioInsignia, Recompensas, Canjes, Campañas, ZonasSensibles) se añadirá en las tareas correspondientes.
 
 ## Tabla `Usuarios`
 
@@ -146,6 +146,23 @@ Móviles con «Entrar con huella» activado. La huella no sale nunca del móvil:
 
 Como mucho 5 móviles por usuario: al activar el sexto se borra el que lleva más tiempo sin usarse.
 
+## Tabla `MedicionesOficiales` (T033 · H007, H008, H010)
+
+Mediciones horarias de las estaciones oficiales de la Red Valenciana de Vigilancia y Control de la Contaminación Atmosférica (datos abiertos de la GVA). El servidor las descarga cada hora (`EstacionesOficiales.js`) y el mapa las muestra junto a las de los sensores con `tipo: "oficial"`. No están en `Mediciones` porque allí el sensor y el usuario son obligatorios, y una estación no tiene ninguno de los dos. No tiene claves ajenas: el contaminante se guarda con el código del mapa.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `idMedicionOficial` | INT | PK, AUTO_INCREMENT | Identificador (el mapa lo da en negativo) |
+| `codigoEstacion` | VARCHAR(8) | NOT NULL | Código de la GVA («46131002» = Gandia) |
+| `nombreEstacion` | VARCHAR(100) | NOT NULL | Nombre de la estación («Gandia», «València - Centre») |
+| `contaminante` | VARCHAR(10) | NOT NULL | `O3`, `NO2`, `SO2`, `CO`, `PM10` o `PM2.5` |
+| `valor` | DOUBLE | NOT NULL | Media horaria: µg/m³; el CO, en mg/m³ |
+| `unidad` | VARCHAR(10) | NOT NULL | `µg/m³` o `mg/m³` |
+| `ubicacion` | POINT | NOT NULL | `POINT(longitud, latitud)` de la estación |
+| `fechaHora` | DATETIME | NOT NULL | Hora de la medición en UTC (la GVA la publica en hora de España) |
+
+Claves: UNIQUE (`codigoEstacion`, `contaminante`, `fechaHora`), así cada estación, contaminante y hora se guarda una sola vez (si la GVA corrige el dato, se actualiza); índice (`contaminante`, `fechaHora`) para el mapa.
+
 ## Tabla `Avisos` (T020 · H015)
 
 Avisos que el servidor crea para cada usuario cuando se supera su umbral (aviso personal) o cuando empeora el aire en uno de sus lugares (aviso de lugar). La app los lee con `GET /avisos` y los muestra en la campana de Inicio.
@@ -198,7 +215,7 @@ Al borrar un usuario o un lugar se borra también su estado.
 1. Abrir XAMPP Control Panel y pulsar **Start** en Apache y MySQL.
 2. Abrir `http://localhost/phpmyadmin`.
 3. Pestaña **Importar** → seleccionar `src/bd/usuarios.sql` → **Importar**.
-4. Debe aparecer la base de datos `aeris` con las 11 tablas: `Avisos`, `Contaminantes`, `EstadoAlertaLugar`, `EstadoAlertaPersonal`, `Huellas`, `Incidencias`, `Lugares`, `Mediciones`, `MensajesIncidencia`, `Sensores` y `Usuarios`.
+4. Debe aparecer la base de datos `aeris` con las 12 tablas: `Avisos`, `Contaminantes`, `EstadoAlertaLugar`, `EstadoAlertaPersonal`, `Huellas`, `Incidencias`, `Lugares`, `Mediciones`, `MedicionesOficiales`, `MensajesIncidencia`, `Sensores` y `Usuarios`.
 
 **Instalación limpia (BD nueva):** basta con `src/bd/usuarios.sql`, que ya incluye todas las tablas y los roles múltiples. No hay que importar ningún `actualizar_*.sql`.
 
@@ -219,6 +236,8 @@ Al borrar un usuario o un lugar se borra también su estado.
 **Si la BD ya estaba creada antes del Sprint 3 (T001):** importar `src/bd/actualizar_S3_T001.sql`, que añade a `Usuarios` las columnas `fechaCambioContrasena`, `recuperacionesDesde` y `recuperacionesEnviadas` sin borrar nada. Se puede importar más de una vez.
 
 **Si la BD ya estaba creada antes de la T005 del Sprint 3:** importar `src/bd/actualizar_S3_T005.sql`, que añade a `Usuarios` la columna `ultimaConexion` y la rellena con la fecha de la última medición de cada usuario. No borra nada y se puede importar más de una vez.
+
+**Si la BD ya estaba creada antes de T033 (estaciones oficiales):** importar `src/bd/actualizar_T033.sql`, que crea la tabla `MedicionesOficiales` sin borrar nada. Se puede importar más de una vez.
 
 **Si la BD ya estaba creada antes de T023 (entrar con huella):** importar `src/bd/actualizar_T023.sql`, que crea la tabla `Huellas` sin borrar nada. Se puede importar más de una vez.
 

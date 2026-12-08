@@ -292,6 +292,31 @@ CREATE TABLE IF NOT EXISTS Huellas (
 ) ENGINE = InnoDB;
 
 -- ---------------------------------------------------------------
+-- Tabla: MedicionesOficiales (T033 · H007, H008, H010)
+-- Mediciones horarias de las estaciones oficiales de la Red
+-- Valenciana de Vigilancia y Control de la Contaminación
+-- Atmosférica (datos abiertos de la GVA). El servidor las descarga
+-- cada hora (EstacionesOficiales.js). No tienen sensor ni usuario.
+-- contaminante: O3, NO2, SO2, CO, PM10 o PM2.5. valor: µg/m³ (CO en
+-- mg/m³). ubicacion: POINT(longitud, latitud) de la estación.
+-- fechaHora: hora de la medición en UTC. Una sola fila por estación,
+-- contaminante y hora.
+-- ---------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS MedicionesOficiales (
+    idMedicionOficial INT NOT NULL AUTO_INCREMENT,
+    codigoEstacion VARCHAR(8) NOT NULL,
+    nombreEstacion VARCHAR(100) NOT NULL,
+    contaminante VARCHAR(10) NOT NULL,
+    valor DOUBLE NOT NULL,
+    unidad VARCHAR(10) NOT NULL,
+    ubicacion POINT NOT NULL,
+    fechaHora DATETIME NOT NULL,
+    PRIMARY KEY (idMedicionOficial),
+    UNIQUE KEY uk_mediciones_oficiales (codigoEstacion, contaminante, fechaHora),
+    KEY ix_mediciones_oficiales_fecha (contaminante, fechaHora)
+) ENGINE = InnoDB;
+
+-- ---------------------------------------------------------------
 -- Contaminantes (T017). Los nodos AERIS miden ozono. Umbrales en
 -- µg/m³: valor guía de la OMS (100), umbral de información (180) y
 -- umbral de alerta (240), los mismos que el mapa y la app.

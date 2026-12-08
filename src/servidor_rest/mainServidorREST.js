@@ -2,8 +2,10 @@
 // Fichero:     mainServidorREST.js
 // Descripción: Programa principal del servidor REST. Lee la configuración de
 //              .env, conecta la lógica con MySQL y escucha en el puerto 8080.
+//              Cada hora marca los nodos inactivos (T022) y descarga las
+//              mediciones de las estaciones oficiales de la GVA (T033).
 //              Uso:  npm start   (desde src/servidor_rest)
-//              Diseño en doc/servidor_rest_design.md. Tarea T016.
+//              Diseño en doc/servidor_rest_design.md. Tarea T016, T022, T033.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       03/11/2026
 // Copyright:   (c) 2026 Equipo 04 - Proyecto Biometría y Medio Ambiente, EPSG-UPV
@@ -81,6 +83,19 @@ async function main() {
     marcarInactivos();
     const temporizador = setInterval(marcarInactivos, 60 * 60 * 1000);
 
+    // Al arrancar y luego cada hora se guardan las mediciones de las
+    // estaciones oficiales de la GVA para el mapa (T033). Con
+    // ESTACIONES_OFICIALES=0 en el .env no se descarga nada. Si la GVA no
+    // responde se avisa y se vuelve a probar a la hora siguiente.
+    let temporizadorEstaciones = null;
+    if (entorno.ESTACIONES_OFICIALES !== '0') {
+        const actualizarEstaciones = () => logica.estacionesOficiales.actualizar()
+            .then((r) => console.log(`Estaciones oficiales: ${r.guardadas} mediciones guardadas`))
+            .catch((error) => console.warn('No se han podido descargar las estaciones oficiales:', error.message));
+        actualizarEstaciones();
+        temporizadorEstaciones = setInterval(actualizarEstaciones, 60 * 60 * 1000);
+    }
+
     const servidor = crearServidor(logica);
     const conexion = servidor.listen(puerto, '0.0.0.0', () => {
         console.log(`Servidor REST de AERIS escuchando en http://localhost:${puerto}`);
@@ -89,6 +104,7 @@ async function main() {
     // Ctrl+C: cerrar el servidor y la conexión con la BD
     process.on('SIGINT', async () => {
         clearInterval(temporizador);
+        clearInterval(temporizadorEstaciones);
         conexion.close();
         await logica.cerrar();
         console.log('\nServidor detenido');

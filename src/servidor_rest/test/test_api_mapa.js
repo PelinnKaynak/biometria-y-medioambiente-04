@@ -3,7 +3,8 @@
 // Descripción: Tests de las rutas públicas del mapa (T009): GET /mediciones y
 //              GET /mapa/interpolado, con el servidor en marcha en un puerto
 //              libre y la BD aeris_test. Las mediciones se guardan como lo
-//              hace la app (POST /guardarMedicion).
+//              hace la app (POST /guardarMedicion). T033: las de las
+//              estaciones oficiales salen con tipo "oficial".
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       03/12/2026
 // ---------------------------------------------------------------------------
@@ -87,13 +88,44 @@ describe('API REST del mapa (T009)', function () {
         assert.ok(!/idUsuario|idSensor|correo|numeroSerie|092021011003|Pelin/.test(texto), texto);
     });
 
+    it('GET /mediciones da también las estaciones oficiales, con su origen (T033)', async function () {
+        await guardar(91, 38.9966, -0.1663, 2);
+        await logica.estacionesOficiales.guardar([
+            { codigoEstacion: '46131002', nombreEstacion: 'Gandia', contaminante: 'O3', valor: 22, unidad: 'µg/m³',
+                latitud: 38.96797739, longitud: -0.19109882, fecha: new Date(Date.now() - 26 * 3600 * 1000) },
+            { codigoEstacion: '46131002', nombreEstacion: 'Gandia', contaminante: 'NO2', valor: 13, unidad: 'µg/m³',
+                latitud: 38.96797739, longitud: -0.19109882, fecha: new Date(Date.now() - 26 * 3600 * 1000) }
+        ]);
+        const ozono = await peticion('GET', '/mediciones?contaminante=O3');
+        assert.strictEqual(ozono.codigo, 200);
+        assert.deepStrictEqual(ozono.cuerpo.map((m) => m.tipo), ['ciudadano', 'oficial']);
+        assert.strictEqual(ozono.cuerpo[1].municipio, 'Gandia');
+        assert.strictEqual(ozono.cuerpo[1].valor, 22);
+
+        const no2 = await peticion('GET', '/mediciones?contaminante=NO2');
+        assert.deepStrictEqual(no2.cuerpo.map((m) => [m.tipo, m.valor]), [['oficial', 13]]);
+    });
+
+    it('GET /mediciones con calculo=media da la media de cada sensor y cuántas mediciones son', async function () {
+        await guardar(100, 38.9966, -0.1663, 2 * 24 * 60);
+        await guardar(140, 38.9966, -0.1663, 5);
+        const r = await peticion('GET', '/mediciones?contaminante=O3&horas=168&calculo=media');
+        assert.strictEqual(r.codigo, 200);
+        assert.strictEqual(r.cuerpo.length, 1);
+        assert.strictEqual(r.cuerpo[0].valor, 120);
+        assert.strictEqual(r.cuerpo[0].mediciones, 2);
+        const mal = await peticion('GET', '/mediciones?calculo=suma');
+        assert.strictEqual(mal.codigo, 400);
+        assert.deepStrictEqual(mal.cuerpo.campos, ['calculo']);
+    });
+
     it('GET /mediciones sin mediciones responde [] con 200 (no 404)', async function () {
         const r = await peticion('GET', '/mediciones');
         assert.deepStrictEqual(r, { codigo: 200, cuerpo: [] });
     });
 
     it('GET /mediciones con un contaminante o unas horas no válidos responde 400', async function () {
-        const r = await peticion('GET', '/mediciones?contaminante=XYZ&horas=500');
+        const r = await peticion('GET', '/mediciones?contaminante=XYZ&horas=1000');
         assert.strictEqual(r.codigo, 400);
         assert.deepStrictEqual(r.cuerpo.campos.sort(), ['contaminante', 'horas']);
     });
