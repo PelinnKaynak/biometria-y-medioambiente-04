@@ -6,6 +6,8 @@
 //              Vtemp, con la media de varias muestras) y da el ozono en
 //              µg/m³, ya calibrado, y la temperatura. En el Sprint 0 daba un
 //              valor fijo (123); ahora mide de verdad.
+//              Si Configuracion::EMULAR_OZONO es true (sensor estropeado), no
+//              lee el sensor y da el ozono de EmuladorOzono.
 //              Diseño en doc/arduino_design.md. Tarea T004.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       18/11/2026
@@ -18,6 +20,7 @@
 #include "Configuracion.h"
 #include "ConversorOzono.h"
 #include "Calibracion.h"
+#include "EmuladorOzono.h"
 
 // ----------------------------------------------------------
 // Lectura = ( vGas: R, vRef: R, vTemp: R, temperatura: R,
@@ -51,6 +54,8 @@ private:
   int cuantas = 0;        // cuántas hay guardadas (hasta MEDICIONES_MEDIA)
   int siguiente = 0;      // dónde va la próxima
   float vPinGnd = 0;      // lo que tenía el pin del GND al arrancar
+  bool emular = Configuracion::EMULAR_OZONO;
+  EmuladorOzono elEmulador { Configuracion::NUMERO_SERIE };
 
   // ------------------------------------------------------------
   // pin: Z --> leerVoltios() --> R
@@ -152,6 +157,34 @@ public:
   bool gndSensorActivado() const { return gndActivado; }
   float voltiosPinGnd() const { return vPinGnd; }
 
+  // si: B --> emularOzono() -->      /  emulando() --> B
+  // What it does: switches the made-up ozone on or off (it starts as
+  //               Configuracion::EMULAR_OZONO; the tests turn it off to
+  //               check the real reading).
+  void emularOzono(bool si) { emular = si; }
+  bool emulando() const { return emular; }
+  EmuladorOzono & emulador() { return elEmulador; }
+
+  // ------------------------------------------------------------
+  // medirEmulado() --> Lectura
+  // What it does: a measurement without the sensor: no voltages, the
+  //               default temperature and the ozone of EmuladorOzono (ppm
+  //               calculated back from it, for the serial monitor).
+  // ------------------------------------------------------------
+  Lectura medirEmulado() {
+    Lectura l;
+    l.vGas = 0;
+    l.vRef = 0;
+    l.vTemp = 0;
+    l.diferenciaMedia = 0;
+    l.temperatura = Configuracion::TEMPERATURA_POR_DEFECTO;
+    l.temperaturaFija = true;
+    l.ozono = elEmulador.siguiente(millis());
+    l.ozonoSinAjustar = l.ozono;
+    l.ppm = l.ozono / ConversorOzono::microgramosPorM3(1.0, l.temperatura);
+    return l;
+  } // ()
+
   // ------------------------------------------------------------
   // medir() --> Lectura
   // What it does: reads the three outputs and calculates temperature and
@@ -159,6 +192,9 @@ public:
   //               and the factor of the calibration).
   // ------------------------------------------------------------
   Lectura medir() {
+    if (emular) {
+      return medirEmulado();
+    }
     Lectura l;
     l.vGas = leerVoltios(Configuracion::PIN_VGAS);
     l.vRef = leerVoltios(Configuracion::PIN_VREF);

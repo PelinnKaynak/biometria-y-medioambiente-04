@@ -160,6 +160,32 @@ loop()     cont := cont + 1; órdenes; l := medir(); luz de aviso; LED; publicar
 
 `Configuracion.h` reúne lo que cambia de un nodo a otro: número de serie y sensibilidad (de la etiqueta), pines, ADC y tiempos.
 
+### Ozono emulado (`EmuladorOzono.h`, Sprint 3)
+
+En el Sprint 3 el sensor ULPSM-O3 se estropeó (daba saltos bruscos aunque los cables estaban bien) y el profesor nos dijo que siguiéramos con datos emulados hasta tener uno nuevo. Con `Configuracion::EMULAR_OZONO = true` el `Medidor` no lee el sensor: `medir()` devuelve el ozono de `EmuladorOzono` (sin voltios, con la temperatura por defecto). Todo lo demás es igual: la trama iBeacon, la luz de aviso, la app y el servidor. El nodo solo emite mientras está encendido, así que **solo llegan mediciones nuevas mientras la placa funciona**.
+
+Los valores se parecen a los de un sensor real:
+
+- Una onda lenta de 1 hora entre unos 45 y 125 µg/m³ (Bueno y Moderado). Cada nodo empieza la onda en un punto distinto (la fase y la semilla salen del número de serie).
+- Cada medición se acerca un 15 % al valor de la onda, nunca más de 4 µg/m³, más un ruido de ±2 µg/m³: no hay saltos bruscos.
+- De vez en cuando (probabilidad 1/600 en cada medición, unas cada 90 min) empieza un episodio de 8 min en el que el valor sube despacio hasta ~190 µg/m³ (Malo) y luego vuelve a bajar.
+- Siempre entre 20 y 200 µg/m³.
+
+En el Monitor Serie, cada medición sale como `[EMULADO] O3=…` y `setup()` avisa de que el ozono es emulado.
+
+```text
+                                       --------- EmuladorOzono ------------------
+  numeroSerie: Texto               --> EmuladorOzono() -->          (semilla y fase del número de serie)
+  ms: N                            --> siguiente() --> R            (µg/m³)
+  ms: N                            --> objetivo() --> R             (onda u OZONO_EPISODIO)
+  ms: N                            --> empezarEpisodio() -->
+                                       hayEpisodio() --> V/F
+                                       ------------------------------------------
+  Medidor:  si: V/F --> emularOzono() -->  ||  emulando() --> V/F  ||  medirEmulado() --> Lectura
+```
+
+**Cuando llegue el sensor nuevo:** poner `EMULAR_OZONO = false` en `Configuracion.h`, cambiar `NUMERO_SERIE` y `SENSIBILIDAD` por los de su etiqueta y volver a cargar el programa (y calibrar con `cero` y `ref`).
+
 ## 6. Cambios respecto al Sprint 0
 
 | Sprint 0 | AERIS |
@@ -172,6 +198,6 @@ loop()     cont := cont + 1; órdenes; l := medir(); luz de aviso; LED; publicar
 
 ## 7. Tests
 
-`npm test` desde `src/arduino` (hace falta `npm install` la primera vez y `g++`; si no hay `g++`, el test se omite). Compila el programa en el ordenador con los dobles de prueba de `test/stubs/`: `bluefruit.h` (Arduino y Bluetooth; el test elige los voltios de cada pin) y `Adafruit_LittleFS.h` / `InternalFileSystem.h` (la flash, en memoria). Comprueban las fórmulas, la calibración (que se guarda y se recupera tras reiniciar, y que no acepta valores absurdos), la medida con voltios conocidos, la trama, las órdenes y una vuelta completa de `setup()` y `loop()`.
+`npm test` desde `src/arduino` (hace falta `npm install` la primera vez y `g++`; si no hay `g++`, el test se omite). Compila el programa en el ordenador con los dobles de prueba de `test/stubs/`: `bluefruit.h` (Arduino y Bluetooth; el test elige los voltios de cada pin) y `Adafruit_LittleFS.h` / `InternalFileSystem.h` (la flash, en memoria). Comprueban las fórmulas, la calibración (que se guarda y se recupera tras reiniciar, y que no acepta valores absurdos), la medida con voltios conocidos, la trama, las órdenes y una vuelta completa de `setup()` y `loop()`. Las pruebas del sensor real apagan el ozono emulado (`emularOzono(false)`); `pruebaEmulador()` comprueba que los valores emulados están en un rango realista, no saltan, cambian con el tiempo, tienen algún episodio alto y salen en la trama. `millis()` del doble avanza con los `delay()`.
 
 Antes de subir el programa a la placa hay que instalar en el Arduino IDE el núcleo *Adafruit nRF52* y elegir la placa *SparkFun Pro nRF52840 Mini*. Las tramas se pueden ver con la app *nRF Connect* (nombre `AERIS`).
