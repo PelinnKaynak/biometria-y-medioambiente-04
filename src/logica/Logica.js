@@ -609,7 +609,7 @@ class Logica {
 
     // -----------------------------------------------------------------------
     // idUsuario: N, ahora: Fecha (opcional) --> resumenCuenta() --> Resumen
-    // Resumen = { nodo, ultimaSincronizacion, medicionesMes, medicionesMesAnterior,
+    // Resumen = { nodo, ultimaSincronizacion, medicionesTotal, medicionesMes, medicionesMesAnterior,
     //             puntos, nivel, siguienteNivel, puntosSiguienteNivel,
     //             exposicionMedia, horasOzonoAlto, umbralAviso,
     //             lugares: [ Lugar ], ultimasMediciones: [ MedicionCuenta ] }
@@ -674,6 +674,7 @@ class Logica {
         return {
             nodo: sensor.numeroSerie,
             ultimaSincronizacion: sensor.ultimaConexion || cuenta.ultima,
+            medicionesTotal: Number(cuenta.total),
             medicionesMes: Number(cuenta.mes),
             medicionesMesAnterior: Number(cuenta.mesAnterior),
             puntos,

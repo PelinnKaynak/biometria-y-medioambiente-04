@@ -71,6 +71,7 @@ describe('API REST de Mi cuenta', function () {
         const r = await pedir('/miCuenta');
         assert.strictEqual(r.codigo, 200);
         assert.strictEqual(r.cuerpo.nodo, '092021010920');
+        assert.strictEqual(r.cuerpo.medicionesTotal, 2);
         assert.strictEqual(r.cuerpo.exposicionMedia, 100);
         assert.strictEqual(r.cuerpo.puntos, 2);
         assert.strictEqual(r.cuerpo.ultimasMediciones.length, 2);

@@ -105,6 +105,7 @@ describe('Logica (datos de Mi cuenta)', function () {
 
         const r = await logica.resumenCuenta(laura.idUsuario, AHORA);
         assert.strictEqual(r.nodo, '092021010920');
+        assert.strictEqual(r.medicionesTotal, 5);
         assert.strictEqual(r.medicionesMes, 3);
         assert.strictEqual(r.medicionesMesAnterior, 1);
         assert.strictEqual(r.puntos, 5);

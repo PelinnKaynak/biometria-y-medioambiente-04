@@ -1,7 +1,7 @@
 // ------------------------------------------------------------
 // logica_cuenta_fake.js
-// Datos de prueba de la página Mi cuenta (T018 · H035) y del
-// estado de la vinculación del sensor (T040 · H037).
+// Datos de prueba de Mi cuenta (T018 · H035), su historial de mediciones
+// (T029 · H013) y el estado de la vinculación del sensor (T040 · H037).
 // Tiene la misma interfaz que LogicaCuentaReal
 // (logica_cuenta_real.js), así la página se puede desarrollar
 // sin las rutas del servidor de T024.
@@ -104,7 +104,7 @@ class LogicaCuentaFake {
     //
     // ResultadoResumen = ( correcto: B, resumen: Resumen | null, error: Text )
     // Resumen = ( nodo: Text, ultimaSincronizacion: Text (ISO),
-    //             medicionesMes: N, medicionesMesAnterior: N,
+    //             medicionesTotal: N, medicionesMes: N, medicionesMesAnterior: N,
     //             puntos: N, nivel: Text, siguienteNivel: Text, puntosSiguienteNivel: N,
     //             exposicionMedia: R, horasOzonoAlto: N,
     //             lugares: [ Lugar ], ultimasMediciones: [ Medicion ] )
@@ -121,6 +121,7 @@ class LogicaCuentaFake {
             resumen: {
                 nodo: "N-0412",
                 ultimaSincronizacion: haceMinutos(5),
+                medicionesTotal: 18426,
                 medicionesMes: 1284,
                 medicionesMesAnterior: 1146,
                 puntos: 2350,
@@ -142,6 +143,35 @@ class LogicaCuentaFake {
                 ]
             }
         };
+    }
+
+    // --------------------------------------------------------
+    // desde: Fecha, hasta: Fecha --> obtenerMedicionesPeriodo()
+    // --> r: ResultadoMediciones <--
+    //
+    // Mediciones de ejemplo del usuario con sesión iniciada,
+    // filtradas por el periodo elegido.
+    // --------------------------------------------------------
+    async obtenerMedicionesPeriodo(desde, hasta) {
+        await esperarCuenta(this.retardo_ms);
+        const usuario = this.usuarioActual();
+        if (!usuario) {
+            return { correcto: false, mediciones: [], error: "Inicia sesión para ver tus mediciones", sinSesion: true };
+        }
+        const mediciones = Array.from({ length: 8 }, (_, indice) => {
+            const fecha = new Date(this.ahora.getTime() - (indice * 3 + 1) * 3600000);
+            return {
+                idMedicion: indice + 1,
+                valor: [82, 91, 104, 76, 118, 96, 88, 110][indice],
+                unidad: "µg/m³",
+                fecha: fecha.toISOString()
+            };
+        }).filter(medicion => {
+            const instante = new Date(medicion.fecha).getTime();
+            return instante >= desde.getTime() && instante < hasta.getTime();
+        }).sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+
+        return { correcto: true, mediciones, error: "" };
     }
 
     // --------------------------------------------------------
