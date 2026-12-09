@@ -65,7 +65,8 @@ public class AvisosServidorTest {
                                String fecha) {
         return "{\"idAviso\":" + id + ",\"tipo\":\"" + tipo + "\",\"contaminante\":\"O3\",\"valor\":" + valor
                 + ",\"unidad\":\"µg/m³\",\"zona\":" + (zona == null ? "null" : "\"" + zona + "\"")
-                + ",\"latitud\":" + lat + ",\"longitud\":" + lon + ",\"fechaCreacion\":\"" + fecha + "\"}";
+                + ",\"latitud\":" + lat + ",\"longitud\":" + lon + ",\"fechaCreacion\":\"" + fecha
+                + "\",\"leido\":false}";
     }
 
     // Una fila completa de un lugar: el aviso id ocurre `id` minutos después de BASE
@@ -103,6 +104,44 @@ public class AvisosServidorTest {
         }
     }
 
+    private static class ServidorMarcadoFalso implements LogicaFakeAvisos.ServidorMarcado {
+        final int codigo;
+        int llamadas;
+        String cuerpo;
+
+        ServidorMarcadoFalso(int codigo) {
+            this.codigo = codigo;
+        }
+
+        @Override
+        public void marcar(String texto, PeticionarioREST.RespuestaREST respuesta) {
+            llamadas++;
+            cuerpo = texto;
+            respuesta.callback(codigo, "");
+        }
+    }
+
+    private static class MarcadoApuntado implements LogicaFakeAvisos.RespuestaMarcarAvisos {
+        String llamado;
+        String mensaje;
+
+        @Override
+        public void avisosMarcados() {
+            llamado = "marcados";
+        }
+
+        @Override
+        public void sesionCaducada() {
+            llamado = "caducada";
+        }
+
+        @Override
+        public void error(String texto) {
+            llamado = "error";
+            mensaje = texto;
+        }
+    }
+
     // --- Aviso del servidor ----------------------------------------------------
 
     @Test
@@ -113,6 +152,8 @@ public class AvisosServidorTest {
         assertEquals(1, lista.size());
         Aviso aviso = lista.get(0);
         assertEquals(Aviso.Tipo.CONTAMINACION, aviso.tipo);
+        assertEquals(7, aviso.idAviso);
+        assertFalse(aviso.leidoServidor);
         assertEquals("AVISO:7", aviso.clave);
         assertEquals("Contaminación alta", aviso.titulo);
         assertEquals("200 µg/m³ de ozono en Casa (Gandía).", aviso.texto);
@@ -131,6 +172,14 @@ public class AvisosServidorTest {
         assertEquals("250 µg/m³ de ozono cerca de tu sensor.", aviso.texto);
         assertEquals("Cerca de tu sensor", aviso.zona);
         assertTrue(aviso.tieneZona());
+    }
+
+    @Test
+    public void aviso_leidoDesdeElServidorSeReconoce() {
+        String filaLeida = filaDeLugar(8).replace("\"leido\":false", "\"leido\":1");
+        Aviso aviso = Aviso.listaDesdeJSON("[" + filaLeida + "]").get(0);
+        assertEquals(8, aviso.idAviso);
+        assertTrue(aviso.leidoServidor);
     }
 
     @Test
@@ -430,5 +479,49 @@ public class AvisosServidorTest {
         // un aviso nuevo del servidor aparece como sin leer
         List<Aviso> conNuevo = Aviso.listaDesdeJSON(pagina(1, 4));
         assertEquals(3, Aviso.cuantosSinLeer(conNuevo, leidos));
+    }
+
+    @Test
+    public void marcarAvisosLeidos_enviaIdsYNotificaExito() throws Exception {
+        ServidorMarcadoFalso servidor = new ServidorMarcadoFalso(204);
+        MarcadoApuntado apuntado = new MarcadoApuntado();
+        LogicaFakeAvisos.marcarAvisosLeidos(servidor, Arrays.asList(3L, 4L), apuntado);
+
+        assertEquals(1, servidor.llamadas);
+        assertEquals(Arrays.asList(3L, 4L),
+                Arrays.asList(new org.json.JSONObject(servidor.cuerpo).getJSONArray("ids").getLong(0),
+                        new org.json.JSONObject(servidor.cuerpo).getJSONArray("ids").getLong(1)));
+        assertEquals("marcados", apuntado.llamado);
+    }
+
+    @Test
+    public void marcarAvisosLeidos_notificaSesionCaducadaYErrores() {
+        MarcadoApuntado caducada = new MarcadoApuntado();
+        LogicaFakeAvisos.marcarAvisosLeidos(new ServidorMarcadoFalso(401), Arrays.asList(3L), caducada);
+        assertEquals("caducada", caducada.llamado);
+
+        MarcadoApuntado sinConexion = new MarcadoApuntado();
+        LogicaFakeAvisos.marcarAvisosLeidos(new ServidorMarcadoFalso(0), Arrays.asList(3L), sinConexion);
+        assertEquals("error", sinConexion.llamado);
+        assertEquals(LogicaFakePerfil.MENSAJE_SIN_CONEXION, sinConexion.mensaje);
+
+        MarcadoApuntado fallo = new MarcadoApuntado();
+        LogicaFakeAvisos.marcarAvisosLeidos(new ServidorMarcadoFalso(500), Arrays.asList(3L), fallo);
+        assertEquals("error", fallo.llamado);
+        assertTrue(fallo.mensaje.contains("500"));
+    }
+
+    @Test
+    public void marcarAvisosLeidos_noEnviaUnaListaVaciaYRechazaIdsInvalidos() {
+        ServidorMarcadoFalso servidor = new ServidorMarcadoFalso(204);
+        MarcadoApuntado vacia = new MarcadoApuntado();
+        LogicaFakeAvisos.marcarAvisosLeidos(servidor, new ArrayList<>(), vacia);
+        assertEquals(0, servidor.llamadas);
+        assertEquals("marcados", vacia.llamado);
+
+        MarcadoApuntado invalido = new MarcadoApuntado();
+        LogicaFakeAvisos.marcarAvisosLeidos(servidor, Arrays.asList(0L), invalido);
+        assertEquals(0, servidor.llamadas);
+        assertEquals("error", invalido.llamado);
     }
 }

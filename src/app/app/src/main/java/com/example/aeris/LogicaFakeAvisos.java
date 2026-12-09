@@ -4,7 +4,8 @@
 //              Inicio. Pide los avisos de contaminación del usuario al
 //              servidor REST (GET /avisos?desdeId=) con el token de la
 //              sesión, pasando de página con desdeId, y se queda con los más
-//              recientes. Lo leído lo guarda AvisosLeidos en el teléfono.
+//              recientes. El estado leído se guarda localmente y se sincroniza
+//              con el servidor para compartirlo con la web (T012/T028).
 //              Diseño en doc/app_design.md. Tarea T008.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       19/11/2026
@@ -49,9 +50,19 @@ public class LogicaFakeAvisos {
         void error(String mensaje);
     }
 
+    public interface RespuestaMarcarAvisos {
+        void avisosMarcados();
+        void sesionCaducada();
+        void error(String mensaje);
+    }
+
     // Quien hace la llamada al servidor: GET /avisos?desdeId=N (se cambia en los tests)
     interface Servidor {
         void pedir(long desdeId, PeticionarioREST.RespuestaREST respuesta);
+    }
+
+    interface ServidorMarcado {
+        void marcar(String cuerpo, PeticionarioREST.RespuestaREST respuesta);
     }
 
     // Una página de la respuesta: sus avisos válidos, cuántas filas traía y el mayor idAviso
@@ -78,6 +89,50 @@ public class LogicaFakeAvisos {
         obtenerAvisos((desdeId, callback) -> new PeticionarioREST().hacerPeticionREST("GET",
                 LogicaFakeRegistro.URL_SERVIDOR + "/avisos?desdeId=" + desdeId, null, token, callback),
                 respuesta);
+    }
+
+    public void marcarAvisosLeidos(String token, List<Long> ids, RespuestaMarcarAvisos respuesta) {
+        marcarAvisosLeidos((cuerpo, callback) -> new PeticionarioREST().hacerPeticionREST("POST",
+                LogicaFakeRegistro.URL_SERVIDOR + "/marcarAvisosLeidos", cuerpo, token, callback),
+                ids, respuesta);
+    }
+
+    static void marcarAvisosLeidos(ServidorMarcado servidor, List<Long> ids,
+                                   RespuestaMarcarAvisos respuesta) {
+        if (ids == null) {
+            respuesta.error("La lista de avisos no es válida.");
+            return;
+        }
+        if (ids.isEmpty()) {
+            respuesta.avisosMarcados();
+            return;
+        }
+        JSONArray identificadores = new JSONArray();
+        for (Long id : ids) {
+            if (id == null || id <= 0) {
+                respuesta.error("Identificador de aviso no válido.");
+                return;
+            }
+            identificadores.put(id);
+        }
+        JSONObject cuerpo = new JSONObject();
+        try {
+            cuerpo.put("ids", identificadores);
+        } catch (JSONException error) {
+            respuesta.error("No se pudieron preparar los datos de lectura.");
+            return;
+        }
+        servidor.marcar(cuerpo.toString(), (codigo, cuerpoRespuesta) -> {
+            if (codigo == 204) {
+                respuesta.avisosMarcados();
+            } else if (codigo == CODIGO_SIN_SESION) {
+                respuesta.sesionCaducada();
+            } else if (codigo == CODIGO_SIN_CONEXION) {
+                respuesta.error(LogicaFakePerfil.MENSAJE_SIN_CONEXION);
+            } else {
+                respuesta.error("No se han podido sincronizar los avisos (error " + codigo + ").");
+            }
+        });
     }
 
     // -----------------------------------------------------------------------
