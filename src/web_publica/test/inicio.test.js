@@ -214,3 +214,159 @@ describe("puntoDelEnlace() (T028)", () => {
         expect(inicio.puntoDelEnlace("?lat=1&lon=1&aviso=" + "a".repeat(300)).texto).toHaveLength(200);
     });
 });
+
+// ------------------------------------------------------------
+// Capa interpolada (T036)
+// ------------------------------------------------------------
+
+describe("zonaParaPedir() (T036)", () => {
+    test("ordena los lados y devuelve la zona", () => {
+        expect(inicio.zonaParaPedir(38.97, 38.96, -0.17, -0.19)).toEqual({ latMin: 38.96, latMax: 38.97, lngMin: -0.19, lngMax: -0.17 });
+    });
+
+    test("null si un lado pasa de 0,5° o la zona no tiene tamaño", () => {
+        expect(inicio.zonaParaPedir(38, 38.6, -0.2, -0.1)).toBeNull();
+        expect(inicio.zonaParaPedir(38.9, 39, -1, 0)).toBeNull();
+        expect(inicio.zonaParaPedir(38.9, 38.9, -0.2, -0.1)).toBeNull();
+    });
+
+    test("recorta la zona al mundo", () => {
+        expect(inicio.zonaParaPedir(89.8, 90.2, 179.8, 180.3)).toEqual({ latMin: 89.8, latMax: 90, lngMin: 179.8, lngMax: 180 });
+    });
+});
+
+describe("mapaInterpoladoDesdeJSON() (T036)", () => {
+    test("se salta las celdas no válidas y pone 50 m y 10 m si faltan", () => {
+        const datos = inicio.mapaInterpoladoDesdeJSON({
+            contaminante: "O3", unidad: "µg/m³",
+            celdas: [{ lat: 38.967, lon: -0.181, valor: 84 }, { lat: "x", lon: 0, valor: 1 }, { lat: 95, lon: 0, valor: 1 }, null]
+        });
+        expect(datos.celdas).toHaveLength(1);
+        expect(datos.radioM).toBe(50);
+        expect(datos.tamanoCeldaM).toBe(10);
+    });
+
+    test("una respuesta rara da un mapa vacío", () => {
+        expect(inicio.mapaInterpoladoDesdeJSON(null).celdas).toEqual([]);
+        expect(inicio.mapaInterpoladoDesdeJSON({ celdas: "no" }).celdas).toEqual([]);
+    });
+});
+
+describe("celdas (T036)", () => {
+    const datos = { contaminante: "O3", unidad: "µg/m³", radioM: 50, tamanoCeldaM: 10, celdas: [{ lat: 38.967, lon: -0.181, valor: 95.4 }] };
+
+    test("cada celda mide 10 m de lado", () => {
+        const [[sur, oeste], [norte, este]] = inicio.limitesCelda(datos.celdas[0], 10);
+        expect((norte - sur) * 111320).toBeCloseTo(10, 5);
+        expect((este - oeste) * 111320 * Math.cos(38.967 * Math.PI / 180)).toBeCloseTo(10, 5);
+    });
+
+    test("celdaEn() encuentra la celda pulsada y nada fuera de ella", () => {
+        expect(inicio.celdaEn(datos, 38.96702, -0.18102)).toBe(datos.celdas[0]);
+        expect(inicio.celdaEn(datos, 38.9672, -0.181)).toBeNull();
+    });
+
+    test("la ficha dice el valor estimado, el nivel y la distancia", () => {
+        const ficha = inicio.textoFichaEstimada(datos, datos.celdas[0]);
+        expect(ficha.valor).toBe("≈ 95 µg/m³ · Bueno");
+        expect(ficha.detalle).toBe("Valor estimado (capa interpolada)");
+        expect(ficha.origen).toBe("Calculado con las mediciones a menos de 50 m");
+    });
+
+    test("la ficha se monta como texto", () => {
+        const nodo = inicio.contenidoFichaEstimada({ valor: "<b>x</b>", detalle: "d", origen: "o" });
+        expect(nodo.querySelector("b")).toBeNull();
+        expect(nodo.textContent).toContain("<b>x</b>");
+    });
+});
+
+describe("cargarInterpolado() (T036)", () => {
+    const CERCA = { zoom: 16, sur: 38.964, norte: 38.970, oeste: -0.186, este: -0.176 };
+
+    test("acercado pide la zona visible y guarda las celdas", async () => {
+        const capa = inicio.crearCapaInterpolada();
+        const pintar = jest.fn();
+        expect(await inicio.cargarInterpolado(new LogicaMapaFake(0, AHORA), capa, estadoInicial(), CERCA, pintar)).toBe(true);
+        expect(capa.datos.celdas.length).toBeGreaterThan(50);
+        expect(capa.datos.celdas.every(c => c.lat >= CERCA.sur && c.lat <= CERCA.norte)).toBe(true);
+        expect(pintar).toHaveBeenCalled();
+        expect(visible("pista-capa")).toBe(false);
+    });
+
+    test("no hay celdas a más de 50 m de una medición", async () => {
+        const capa = inicio.crearCapaInterpolada();
+        await inicio.cargarInterpolado(new LogicaMapaFake(0, AHORA), capa, estadoInicial(), CERCA, () => {});
+        const puntos = (await new LogicaMapaFake(0, AHORA).obtenerMediciones("O3")).mediciones;
+        for (const celda of capa.datos.celdas) {
+            const minima = Math.min(...puntos.map(p => inicio.distanciaKm(celda, p) * 1000));
+            expect(minima).toBeLessThanOrEqual(50.5);
+        }
+    });
+
+    test("lejos (zoom < 13) vacía la capa sin preguntar y pide acercarse", async () => {
+        const logica = { obtenerInterpolado: jest.fn() };
+        const capa = inicio.crearCapaInterpolada();
+        capa.datos.celdas = [{ lat: 1, lon: 1, valor: 1 }];
+        await inicio.cargarInterpolado(logica, capa, estadoInicial(), { ...CERCA, zoom: 12 }, () => {});
+        expect(logica.obtenerInterpolado).not.toHaveBeenCalled();
+        expect(capa.datos.celdas).toEqual([]);
+        expect(visible("pista-capa")).toBe(true);
+    });
+
+    test("tira la respuesta si ya se ha pedido otra zona", async () => {
+        let responder;
+        const logica = { obtenerInterpolado: () => new Promise(r => { responder = r; }) };
+        const capa = inicio.crearCapaInterpolada();
+        const primera = inicio.cargarInterpolado(logica, capa, estadoInicial(), CERCA, () => {});
+        capa.peticion++;                    // el mapa se ha movido
+        responder({ correcto: true, datos: { contaminante: "O3", celdas: [{ lat: 1, lon: 1, valor: 1 }] } });
+        expect(await primera).toBe(false);
+        expect(capa.datos.celdas).toEqual([]);
+    });
+
+    test("sin conexión se queda con las celdas que tenía", async () => {
+        const capa = inicio.crearCapaInterpolada();
+        capa.datos.celdas = [{ lat: 1, lon: 1, valor: 1 }];
+        const logica = { obtenerInterpolado: async () => ({ correcto: false, datos: null, error: "x" }) };
+        await inicio.cargarInterpolado(logica, capa, estadoInicial(), CERCA, () => {});
+        expect(capa.datos.celdas).toHaveLength(1);
+    });
+
+    test("con la capa oculta no pide nada", async () => {
+        const logica = { obtenerInterpolado: jest.fn() };
+        const capa = { ...inicio.crearCapaInterpolada(), visible: false };
+        expect(await inicio.cargarInterpolado(logica, capa, estadoInicial(), CERCA, () => {})).toBe(false);
+        expect(logica.obtenerInterpolado).not.toHaveBeenCalled();
+    });
+});
+
+describe("botón de la capa interpolada (T036)", () => {
+    test("empieza visible y alterna el texto, aria-pressed y la nota", () => {
+        const capa = inicio.crearCapaInterpolada();
+        const recargar = jest.fn();
+        const pintar = jest.fn();
+        inicio.pintarBotonCapa(capa);
+        const boton = document.getElementById("boton-capa-interpolada");
+        expect(boton.getAttribute("aria-pressed")).toBe("true");
+        expect(texto("texto-capa-interpolada")).toBe("Ocultar la capa interpolada");
+
+        inicio.cambiarCapaInterpolada(capa, recargar, pintar);
+        expect(capa.visible).toBe(false);
+        expect(boton.getAttribute("aria-pressed")).toBe("false");
+        expect(texto("texto-capa-interpolada")).toBe("Mostrar la capa interpolada");
+        expect(visible("nota-capa")).toBe(false);
+        expect(pintar).toHaveBeenCalled();
+
+        inicio.cambiarCapaInterpolada(capa, recargar, pintar);
+        expect(capa.visible).toBe(true);
+        expect(recargar).toHaveBeenCalledTimes(1);
+        expect(visible("nota-capa")).toBe(true);
+    });
+
+    test("ocultarla descarta la respuesta que esté en camino", () => {
+        const capa = inicio.crearCapaInterpolada();
+        const antes = capa.peticion;
+        inicio.cambiarCapaInterpolada(capa, () => {}, () => {});
+        expect(capa.peticion).toBe(antes + 1);
+    });
+});

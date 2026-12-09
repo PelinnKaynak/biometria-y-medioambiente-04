@@ -39,6 +39,14 @@ const ZOOM_INICIAL = 12;
 const ZOOM_MINIMO = 5;
 const RADIO_MANCHA_PX = 55;
 
+// Capa interpolada (T036). Igual que la app (MapaActivity, T014):
+// solo desde el zoom 13 y con zonas de 0,5° por lado como mucho.
+const METROS_POR_GRADO = 111320;
+const LADO_MAXIMO_GRADOS = 0.5;
+const ZOOM_MINIMO_CAPA = 13;
+const OPACIDAD_CELDA = 0.55;
+const MAPA_INTERPOLADO_VACIO = { contaminante: "", unidad: "", radioM: 50, tamanoCeldaM: 10, celdas: [] };
+
 const MESES_INICIO = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
 // ============================================================
@@ -162,6 +170,91 @@ function filtrarPorTipo(mediciones, tipos) {
     return mediciones.filter(m => tipos.includes(m.tipo));
 }
 
+// --------------------------------------------------------
+// sur: R, norte: R, oeste: R, este: R --> zonaParaPedir() --> Zona | null     (T036)
+//
+// Zona = ( latMin: R, latMax: R, lngMin: R, lngMax: R )
+// La parte visible del mapa como la quiere el servidor. null si un
+// lado pasa de 0,5°: tan lejos las celdas de 10 m no se verían y el
+// servidor respondería 400.
+// --------------------------------------------------------
+function zonaParaPedir(sur, norte, oeste, este) {
+    const latMin = Math.max(-90, Math.min(sur, norte));
+    const latMax = Math.min(90, Math.max(sur, norte));
+    const lngMin = Math.max(-180, Math.min(oeste, este));
+    const lngMax = Math.min(180, Math.max(oeste, este));
+    if (!(latMax > latMin) || !(lngMax > lngMin) ||
+        latMax - latMin > LADO_MAXIMO_GRADOS || lngMax - lngMin > LADO_MAXIMO_GRADOS) {
+        return null;
+    }
+    return { latMin, latMax, lngMin, lngMax };
+}
+
+// --------------------------------------------------------
+// json: Objeto --> mapaInterpoladoDesdeJSON() --> MapaInterpolado     (T036)
+//
+// Se salta las celdas sin números válidos. Si faltan el radio o el
+// tamaño de celda, 50 m y 10 m como en el servidor.
+// --------------------------------------------------------
+function mapaInterpoladoDesdeJSON(json) {
+    if (!json || typeof json !== "object") return { ...MAPA_INTERPOLADO_VACIO, celdas: [] };
+    const positivo = (valor, defecto) => (Number.isFinite(valor) && valor > 0 ? valor : defecto);
+    const celdas = (Array.isArray(json.celdas) ? json.celdas : []).filter(c =>
+        c && Number.isFinite(c.lat) && Number.isFinite(c.lon) && Number.isFinite(c.valor) &&
+        Math.abs(c.lat) <= 90 && Math.abs(c.lon) <= 180);
+    return {
+        contaminante: typeof json.contaminante === "string" ? json.contaminante : "",
+        unidad: typeof json.unidad === "string" ? json.unidad : "",
+        radioM: positivo(json.radioM, 50),
+        tamanoCeldaM: positivo(json.tamanoCeldaM, 10),
+        celdas
+    };
+}
+
+// --------------------------------------------------------
+// celda: Celda, tamanoM: R --> limitesCelda() --> [ [ sur, oeste ], [ norte, este ] ]     (T036)
+//
+// La celda es un cuadrado de tamanoM metros centrado en (lat, lon).
+// --------------------------------------------------------
+function limitesCelda(celda, tamanoM) {
+    const medioAlto = tamanoM / METROS_POR_GRADO / 2;
+    const medioAncho = tamanoM / (METROS_POR_GRADO * Math.cos(celda.lat * Math.PI / 180)) / 2;
+    return [[celda.lat - medioAlto, celda.lon - medioAncho], [celda.lat + medioAlto, celda.lon + medioAncho]];
+}
+
+// --------------------------------------------------------
+// datos: MapaInterpolado, lat: R, lon: R --> celdaEn() --> Celda | null     (T036)
+//
+// La celda que contiene el punto pulsado, o null si ahí no hay
+// estimación (a más de 50 m de cualquier medición).
+// --------------------------------------------------------
+function celdaEn(datos, lat, lon) {
+    for (const celda of datos.celdas) {
+        const [[sur, oeste], [norte, este]] = limitesCelda(celda, datos.tamanoCeldaM);
+        if (lat >= sur && lat <= norte && lon >= oeste && lon <= este) return celda;
+    }
+    return null;
+}
+
+// --------------------------------------------------------
+// datos: MapaInterpolado, celda: Celda --> textoFichaEstimada() --> ( valor, detalle, origen: Text )     (T036)
+//
+// Los mismos textos que la ficha de la app: «≈ 95 µg/m³ · Bueno».
+// --------------------------------------------------------
+function textoFichaEstimada(datos, celda) {
+    const nivel = nivelContaminante(datos.contaminante, celda.valor);
+    const valor = formatearValor(celda.valor, datos.contaminante) + (datos.unidad ? " " + datos.unidad : "");
+    return {
+        valor: "≈ " + valor + " · " + nivel.texto,
+        detalle: "Valor estimado (capa interpolada)",
+        origen: "Calculado con las mediciones a menos de " + Math.round(datos.radioM) + " m"
+    };
+}
+
+function formatearValor(valor, contaminante) {
+    return contaminante === "CO" ? String(valor).replace(".", ",") : String(Math.round(valor));
+}
+
 // ============================================================
 // Página
 // ============================================================
@@ -199,9 +292,6 @@ function pintarZona(estado) {
     $i("hora-zona").textContent = textoActualizado(medicion.fecha, estado.ahora);
 }
 
-function formatearValor(valor, contaminante) {
-    return contaminante === "CO" ? String(valor).replace(".", ",") : String(Math.round(valor));
-}
 
 // --------------------------------------------------------
 // estado: EstadoInicio --> pintarAvisoMapa()
@@ -242,7 +332,8 @@ function pintarMapa(mapa, capas, estado) {
         const tipo = m.tipo === "oficial" ? "Estación oficial" : "Sensor ciudadano";
         L.circleMarker([m.lat, m.lon], {
             radius: m.tipo === "oficial" ? 6 : 5,
-            color: "#FFFFFF", weight: 2, fillColor: "#3A2853", fillOpacity: 1
+            color: "#FFFFFF", weight: 2, fillColor: "#3A2853", fillOpacity: 1,
+            bubblingMouseEvents: false          // que el clic no llegue también a la capa interpolada
         }).bindPopup(
             `<strong>${m.municipio}</strong><br>${n.texto} · ${formatearValor(m.valor, estado.contaminante)} ${m.unidad}` +
             `<br><span class="popup-detalle">${tipo} · ${textoActualizado(m.fecha, estado.ahora).replace("Actualizado ", "")}</span>`
@@ -360,6 +451,137 @@ function marcarPuntoAviso(mapa, punto) {
     }
 }
 
+// ============================================================
+// Capa interpolada (T036)
+// ============================================================
+//
+// CapaInterpolada = ( visible: B, peticion: N, datos: MapaInterpolado )
+// Vista = ( zoom: R, sur: R, norte: R, oeste: R, este: R )
+//
+// El contador de peticiones sirve para tirar las respuestas que
+// llegan tarde (se ha movido el mapa o cambiado el contaminante).
+
+function crearCapaInterpolada() {
+    return { visible: true, peticion: 0, datos: { ...MAPA_INTERPOLADO_VACIO, celdas: [] } };
+}
+
+// --------------------------------------------------------
+// logica: LogicaMapa, capa: CapaInterpolada, estado: EstadoInicio,
+// vista: Vista, pintar: () --> cargarInterpolado() --> B
+//
+// Pide las celdas de la parte visible. Con la capa oculta no hace
+// nada. Lejos (zoom < 13 o lado > 0,5°) la vacía. Si falla la
+// conexión se queda con las celdas que tenía. Devuelve si ha
+// cambiado la capa.
+// --------------------------------------------------------
+async function cargarInterpolado(logica, capa, estado, vista, pintar) {
+    if (!capa.visible) return false;
+    const peticion = ++capa.peticion;
+    const zona = vista.zoom < ZOOM_MINIMO_CAPA ? null : zonaParaPedir(vista.sur, vista.norte, vista.oeste, vista.este);
+    pintarPistaCapa(capa, vista.zoom);
+    if (!zona) {
+        capa.datos = { ...MAPA_INTERPOLADO_VACIO, celdas: [] };
+        pintar();
+        return true;
+    }
+    const contaminante = estado.contaminante;
+    const resultado = await logica.obtenerInterpolado(contaminante, zona);
+    if (peticion !== capa.peticion || !capa.visible || contaminante !== estado.contaminante) return false;
+    if (!resultado.correcto) return false;
+    capa.datos = mapaInterpoladoDesdeJSON(resultado.datos);
+    pintar();
+    return true;
+}
+
+// --------------------------------------------------------
+// capa: CapaInterpolada, recargar: (), pintar: () --> cambiarCapaInterpolada()
+//
+// El botón de la capa la enseña o la esconde. Escondida, el mapa
+// solo tiene los puntos y las manchas.
+// --------------------------------------------------------
+function cambiarCapaInterpolada(capa, recargar, pintar) {
+    capa.visible = !capa.visible;
+    pintarBotonCapa(capa);
+    if (capa.visible) {
+        recargar();
+    } else {
+        capa.peticion++;                        // descarta la respuesta que esté en camino
+        pintar();
+    }
+}
+
+// --------------------------------------------------------
+// capa: CapaInterpolada --> pintarBotonCapa()
+// --------------------------------------------------------
+function pintarBotonCapa(capa) {
+    const boton = $i("boton-capa-interpolada");
+    boton.classList.toggle("activo", capa.visible);
+    boton.setAttribute("aria-pressed", String(capa.visible));
+    $i("texto-capa-interpolada").textContent = capa.visible ? "Ocultar la capa interpolada" : "Mostrar la capa interpolada";
+    $i("nota-capa").classList.toggle("oculto", !capa.visible);
+    if (!capa.visible) $i("pista-capa").classList.add("oculto");
+}
+
+// --------------------------------------------------------
+// capa: CapaInterpolada, zoom: R --> pintarPistaCapa()
+// Con la capa visible pero el mapa lejos, se pide acercarse.
+// --------------------------------------------------------
+function pintarPistaCapa(capa, zoom) {
+    $i("pista-capa").classList.toggle("oculto", !capa.visible || zoom >= ZOOM_MINIMO_CAPA);
+}
+
+// --------------------------------------------------------
+// ficha: ( valor, detalle, origen ) --> contenidoFichaEstimada() --> Elemento
+// Se monta con textContent: nada de lo que llega se trata como HTML.
+// --------------------------------------------------------
+function contenidoFichaEstimada(ficha) {
+    const contenido = document.createElement("div");
+    contenido.className = "ficha-estimada";
+    const valor = document.createElement("strong");
+    valor.textContent = ficha.valor;
+    const detalle = document.createElement("span");
+    detalle.className = "popup-detalle";
+    detalle.textContent = ficha.detalle;
+    const origen = document.createElement("span");
+    origen.className = "popup-detalle";
+    origen.textContent = ficha.origen;
+    contenido.append(valor, detalle, origen);
+    return contenido;
+}
+
+// --------------------------------------------------------
+// creado: ( mapa, capas ), capa: CapaInterpolada --> pintarInterpolado()
+//
+// Un cuadrado por celda, del color de su nivel y al 55 %. Mientras
+// se ven las celdas, las manchas difuminadas se esconden para que
+// no las tapen.
+// --------------------------------------------------------
+function pintarInterpolado(creado, capa) {
+    const grupo = creado.capas.interpolado;
+    grupo.clearLayers();
+    const hayCeldas = capa.visible && capa.datos.celdas.length > 0;
+    creado.mapa.getPane("zonas").classList.toggle("oculto", hayCeldas);
+    if (!hayCeldas) {
+        creado.mapa.closePopup();
+        return;
+    }
+    for (const celda of capa.datos.celdas) {
+        const nivel = nivelContaminante(capa.datos.contaminante, celda.valor);
+        L.rectangle(limitesCelda(celda, capa.datos.tamanoCeldaM), {
+            renderer: creado.lienzo, stroke: false, fillColor: COLOR_NIVEL[nivel.clase],
+            fillOpacity: OPACIDAD_CELDA, interactive: false
+        }).addTo(grupo);
+    }
+}
+
+// --------------------------------------------------------
+// mapa: L.Map --> vistaDelMapa() --> Vista
+// --------------------------------------------------------
+function vistaDelMapa(mapa) {
+    const caja = mapa.getBounds();
+    return { zoom: mapa.getZoom(), sur: caja.getSouth(), norte: caja.getNorth(), oeste: caja.getWest(), este: caja.getEast() };
+}
+
 function crearMapa() {
     if (typeof L === "undefined") return null;
     const mapa = L.map("mapa", { zoomControl: false, scrollWheelZoom: false, minZoom: ZOOM_MINIMO })
@@ -371,7 +593,14 @@ function crearMapa() {
     }).addTo(mapa);
     mapa.createPane("zonas");
     mapa.getPane("zonas").classList.add("capa-zonas");
-    return { mapa, capas: { zonas: L.layerGroup().addTo(mapa), puntos: L.layerGroup().addTo(mapa) } };
+    // Las celdas interpoladas van debajo de los puntos (T036)
+    mapa.createPane("interpolado");
+    mapa.getPane("interpolado").style.zIndex = "350";
+    const lienzo = L.canvas({ pane: "interpolado" });
+    return {
+        mapa, lienzo,
+        capas: { zonas: L.layerGroup().addTo(mapa), puntos: L.layerGroup().addTo(mapa), interpolado: L.layerGroup().addTo(mapa) }
+    };
 }
 
 async function iniciarPaginaInicio() {
@@ -388,8 +617,32 @@ async function iniciarPaginaInicio() {
     const pintar = () => creado && pintarMapa(creado.mapa, creado.capas, estado);
     const irAPunto = punto => creado && creado.mapa.flyTo([punto.lat, punto.lon], 10, { duration: 0.8 });
 
+    // Capa interpolada (T036)
+    const capa = crearCapaInterpolada();
+    const pintarCapa = () => creado && pintarInterpolado(creado, capa);
+    const recargarCapa = () => creado && cargarInterpolado(logica, capa, estado, vistaDelMapa(creado.mapa), pintarCapa);
+    pintarBotonCapa(capa);
+    $i("boton-capa-interpolada").addEventListener("click", () => cambiarCapaInterpolada(capa, recargarCapa, pintarCapa));
+    if (creado) {
+        creado.mapa.on("moveend", recargarCapa);
+        creado.mapa.on("click", evento => {
+            const celda = capa.visible ? celdaEn(capa.datos, evento.latlng.lat, evento.latlng.lng) : null;
+            if (!celda) return;
+            L.popup().setLatLng([celda.lat, celda.lon])
+                .setContent(contenidoFichaEstimada(textoFichaEstimada(capa.datos, celda)))
+                .openOn(creado.mapa);
+        });
+    }
+
     for (const boton of document.querySelectorAll("[data-contaminante]")) {
-        boton.addEventListener("click", () => cambiarContaminante(logica, estado, boton.dataset.contaminante, pintar));
+        boton.addEventListener("click", async () => {
+            // Las celdas del contaminante anterior ya no valen
+            capa.peticion++;
+            capa.datos = { ...MAPA_INTERPOLADO_VACIO, celdas: [] };
+            pintarCapa();
+            await cambiarContaminante(logica, estado, boton.dataset.contaminante, pintar);
+            recargarCapa();
+        });
     }
     for (const casilla of document.querySelectorAll("#capas input")) {
         casilla.addEventListener("change", () => {
@@ -405,6 +658,7 @@ async function iniciarPaginaInicio() {
     $i("campo-buscar").addEventListener("change", () => buscar(estado, $i("campo-buscar").value, irAPunto));
 
     await cambiarContaminante(logica, estado, "O3", pintar);
+    recargarCapa();
 
     // Si se viene de un aviso de Mi cuenta, se enseña dónde fue (T028)
     const punto = puntoDelEnlace(window.location.search);
@@ -416,6 +670,9 @@ if (typeof module !== "undefined") {
         nivelContaminante, distanciaKm, medicionMasCercana, normalizar, buscarMunicipio, listaMunicipios,
         textoActualizado, accesoCabecera, filtrarPorTipo, pintarZona, cambiarContaminante, buscar, pintarCabecera,
         puntoDelEnlace,
+        zonaParaPedir, mapaInterpoladoDesdeJSON, limitesCelda, celdaEn, textoFichaEstimada,
+        crearCapaInterpolada, cargarInterpolado, cambiarCapaInterpolada, pintarBotonCapa, contenidoFichaEstimada,
+        ZOOM_MINIMO_CAPA, LADO_MAXIMO_GRADOS,
         ZONA_POR_DEFECTO, ZOOM_INICIAL, ZOOM_MINIMO, LIMITES_NIVEL, NIVELES
     };
 } else {

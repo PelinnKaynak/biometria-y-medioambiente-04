@@ -31,8 +31,18 @@ var PUNTOS_PRUEBA = [
     ["Córdoba", 37.888, -4.779, "ciudadano", 158],
     ["Málaga", 36.721, -4.421, "oficial", 96, 39, 26, 0.4],
     ["Granada", 37.177, -3.599, "ciudadano", 112],
-    ["Badajoz", 38.879, -6.971, "oficial", 103, 15, 21, 0.2]
+    ["Badajoz", 38.879, -6.971, "oficial", 103, 15, 21, 0.2],
+    // Dos sensores más en el centro de Gandia, a unos 50 m del primero,
+    // para que la capa interpolada (T036) mezcle valores al acercarse
+    ["Gandia", 38.9674, -0.1806, "ciudadano", 97],
+    ["Gandia", 38.9667, -0.1815, "ciudadano", 112]
 ];
+
+// Igual que el servidor (logica/Mapa.js): celdas de 10 m y nada más
+// allá de 50 m de una medición
+var METROS_POR_GRADO_PRUEBA = 111320;
+var TAMANO_CELDA_PRUEBA_M = 10;
+var RADIO_PRUEBA_M = 50;
 
 var COLUMNA_CONTAMINANTE = { O3: 4, NO2: 5, PM10: 6, CO: 7 };
 var UNIDAD_CONTAMINANTE = { O3: "µg/m³", NO2: "µg/m³", PM10: "µg/m³", CO: "mg/m³" };
@@ -89,8 +99,89 @@ class LogicaMapaFake {
             }));
         return { correcto: true, mediciones, error: "" };
     }
+
+    // --------------------------------------------------------
+    // contaminante: Text, zona: Zona --> obtenerInterpolado() --> r: ResultadoInterpolado <--   (T036)
+    //
+    // Zona = ( latMin: R, latMax: R, lngMin: R, lngMax: R )
+    // ResultadoInterpolado = ( correcto: B, datos: MapaInterpolado, error: Text )
+    // MapaInterpolado = ( contaminante, unidad, radioM, tamanoCeldaM, celdas: [ ( lat, lon, valor ) ] )
+    //
+    // Calcula la rejilla como el servidor: inversa de la distancia al
+    // cuadrado con las mediciones a menos de 50 m.
+    // --------------------------------------------------------
+    async obtenerInterpolado(contaminante, zona) {
+        await new Promise(resolver => setTimeout(resolver, this.retardo_ms));
+        const columna = COLUMNA_CONTAMINANTE[contaminante];
+        if (columna === undefined) {
+            return { correcto: false, datos: null, error: "Contaminante desconocido" };
+        }
+        if (!zona || zona.latMax - zona.latMin > 0.5 || zona.lngMax - zona.lngMin > 0.5) {
+            return { correcto: false, datos: null, error: "La zona es demasiado grande" };
+        }
+        const puntos = PUNTOS_PRUEBA
+            .filter(p => p[columna] !== undefined)
+            .map(p => ({ lat: p[1], lon: p[2], valor: p[columna] }));
+        return {
+            correcto: true,
+            datos: {
+                contaminante, unidad: UNIDAD_CONTAMINANTE[contaminante],
+                radioM: RADIO_PRUEBA_M, tamanoCeldaM: TAMANO_CELDA_PRUEBA_M,
+                celdas: celdasPrueba(puntos, zona)
+            },
+            error: ""
+        };
+    }
+}
+
+function distanciaPruebaM(lat1, lon1, lat2, lon2) {
+    const rad = Math.PI / 180;
+    const dLat = (lat2 - lat1) * rad;
+    const dLon = (lon2 - lon1) * rad;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+    return 2 * 6371000 * Math.asin(Math.sqrt(a));
+}
+
+// --------------------------------------------------------
+// puntos: [ ( lat, lon, valor ) ], zona: Zona --> celdasPrueba() --> [ Celda ]
+// La misma rejilla fija del servidor (filas de 10 m de alto).
+// --------------------------------------------------------
+function celdasPrueba(puntos, zona) {
+    const dLat = TAMANO_CELDA_PRUEBA_M / METROS_POR_GRADO_PRUEBA;
+    const margenLat = RADIO_PRUEBA_M / METROS_POR_GRADO_PRUEBA;
+    const centros = new Map();
+    for (const p of puntos) {
+        for (let i = Math.floor((p.lat - margenLat) / dLat); i <= Math.floor((p.lat + margenLat) / dLat); i++) {
+            const lat = (i + 0.5) * dLat;
+            if (lat < zona.latMin || lat > zona.latMax) continue;
+            const coseno = Math.cos(lat * Math.PI / 180);
+            const dLon = TAMANO_CELDA_PRUEBA_M / (METROS_POR_GRADO_PRUEBA * coseno);
+            const margenLon = RADIO_PRUEBA_M / (METROS_POR_GRADO_PRUEBA * coseno);
+            for (let j = Math.floor((p.lon - margenLon) / dLon); j <= Math.floor((p.lon + margenLon) / dLon); j++) {
+                const lon = (j + 0.5) * dLon;
+                if (lon < zona.lngMin || lon > zona.lngMax) continue;
+                if (distanciaPruebaM(lat, lon, p.lat, p.lon) <= RADIO_PRUEBA_M) centros.set(i + "," + j, [lat, lon]);
+            }
+        }
+    }
+    const celdas = [];
+    for (const [lat, lon] of centros.values()) {
+        let suma = 0;
+        let pesos = 0;
+        let encima = null;
+        for (const p of puntos) {
+            const d = distanciaPruebaM(lat, lon, p.lat, p.lon);
+            if (d > RADIO_PRUEBA_M) continue;
+            if (d < 1) { encima = p.valor; break; }
+            suma += p.valor / (d * d);
+            pesos += 1 / (d * d);
+        }
+        const valor = encima !== null ? encima : suma / pesos;
+        celdas.push({ lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)), valor: Math.round(valor * 100) / 100 });
+    }
+    return celdas;
 }
 
 if (typeof module !== "undefined") {
-    module.exports = { LogicaMapaFake, CLAVE_SESION_MAPA, UNIDAD_CONTAMINANTE };
+    module.exports = { LogicaMapaFake, CLAVE_SESION_MAPA, UNIDAD_CONTAMINANTE, celdasPrueba };
 }
