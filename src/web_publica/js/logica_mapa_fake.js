@@ -80,6 +80,8 @@ class LogicaMapaFake {
     // --------------------------------------------------------
     async obtenerMediciones(contaminante) {
         await new Promise(resolver => setTimeout(resolver, this.retardo_ms));
+        // Como el servidor real: todavía no hay mediciones de temperatura (T032)
+        if (contaminante === "TEMP") return { correcto: true, mediciones: [], error: "" };
         const columna = COLUMNA_CONTAMINANTE[contaminante];
         if (columna === undefined) {
             return { correcto: false, mediciones: [], error: "Contaminante desconocido" };

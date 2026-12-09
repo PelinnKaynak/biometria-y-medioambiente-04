@@ -26,9 +26,27 @@ const NIVELES = [
     { texto: "Muy malo", clase: "muy-malo" }
 ];
 
-const COLOR_NIVEL = { bueno: "#4E9C83", moderado: "#E3B341", malo: "#D9636B", "muy-malo": "#8E3B5B" };
+// Temperatura (T032): su propia escala, la misma que la app (EscalaMapa)
+const TEMPERATURA = "TEMP";
+const LIMITES_TEMPERATURA = [15, 25, 32];
+const NIVELES_TEMPERATURA = [
+    { texto: "Frío", clase: "frio" },
+    { texto: "Templado", clase: "templado" },
+    { texto: "Calor", clase: "calor" },
+    { texto: "Mucho calor", clase: "mucho-calor" }
+];
 
-const NOMBRE_CONTAMINANTE = { O3: "Ozono", NO2: "NO₂", PM10: "PM10", CO: "CO" };
+const COLOR_NIVEL = {
+    bueno: "#4E9C83", moderado: "#E3B341", malo: "#D9636B", "muy-malo": "#8E3B5B",
+    frio: "#4A7FC9", templado: "#5BAA8C", calor: "#E5A13B", "mucho-calor": "#D2504B"
+};
+
+const NOMBRE_CONTAMINANTE = { O3: "Ozono", NO2: "NO₂", PM10: "PM10", CO: "CO", TEMP: "Temperatura" };
+
+// El mapa se vuelve a pedir cada 5 minutos sin recargar la página (T032)
+const CADA_5_MINUTOS_MS = 5 * 60 * 1000;
+// «Tu zona» usa el municipio de la medición más cercana si está a menos de esto
+const DISTANCIA_MUNICIPIO_KM = 15;
 
 // «Tu zona» empieza en Gandia. El buscador la cambia.
 const ZONA_POR_DEFECTO = { municipio: "Gandia", lat: 38.967, lon: -0.181 };
@@ -59,9 +77,60 @@ const MESES_INICIO = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "s
 // Nivel = ( texto: Text, clase: Text )
 // --------------------------------------------------------
 function nivelContaminante(contaminante, valor) {
-    const limites = LIMITES_NIVEL[contaminante] || LIMITES_NIVEL.O3;
+    const temperatura = contaminante === TEMPERATURA;
+    const limites = temperatura ? LIMITES_TEMPERATURA : (LIMITES_NIVEL[contaminante] || LIMITES_NIVEL.O3);
+    const niveles = temperatura ? NIVELES_TEMPERATURA : NIVELES;
     const indice = limites.findIndex(limite => valor <= limite);
-    return NIVELES[indice === -1 ? NIVELES.length - 1 : indice];
+    return niveles[indice === -1 ? niveles.length - 1 : indice];
+}
+
+// --------------------------------------------------------
+// contaminante: Text --> nivelesDeEscala() --> [ Nivel ]       (T032)
+// Los cuatro niveles que enseña la leyenda.
+// --------------------------------------------------------
+function nivelesDeEscala(contaminante) {
+    return contaminante === TEMPERATURA ? NIVELES_TEMPERATURA : NIVELES;
+}
+
+// --------------------------------------------------------
+// contaminante: Text --> textoSinDatos() --> Text       (T032)
+// Igual que la app: la temperatura tiene su propio mensaje.
+// --------------------------------------------------------
+function textoSinDatos(contaminante) {
+    return contaminante === TEMPERATURA
+        ? "Todavía no hay mediciones de temperatura de los sensores."
+        : "Todavía no hay mediciones de " + NOMBRE_CONTAMINANTE[contaminante] + " en el mapa.";
+}
+
+// --------------------------------------------------------
+// posicion: Punto, mediciones: [ MedicionMapa ] --> zonaDeUbicacion() --> Zona       (T032)
+//
+// Zona = ( municipio: Text, lat: R, lon: R )
+// La zona del usuario con el nombre del municipio de la medición
+// más cercana. Si no hay ninguna a menos de 15 km, «tu ubicación».
+// --------------------------------------------------------
+function zonaDeUbicacion(posicion, mediciones) {
+    const cercana = medicionMasCercana(mediciones, posicion);
+    const municipio = cercana && distanciaKm(posicion, cercana) <= DISTANCIA_MUNICIPIO_KM && cercana.municipio
+        ? cercana.municipio : "tu ubicación";
+    return { municipio, lat: posicion.lat, lon: posicion.lon };
+}
+
+// --------------------------------------------------------
+// geolocalizacion: Geolocation | undefined, espera_ms: N --> pedirUbicacion() --> Punto | null       (T032)
+//
+// Si el navegador no la tiene, el usuario no da permiso o tarda
+// demasiado, null: el mapa se queda en Gandia.
+// --------------------------------------------------------
+function pedirUbicacion(geolocalizacion, espera_ms = 8000) {
+    if (!geolocalizacion || typeof geolocalizacion.getCurrentPosition !== "function") return Promise.resolve(null);
+    return new Promise(resolver => {
+        geolocalizacion.getCurrentPosition(
+            posicion => resolver({ lat: posicion.coords.latitude, lon: posicion.coords.longitude }),
+            () => resolver(null),
+            { enableHighAccuracy: false, timeout: espera_ms, maximumAge: 10 * 60 * 1000 }
+        );
+    });
 }
 
 // --------------------------------------------------------
@@ -252,6 +321,7 @@ function textoFichaEstimada(datos, celda) {
 }
 
 function formatearValor(valor, contaminante) {
+    if (contaminante === TEMPERATURA) return (Math.round(valor * 10) / 10).toString().replace(".", ",");
     return contaminante === "CO" ? String(valor).replace(".", ",") : String(Math.round(valor));
 }
 
@@ -278,7 +348,7 @@ function pintarZona(estado) {
     if (!medicion) {
         nivel.textContent = "Sin datos";
         nivel.className = "nivel-zona";
-        $i("valor-zona").textContent = "Todavía no hay mediciones de " + NOMBRE_CONTAMINANTE[estado.contaminante] + " en el mapa.";
+        $i("valor-zona").textContent = textoSinDatos(estado.contaminante);
         $i("hora-zona").textContent = "";
         return;
     }
@@ -286,7 +356,7 @@ function pintarZona(estado) {
     const n = nivelContaminante(estado.contaminante, medicion.valor);
     nivel.textContent = n.texto;
     nivel.className = "nivel-zona nivel-" + n.clase;
-    const lejos = distanciaKm(estado.zona, medicion) > 15 ? " (medido en " + medicion.municipio + ")" : "";
+    const lejos = distanciaKm(estado.zona, medicion) > DISTANCIA_MUNICIPIO_KM ? " (medido en " + medicion.municipio + ")" : "";
     $i("valor-zona").textContent = NOMBRE_CONTAMINANTE[estado.contaminante] + ": " +
         formatearValor(medicion.valor, estado.contaminante) + " " + medicion.unidad + lejos;
     $i("hora-zona").textContent = textoActualizado(medicion.fecha, estado.ahora);
@@ -301,11 +371,28 @@ function pintarAvisoMapa(estado, error = "") {
     if (error) {
         aviso.textContent = error;
     } else if (estado.mediciones.length === 0) {
-        aviso.textContent = "Todavía no hay mediciones para mostrar en el mapa.";
+        aviso.textContent = estado.contaminante === TEMPERATURA
+            ? textoSinDatos(TEMPERATURA) : "Todavía no hay mediciones para mostrar en el mapa.";
     } else {
         aviso.textContent = "";
     }
     aviso.classList.toggle("oculto", aviso.textContent === "");
+}
+
+// --------------------------------------------------------
+// contaminante: Text --> pintarLeyenda()       (T032)
+// Con la temperatura, la leyenda pasa a Frío … Mucho calor.
+// --------------------------------------------------------
+function pintarLeyenda(contaminante) {
+    const leyenda = document.querySelector(".leyenda-mapa");
+    leyenda.setAttribute("aria-label", contaminante === TEMPERATURA ? "Leyenda de la temperatura" : "Leyenda");
+    leyenda.replaceChildren(...nivelesDeEscala(contaminante).map(nivel => {
+        const elemento = document.createElement("li");
+        const punto = document.createElement("span");
+        punto.className = "punto punto-" + nivel.clase;
+        elemento.append(punto, nivel.texto);
+        return elemento;
+    }));
 }
 
 // --------------------------------------------------------
@@ -355,9 +442,32 @@ async function cambiarContaminante(logica, estado, contaminante, pintar) {
     estado.contaminante = contaminante;
     estado.mediciones = resultado.correcto ? resultado.mediciones : [];
     rellenarMunicipios(estado.mediciones);
+    pintarLeyenda(contaminante);
     pintarAvisoMapa(estado, resultado.correcto ? "" : resultado.error);
     pintarZona(estado);
     pintar();
+}
+
+// --------------------------------------------------------
+// logica: LogicaMapa, estado: EstadoInicio, pintar: () --> actualizarMapa()       (T032)
+//
+// Vuelve a pedir lo que se está viendo (cada 5 minutos). Si
+// mientras tanto se ha cambiado de contaminante, no toca nada.
+// --------------------------------------------------------
+async function actualizarMapa(logica, estado, pintar) {
+    const contaminante = estado.contaminante;
+    const resultado = await logica.obtenerMediciones(contaminante);
+    if (contaminante !== estado.contaminante) return false;
+    estado.ahora = new Date();
+    if (resultado.correcto) {
+        estado.mediciones = resultado.mediciones;
+        rellenarMunicipios(estado.mediciones);
+    }
+    // Sin conexión se quedan los puntos que había y sale el aviso
+    pintarAvisoMapa(estado, resultado.correcto ? "" : resultado.error);
+    pintarZona(estado);
+    pintar();
+    return true;
 }
 
 function rellenarMunicipios(mediciones) {
@@ -477,8 +587,11 @@ function crearCapaInterpolada() {
 async function cargarInterpolado(logica, capa, estado, vista, pintar) {
     if (!capa.visible) return false;
     const peticion = ++capa.peticion;
-    const zona = vista.zoom < ZOOM_MINIMO_CAPA ? null : zonaParaPedir(vista.sur, vista.norte, vista.oeste, vista.este);
-    pintarPistaCapa(capa, vista.zoom);
+    // El servidor todavía no interpola la temperatura (igual que en la app)
+    const zona = vista.zoom < ZOOM_MINIMO_CAPA || estado.contaminante === TEMPERATURA
+        ? null : zonaParaPedir(vista.sur, vista.norte, vista.oeste, vista.este);
+    // Con la temperatura no hay capa, así que tampoco se pide acercarse
+    pintarPistaCapa(capa, estado.contaminante === TEMPERATURA ? Infinity : vista.zoom);
     if (!zona) {
         capa.datos = { ...MAPA_INTERPOLADO_VACIO, celdas: [] };
         pintar();
@@ -660,9 +773,27 @@ async function iniciarPaginaInicio() {
     await cambiarContaminante(logica, estado, "O3", pintar);
     recargarCapa();
 
-    // Si se viene de un aviso de Mi cuenta, se enseña dónde fue (T028)
+    // Si se viene de un aviso de Mi cuenta, se enseña dónde fue (T028).
+    // Si no, el mapa se centra en el usuario si deja ver su ubicación (T032).
     const punto = puntoDelEnlace(window.location.search);
-    if (creado && punto) marcarPuntoAviso(creado.mapa, punto);
+    if (creado && punto) {
+        marcarPuntoAviso(creado.mapa, punto);
+    } else {
+        const zonaInicial = estado.zona;
+        pedirUbicacion(navigator.geolocation).then(posicion => {
+            // Si mientras tanto ha buscado un municipio, se respeta su búsqueda
+            if (!posicion || estado.zona !== zonaInicial) return;
+            estado.zona = zonaDeUbicacion(posicion, estado.mediciones);
+            pintarZona(estado);
+            if (creado) creado.mapa.setView([posicion.lat, posicion.lon], ZOOM_INICIAL);
+        });
+    }
+
+    // Cada 5 minutos, mediciones y capa al día sin recargar (T032)
+    setInterval(() => {
+        if (document.hidden) return;
+        actualizarMapa(logica, estado, pintar).then(cambiado => { if (cambiado) recargarCapa(); });
+    }, CADA_5_MINUTOS_MS);
 }
 
 if (typeof module !== "undefined") {
@@ -670,6 +801,8 @@ if (typeof module !== "undefined") {
         nivelContaminante, distanciaKm, medicionMasCercana, normalizar, buscarMunicipio, listaMunicipios,
         textoActualizado, accesoCabecera, filtrarPorTipo, pintarZona, cambiarContaminante, buscar, pintarCabecera,
         puntoDelEnlace,
+        nivelesDeEscala, textoSinDatos, zonaDeUbicacion, pedirUbicacion, pintarLeyenda, actualizarMapa,
+        TEMPERATURA, CADA_5_MINUTOS_MS,
         zonaParaPedir, mapaInterpoladoDesdeJSON, limitesCelda, celdaEn, textoFichaEstimada,
         crearCapaInterpolada, cargarInterpolado, cambiarCapaInterpolada, pintarBotonCapa, contenidoFichaEstimada,
         ZOOM_MINIMO_CAPA, LADO_MAXIMO_GRADOS,

@@ -370,3 +370,133 @@ describe("botón de la capa interpolada (T036)", () => {
         expect(capa.peticion).toBe(antes + 1);
     });
 });
+
+// ------------------------------------------------------------
+// Temperatura, ubicación y actualización (T032)
+// ------------------------------------------------------------
+
+describe("temperatura (T032)", () => {
+    test.each([[10, "Frío"], [15, "Frío"], [20, "Templado"], [28, "Calor"], [35, "Mucho calor"]])(
+        "%p °C es %s", (valor, nivel) => {
+            expect(inicio.nivelContaminante("TEMP", valor).texto).toBe(nivel);
+        });
+
+    test("la temperatura se escribe con un decimal y coma", async () => {
+        const estado = { ...estadoInicial(), contaminante: "TEMP",
+            mediciones: [{ municipio: "Gandia", lat: 38.967, lon: -0.181, tipo: "ciudadano", valor: 21.46, unidad: "°C", fecha: AHORA.toISOString() }] };
+        inicio.pintarZona(estado);
+        expect(texto("nivel-zona")).toBe("Templado");
+        expect(texto("valor-zona")).toBe("Temperatura: 21,5 °C");
+    });
+
+    test("al elegir la temperatura cambia la leyenda y avisa de que aún no hay mediciones", async () => {
+        const estado = estadoInicial();
+        await inicio.cambiarContaminante(new LogicaMapaFake(0, AHORA), estado, "TEMP", () => {});
+        const leyenda = [...document.querySelectorAll(".leyenda-mapa li")].map(li => li.textContent);
+        expect(leyenda).toEqual(["Frío", "Templado", "Calor", "Mucho calor"]);
+        expect(document.querySelector(".leyenda-mapa .punto-frio")).not.toBeNull();
+        expect(texto("aviso-mapa")).toBe("Todavía no hay mediciones de temperatura de los sensores.");
+        expect(texto("valor-zona")).toBe("Todavía no hay mediciones de temperatura de los sensores.");
+        expect(document.querySelector('[data-contaminante="TEMP"]').getAttribute("aria-pressed")).toBe("true");
+    });
+
+    test("al volver a un contaminante vuelve la leyenda de siempre", async () => {
+        const estado = estadoInicial();
+        const logica = new LogicaMapaFake(0, AHORA);
+        await inicio.cambiarContaminante(logica, estado, "TEMP", () => {});
+        await inicio.cambiarContaminante(logica, estado, "NO2", () => {});
+        const leyenda = [...document.querySelectorAll(".leyenda-mapa li")].map(li => li.textContent);
+        expect(leyenda).toEqual(["Bueno", "Moderado", "Malo", "Muy malo"]);
+    });
+
+    test("con la temperatura no se pide la capa interpolada", async () => {
+        const logica = { obtenerInterpolado: jest.fn() };
+        const capa = inicio.crearCapaInterpolada();
+        await inicio.cargarInterpolado(logica, capa, { ...estadoInicial(), contaminante: "TEMP" },
+            { zoom: 16, sur: 38.96, norte: 38.97, oeste: -0.19, este: -0.17 }, () => {});
+        expect(logica.obtenerInterpolado).not.toHaveBeenCalled();
+        expect(capa.datos.celdas).toEqual([]);
+    });
+});
+
+describe("ubicación del usuario (T032)", () => {
+    const MEDICIONES = [
+        { municipio: "Gandia", lat: 38.967, lon: -0.181, valor: 84 },
+        { municipio: "Valencia", lat: 39.47, lon: -0.376, valor: 128 }
+    ];
+
+    test("la zona se llama como el municipio de la medición más cercana", () => {
+        expect(inicio.zonaDeUbicacion({ lat: 38.98, lon: -0.17 }, MEDICIONES)).toEqual({ municipio: "Gandia", lat: 38.98, lon: -0.17 });
+    });
+
+    test("si no hay ninguna a menos de 15 km, «tu ubicación»", () => {
+        expect(inicio.zonaDeUbicacion({ lat: 40.4, lon: -3.7 }, MEDICIONES).municipio).toBe("tu ubicación");
+        expect(inicio.zonaDeUbicacion({ lat: 40.4, lon: -3.7 }, []).municipio).toBe("tu ubicación");
+    });
+
+    test("pedirUbicacion() da el punto si el usuario lo permite", async () => {
+        const geo = { getCurrentPosition: ok => ok({ coords: { latitude: 39.1, longitude: -0.2 } }) };
+        expect(await inicio.pedirUbicacion(geo)).toEqual({ lat: 39.1, lon: -0.2 });
+    });
+
+    test("pedirUbicacion() da null sin permiso o sin geolocalización", async () => {
+        const geo = { getCurrentPosition: (ok, error) => error({ code: 1 }) };
+        expect(await inicio.pedirUbicacion(geo)).toBeNull();
+        expect(await inicio.pedirUbicacion(undefined)).toBeNull();
+    });
+});
+
+describe("actualizarMapa() (T032)", () => {
+    test("vuelve a pedir el contaminante que se ve y repinta", async () => {
+        const estado = estadoInicial();
+        const pintar = jest.fn();
+        expect(await inicio.actualizarMapa(new LogicaMapaFake(0, AHORA), estado, pintar)).toBe(true);
+        expect(estado.mediciones.length).toBeGreaterThan(10);
+        expect(pintar).toHaveBeenCalled();
+    });
+
+    test("sin conexión se quedan los puntos y sale el aviso", async () => {
+        const estado = { ...estadoInicial(), mediciones: [{ municipio: "Gandia", lat: 38.967, lon: -0.181, tipo: "ciudadano", valor: 84, unidad: "µg/m³", fecha: AHORA.toISOString() }] };
+        const logica = { obtenerMediciones: async () => ({ correcto: false, mediciones: [], error: "No se puede conectar con el servidor" }) };
+        await inicio.actualizarMapa(logica, estado, () => {});
+        expect(estado.mediciones).toHaveLength(1);
+        expect(texto("aviso-mapa")).toBe("No se puede conectar con el servidor");
+        expect(visible("aviso-mapa")).toBe(true);
+    });
+
+    test("si ya se ha cambiado de contaminante, tira la respuesta", async () => {
+        const estado = estadoInicial();
+        let responder;
+        const logica = { obtenerMediciones: () => new Promise(r => { responder = r; }) };
+        const pendiente = inicio.actualizarMapa(logica, estado, () => {});
+        estado.contaminante = "NO2";
+        responder({ correcto: true, mediciones: [{ valor: 1 }], error: "" });
+        expect(await pendiente).toBe(false);
+        expect(estado.mediciones).toEqual([]);
+    });
+
+    test("se actualiza cada 5 minutos", () => {
+        expect(inicio.CADA_5_MINUTOS_MS).toBe(300000);
+    });
+});
+
+// ------------------------------------------------------------
+// Mapa sin cuenta (T035)
+// ------------------------------------------------------------
+
+describe("mapa sin cuenta (T035)", () => {
+    test("sin sesión se ve «Acceder» y desde el mapa se llega a iniciar sesión y a registrarse", () => {
+        inicio.pintarCabecera(null);
+        const acceder = document.getElementById("boton-acceder");
+        expect(acceder.textContent).toBe("Acceder");
+        expect(acceder.getAttribute("href")).toBe("login.html");
+        expect(document.querySelector('a[href="registro.html"]')).not.toBeNull();
+    });
+
+    test("las mediciones del mapa no traen ningún dato del portador", async () => {
+        const { mediciones } = await new LogicaMapaFake(0, AHORA).obtenerMediciones("O3");
+        for (const m of mediciones) {
+            expect(Object.keys(m).sort()).toEqual(["fecha", "id", "lat", "lon", "municipio", "tipo", "unidad", "valor"]);
+        }
+    });
+});

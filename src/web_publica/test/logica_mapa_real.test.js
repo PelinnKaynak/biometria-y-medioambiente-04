@@ -57,3 +57,15 @@ describe("obtenerInterpolado() (T036)", () => {
         expect((await new LogicaMapaReal("").obtenerInterpolado("O3", ZONA)).error).toBe("No se puede conectar con el servidor");
     });
 });
+
+describe("temperatura (T032)", () => {
+    test("un 400 con TEMP es que todavía no hay mediciones", async () => {
+        fetch.mockReturnValue(respuesta(400, { error: "contaminante" }));
+        expect(await new LogicaMapaReal("").obtenerMediciones("TEMP")).toEqual({ correcto: true, mediciones: [], error: "" });
+    });
+
+    test("un 400 con otro contaminante sigue siendo un error", async () => {
+        fetch.mockReturnValue(respuesta(400, { error: "contaminante" }));
+        expect((await new LogicaMapaReal("").obtenerMediciones("O3")).correcto).toBe(false);
+    });
+});
