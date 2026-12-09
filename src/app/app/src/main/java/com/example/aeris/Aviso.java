@@ -42,6 +42,8 @@ public class Aviso {
     public final Double latitud;    // null si el aviso no tiene coordenadas
     public final Double longitud;
     public final Incidencia incidencia;   // null si no es una respuesta a incidencia (T019)
+    public final long idAviso;      // 0 si no procede de la tabla Avisos
+    public final boolean leidoServidor;
 
     // -----------------------------------------------------------------------
     // tipo: Tipo, titulo: Text, texto: Text, momento: Z --> constructor()
@@ -72,6 +74,12 @@ public class Aviso {
 
     public Aviso(Tipo tipo, String titulo, String texto, long momento, String clave,
                  String zona, Double latitud, Double longitud, Incidencia incidencia) {
+        this(tipo, titulo, texto, momento, clave, zona, latitud, longitud, incidencia, 0, false);
+    }
+
+    private Aviso(Tipo tipo, String titulo, String texto, long momento, String clave,
+                  String zona, Double latitud, Double longitud, Incidencia incidencia,
+                  long idAviso, boolean leidoServidor) {
         this.tipo = tipo;
         this.titulo = titulo;
         this.texto = texto;
@@ -82,6 +90,8 @@ public class Aviso {
         this.latitud = validas ? latitud : null;
         this.longitud = validas ? longitud : null;
         this.incidencia = incidencia;
+        this.idAviso = idAviso;
+        this.leidoServidor = leidoServidor;
     }
 
     // -----------------------------------------------------------------------
@@ -242,7 +252,13 @@ public class Aviso {
         double latitud = numero(json, "latitud");
         double longitud = numero(json, "longitud");
         return new Aviso(Tipo.CONTAMINACION, tituloDe(valor), cuerpo, momento, "AVISO:" + id, zona,
-                Double.isNaN(latitud) ? null : latitud, Double.isNaN(longitud) ? null : longitud);
+                Double.isNaN(latitud) ? null : latitud, Double.isNaN(longitud) ? null : longitud,
+                null, id, leidoDe(json));
+    }
+
+    private static boolean leidoDe(JSONObject json) {
+        Object valor = json.opt("leido");
+        return Boolean.TRUE.equals(valor) || valor instanceof Number && ((Number) valor).doubleValue() == 1d;
     }
 
     // el título según el nivel del valor: «Contaminación alta»…

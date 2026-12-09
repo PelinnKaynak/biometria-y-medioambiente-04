@@ -525,7 +525,7 @@ InicioActivity --(«Ver»)--> MiSensorActivity
 InicioActivity --(«Mejor hora para salir»)--> PrevisionActivity (T032)
 InicioActivity --(«Mis lugares»)--> MisLugaresActivity
 InicioActivity --(campana)--> panel de notificaciones (avisos del servidor + «Sensor desconectado», o los de ejemplo)
-InicioActivity --(onResume)--> LogicaFakeAvisos.obtenerAvisos()           (GET /avisos?desdeId=, T008)
+InicioActivity --(onResume)--> LogicaFakeAvisos.obtenerAvisos()           (GET /avisos?desdeId=, T008; lee también «leido», T012)
 InicioActivity --(pulsar un aviso con zona)--> MapaAvisoActivity            (OpenStreetMap centrado en el aviso, T008)
 InicioActivity --(tocar una de las últimas mediciones)--> elegir() (esa medición pasa al arco)
 barra «Mapa» --> MapaActivity   (T013; antes ProximamenteActivity)
@@ -538,7 +538,8 @@ barra «Mis datos» --> MisDatosActivity
 Medicion: { valor: R (µg/m³), momento: Z (ms desde 1970, UTC) }
 Seccion ∈ { MAPA, PREVISION, MIS_LUGARES, MI_SENSOR }                // secciones provisionales
 Aviso: { tipo ∈ { CONTAMINACION, BATERIA, DESCONECTADO }, titulo: Text, texto: Text, momento: Z, clave: Text,
-         zona: Text | null, latitud: R | null, longitud: R | null }       // T008: los del servidor llevan zona y coordenadas
+         zona: Text | null, latitud: R | null, longitud: R | null,
+         idAviso: Z (0 si es local), leidoServidor: B }                  // T008/T012: el servidor comparte la lectura con la web
 ```
 
 ### Clase Medicion (NUEVA)
@@ -596,7 +597,8 @@ Aviso: { tipo ∈ { CONTAMINACION, BATERIA, DESCONECTADO }, titulo: Text, texto:
 
 ```text
   token: Text                   --> obtenerAvisos() -->        GET /avisos?desdeId=0 y, mientras la página venga llena (100), la siguiente con desdeId = mayor idAviso;
-  RespuestaAvisos               <-- |                          se queda con los 20 más recientes (del más nuevo al más antiguo)
+  RespuestaAvisos               <-- |                          se queda con los 20 más recientes (del más nuevo al más antiguo), conservando el estado «leido»
+  token: Text, ids: [Z]         --> marcarAvisosLeidos() -->    POST /marcarAvisosLeidos; confirma, avisa de sesión caducada o muestra error
   pagina, desdeId, pedidas      --> hayOtraPagina() --x        B <--   página llena Y el cursor avanza Y menos de 50 llamadas (nunca hace bucle)
   [Aviso], maximo               --> masRecientes() --x         [Aviso] <--   sin repetir clave, del más nuevo al más antiguo
   servidor, locales             --> combinar() --x             [Aviso] <--   los del servidor + los locales que no son de contaminación
@@ -608,7 +610,7 @@ RespuestaAvisos: avisosObtenidos(avisos: [Aviso]), sesionCaducada(), error(mensa
 ### Clase AvisosLeidos (NUEVA)
 
 ```text
-  contexto: Context             --> leer() --x          {Text} <--   claves de los avisos leídos
+  contexto: Context             --> leer() --x          {Text} <--   claves locales; el servidor completa el estado compartido
   contexto: Context, claves: [Text] --> marcar() -->
   avisos: [Aviso], leidos: {Text} --> Aviso.cuantosSinLeer() --x      N <--
 ```

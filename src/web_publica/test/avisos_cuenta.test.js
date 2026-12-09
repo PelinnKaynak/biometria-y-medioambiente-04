@@ -34,7 +34,10 @@ beforeEach(() => {
     cargarPagina();
     sessionStorage.clear();
     sessionStorage.setItem("aeris_usuario", JSON.stringify(SESION));
+    avisos.estadoAvisos.avisos = [];
+    avisos.estadoAvisos.sinLeerTotal = null;
     avisos.estadoAvisos.abierto = false;
+    avisos.estadoAvisos.ahora = null;
 });
 
 describe("textos de cada aviso", () => {
@@ -106,6 +109,18 @@ describe("Criterio 1: la campana cuenta los avisos sin leer", () => {
         expect(ids).toHaveLength(20);
         expect(ids[0]).toBe("25");
         expect($("resumen-avisos").textContent).toBe("15 sin leer");
+    });
+
+    test("la campana usa el contador global aunque el listado esté limitado", () => {
+        avisos.estadoAvisos.avisos = [{
+            idAviso: 1, tipo: "personal", contaminante: "O3", valor: 200, unidad: "µg/m³",
+            latitud: 39, longitud: -0.3, fechaCreacion: AHORA.toISOString(), leido: false
+        }];
+        avisos.estadoAvisos.sinLeerTotal = 1050;
+        avisos.pintarAvisos(new LogicaCuentaFake(0, AHORA), () => {});
+        expect($("insignia-avisos").textContent).toBe("9+");
+        expect($("boton-avisos").getAttribute("aria-label")).toBe("Avisos, 1050 sin leer");
+        expect($("resumen-avisos").textContent).toBe("1050 sin leer");
     });
 });
 
@@ -188,13 +203,17 @@ describe("Criterio 3: al abrir un aviso queda leído y se ve en el mapa", () => 
         expect(logica.avisos.every(a => a.leido)).toBe(true);
     });
 
-    test("si el servidor aún no guarda los leídos (falta la T012), se quedan marcados en pantalla", async () => {
+    test("si falla el guardado, no navega al mapa y restaura el aviso sin leer", async () => {
         const logica = new LogicaCuentaFake(0, AHORA, "vinculado");
-        logica.marcarAvisosLeidos = async () => ({ correcto: false, error: "", pendiente: true });
-        await abrirPagina(logica);
-        expect(await avisos.marcarLeidos(logica, [14], () => {})).toBe(true);
-        expect($("insignia-avisos").textContent).toBe("1");
-        expect(visible("error-avisos")).toBe(false);
+        logica.marcarAvisosLeidos = async () => ({
+            correcto: false, error: "No se han podido marcar como leídos", sinSesion: false
+        });
+        const { destinos } = await abrirPagina(logica);
+        document.querySelector('.fila-aviso[data-id="14"] .ver-en-mapa').click();
+        await new Promise(r => setTimeout(r, 0));
+        expect($("insignia-avisos").textContent).toBe("2");
+        expect(destinos).toHaveLength(0);
+        expect($("error-avisos").textContent).toBe("No se han podido marcar como leídos");
     });
 
     test("si falla al guardarlo, vuelve a dejarlo sin leer y avisa", async () => {

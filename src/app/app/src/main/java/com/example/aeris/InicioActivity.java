@@ -131,6 +131,7 @@ public class InicioActivity extends AppCompatActivity {
     private List<Aviso> avisosIncidencias = new ArrayList<>(); // respuestas a incidencias (T019)
     private boolean pidiendoAvisos = false;
     private boolean pidiendoAvisosIncidencias = false;
+    private boolean sincronizandoLecturasAvisos = false;
     private Set<String> leidos = new HashSet<>();   // claves de los avisos ya leídos
     private int sinLeer = 0;
     private ObjectAnimator latido;               // halo del punto «Conectado»
@@ -703,6 +704,14 @@ public class InicioActivity extends AppCompatActivity {
         // abre la app vuelven a salir con su punto
         if (!deEjemplo) {
             leidos = AvisosLeidos.leer(this);
+            List<String> leidosEnServidor = new ArrayList<>();
+            for (Aviso aviso : avisosServidor) {
+                if (aviso.leidoServidor) {
+                    leidosEnServidor.add(aviso.clave);
+                }
+            }
+            leidos.addAll(leidosEnServidor);
+            AvisosLeidos.marcar(this, leidosEnServidor);
         }
         int antes = sinLeer;
         mostrarInsignia(Aviso.cuantosSinLeer(avisos, leidos));
@@ -730,6 +739,7 @@ public class InicioActivity extends AppCompatActivity {
                     pidiendoAvisos = false;
                     if (!isDestroyed()) {
                         avisosServidor = lista;
+                        sincronizarLecturasLocales(token, lista);
                         actualizarAvisos();
                     }
                 }
@@ -771,6 +781,45 @@ public class InicioActivity extends AppCompatActivity {
                 }
             });
         }
+    }
+
+    private void sincronizarLecturasLocales(String token, List<Aviso> listaServidor) {
+        if (sincronizandoLecturasAvisos) {
+            return;
+        }
+        Set<String> locales = AvisosLeidos.leer(this);
+        List<Long> ids = new ArrayList<>();
+        for (Aviso aviso : listaServidor) {
+            if (aviso.idAviso > 0 && !aviso.leidoServidor && locales.contains(aviso.clave)) {
+                ids.add(aviso.idAviso);
+            }
+        }
+        if (ids.isEmpty()) {
+            return;
+        }
+        sincronizandoLecturasAvisos = true;
+        logicaAvisos.marcarAvisosLeidos(token, ids, new LogicaFakeAvisos.RespuestaMarcarAvisos() {
+            @Override
+            public void avisosMarcados() {
+                sincronizandoLecturasAvisos = false;
+            }
+
+            @Override
+            public void sesionCaducada() {
+                sincronizandoLecturasAvisos = false;
+                if (!isDestroyed()) {
+                    cerrarSesion();
+                }
+            }
+
+            @Override
+            public void error(String mensaje) {
+                sincronizandoLecturasAvisos = false;
+                if (!isDestroyed()) {
+                    Toast.makeText(InicioActivity.this, mensaje, Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
     }
 
     // el número de la campana: aparece con rebote, cambia o se va encogiéndose
@@ -896,11 +945,41 @@ public class InicioActivity extends AppCompatActivity {
 
     // guarda las claves como leídas y actualiza el número de la campana
     private void marcarLeidos(List<String> claves) {
+        List<Long> idsServidor = new ArrayList<>();
         if (!deEjemplo) {
+            for (Aviso aviso : avisos) {
+                if (aviso.idAviso > 0 && claves.contains(aviso.clave)) {
+                    idsServidor.add(aviso.idAviso);
+                }
+            }
             AvisosLeidos.marcar(this, claves);
         }
         leidos.addAll(claves);
         mostrarInsignia(Aviso.cuantosSinLeer(avisos, leidos));
+
+        if (idsServidor.isEmpty()) {
+            return;
+        }
+        logicaAvisos.marcarAvisosLeidos(Sesion.token(this), idsServidor,
+                new LogicaFakeAvisos.RespuestaMarcarAvisos() {
+                    @Override
+                    public void avisosMarcados() {
+                    }
+
+                    @Override
+                    public void sesionCaducada() {
+                        if (!isDestroyed()) {
+                            cerrarSesion();
+                        }
+                    }
+
+                    @Override
+                    public void error(String mensaje) {
+                        if (!isDestroyed()) {
+                            Toast.makeText(InicioActivity.this, mensaje, Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
     }
 
     // -----------------------------------------------------------------------

@@ -320,12 +320,18 @@ class LogicaCuentaFake {
     // Aviso = ( idAviso: N, tipo: "personal" | "lugar", contaminante: Text,
     //           valor: R, unidad: Text, zona: Text, latitud: R, longitud: R,
     //           fechaCreacion: Text, leido: B )
-    // Como GET /avisos, con «leido» (que dará la T012).
+    // sinLeer es el total de la cuenta, igual que GET /avisos/sinLeer.
     // --------------------------------------------------------
     async obtenerAvisos() {
         await esperarCuenta(this.retardo_ms);
         if (!this.usuarioActual()) return { correcto: false, avisos: [], error: "No has iniciado sesión", sinSesion: true };
-        return { correcto: true, avisos: this.avisos.map(a => ({ ...a })), error: "", sinSesion: false };
+        return {
+            correcto: true,
+            avisos: this.avisos.map(a => ({ ...a })),
+            sinLeer: this.avisos.filter(a => !a.leido).length,
+            error: "",
+            sinSesion: false
+        };
     }
 
     // --------------------------------------------------------
