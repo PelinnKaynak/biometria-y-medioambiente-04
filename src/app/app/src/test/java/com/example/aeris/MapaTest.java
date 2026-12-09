@@ -443,6 +443,33 @@ public class MapaTest {
         assertEquals(1, capas.filtrar(lista).size());
     }
 
+    // The screenshot case: only «Estaciones oficiales» on, but the server
+    // sent only citizen sensors. It must not say both layers are hidden.
+    @Test
+    public void capas_hueco_soloOficialesSinDatos() {
+        String soloCiudadano = "[{\"id\":7,\"lat\":38.9966,\"lon\":-0.1663,\"valor\":122,\"unidad\":\"µg/m³\","
+                + "\"tipo\":\"ciudadano\",\"fecha\":\"2026-12-05T10:42:00.000Z\",\"municipio\":\"Gandia\"}]";
+        List<MedicionMapa> lista = MedicionMapa.listaDesdeJSON(soloCiudadano);
+        CapasMapa capas = new CapasMapa();
+        assertEquals(CapasMapa.Hueco.NADA, capas.hueco(lista));
+        capas.cambiarCiudadanos();
+        assertEquals(CapasMapa.Hueco.SIN_OFICIALES, capas.hueco(lista));
+        capas.cambiarOficiales();
+        assertEquals(CapasMapa.Hueco.CAPAS_OCULTAS, capas.hueco(lista));
+    }
+
+    @Test
+    public void capas_hueco_soloCiudadanosSinDatos_ySinMediciones() {
+        CapasMapa capas = new CapasMapa();
+        capas.cambiarOficiales();
+        List<MedicionMapa> lista = MedicionMapa.listaDesdeJSON(DOS_MEDICIONES);
+        assertEquals(CapasMapa.Hueco.NADA, capas.hueco(lista));
+        assertEquals(CapasMapa.Hueco.NADA, capas.hueco(MedicionMapa.listaDesdeJSON("[]")));
+        String soloOficial = "[{\"id\":9,\"lat\":39.0050,\"lon\":-0.1600,\"valor\":84,\"unidad\":\"µg/m³\","
+                + "\"tipo\":\"oficial\",\"fecha\":\"2026-12-05T10:00:00.000Z\",\"municipio\":\"\"}]";
+        assertEquals(CapasMapa.Hueco.SIN_CIUDADANOS, capas.hueco(MedicionMapa.listaDesdeJSON(soloOficial)));
+    }
+
     @Test
     public void estacionOficial_leidaDelServidor() {
         List<MedicionMapa> lista = MedicionMapa.listaDesdeJSON(

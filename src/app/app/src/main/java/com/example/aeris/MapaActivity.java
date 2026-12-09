@@ -32,6 +32,8 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
@@ -74,6 +76,8 @@ public class MapaActivity extends AppCompatActivity {
 
     static final GeoPoint GANDIA = new GeoPoint(38.9967, -0.1664);
     static final double ZOOM_INICIAL = 14.0;
+    static final float SATURACION_MAPA_BASE = 0.35f;     // como la web (css/inicio.css)
+    static final float BRILLO_MAPA_BASE = 1.05f;
     static final double ZOOM_UBICACION = 16.0;
     static final double RADIO_ZONA_M = 2000;            // «Tu zona ahora»: la medición más cercana a menos de 2 km
     static final long CADA_5_MINUTOS_MS = 5 * 60 * 1000;
@@ -218,12 +222,29 @@ public class MapaActivity extends AppCompatActivity {
     //               card. The interpolated layer goes under the points and is
     //               asked again when the map stops moving.
     // -----------------------------------------------------------------------
+    // -----------------------------------------------------------------------
+    // atenuarMapaBase() -->
+    // What it does: the same soft base map as the web (css/inicio.css:
+    //               saturate(0.35) brightness(1.05)), so the colours of the
+    //               points and the interpolated layer stand out. Only the
+    //               map tiles change, not the points.
+    // -----------------------------------------------------------------------
+    private void atenuarMapaBase() {
+        ColorMatrix color = new ColorMatrix();
+        color.setSaturation(SATURACION_MAPA_BASE);
+        ColorMatrix brillo = new ColorMatrix();
+        brillo.setScale(BRILLO_MAPA_BASE, BRILLO_MAPA_BASE, BRILLO_MAPA_BASE, 1f);
+        color.postConcat(brillo);
+        mapa.getOverlayManager().getTilesOverlay().setColorFilter(new ColorMatrixColorFilter(color));
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     private void prepararMapa() {
         View marco = findViewById(R.id.marcoMapa);
         marco.setClipToOutline(true);                  // esquinas redondeadas también en el mapa
         mapa = findViewById(R.id.mapa);
         mapa.setTileSource(TileSourceFactory.MAPNIK);
+        atenuarMapaBase();
         mapa.setMultiTouchControls(true);
         mapa.getController().setZoom(ZOOM_INICIAL);
         mapa.getController().setCenter(GANDIA);
@@ -465,7 +486,18 @@ public class MapaActivity extends AppCompatActivity {
                     : getString(R.string.mapa_sin_temperatura));
             avisoMapa.setVisibility(View.VISIBLE);
         } else if (visibles.isEmpty()) {
-            avisoMapa.setText(R.string.mapa_capas_ocultas);
+            String que = escala.esContaminante()
+                    ? (escala == EscalaMapa.OZONO ? "ozono" : escala.nombre) : "temperatura";
+            switch (capas.hueco(mediciones)) {
+                case SIN_OFICIALES:
+                    avisoMapa.setText(getString(R.string.mapa_sin_oficiales, que, periodo.enFrase));
+                    break;
+                case SIN_CIUDADANOS:
+                    avisoMapa.setText(getString(R.string.mapa_sin_ciudadanos, que, periodo.enFrase));
+                    break;
+                default:
+                    avisoMapa.setText(R.string.mapa_capas_ocultas);
+            }
             avisoMapa.setVisibility(View.VISIBLE);
         } else {
             avisoMapa.setVisibility(View.GONE);
@@ -474,9 +506,9 @@ public class MapaActivity extends AppCompatActivity {
 
     // -----------------------------------------------------------------------
     // alCambiarCapasDePuntos() / pintarChipsCapas() -->
-    // What it does: the two buttons under the map show or hide the citizen
-    //               sensors and the official stations. The shown one is
-    //               violet; the hidden one, white with a violet border.
+    // What it does: the two rows at the top right of the map show or
+    //               hide the citizen sensors and the official stations. A
+    //               filled dot (or square) means shown; an empty one, hidden.
     // -----------------------------------------------------------------------
     private void alCambiarCapasDePuntos() {
         pintarChipsCapas();
@@ -485,13 +517,14 @@ public class MapaActivity extends AppCompatActivity {
     }
 
     private void pintarChipsCapas() {
-        pintarChip(chipCiudadanos, capas.ciudadanos());
-        pintarChip(chipOficiales, capas.oficiales());
+        pintarChip(chipCiudadanos, capas.ciudadanos(),
+                capas.ciudadanos() ? R.drawable.capa_punto_lleno : R.drawable.capa_punto_vacio);
+        pintarChip(chipOficiales, capas.oficiales(),
+                capas.oficiales() ? R.drawable.capa_cuadrado_lleno : R.drawable.capa_cuadrado_vacio);
     }
 
-    private void pintarChip(TextView chip, boolean activo) {
-        chip.setBackgroundResource(activo ? R.drawable.fondo_chip_mapa_activo : R.drawable.fondo_chip_mapa);
-        chip.setTextColor(ContextCompat.getColor(this, activo ? R.color.blanco : R.color.violeta));
+    private void pintarChip(TextView chip, boolean activo, int marca) {
+        chip.setCompoundDrawablesRelativeWithIntrinsicBounds(marca, 0, 0, 0);
         chip.setSelected(activo);
     }
 

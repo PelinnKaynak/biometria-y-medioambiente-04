@@ -210,9 +210,11 @@
     <string name="mapa_temperatura_calor">Calor</string>
     <string name="mapa_temperatura_mucho_calor">Mucho calor</string>
     <!-- Capas de puntos del mapa: sensores y estaciones oficiales de la GVA (T033) -->
-    <string name="mapa_capa_ciudadanos">● Sensores ciudadanos</string>
-    <string name="mapa_capa_oficiales">■ Estaciones oficiales</string>
-    <string name="mapa_capas_ocultas">Has ocultado los sensores y las estaciones. Actívalos con los botones de debajo del mapa.</string>
+    <string name="mapa_capa_ciudadanos">Sensores ciudadanos</string>
+    <string name="mapa_capa_oficiales">Estaciones oficiales</string>
+    <string name="mapa_capas_ocultas">Has ocultado los sensores y las estaciones. Actívalos arriba a la derecha del mapa.</string>
+    <string name="mapa_sin_oficiales">No hay estaciones oficiales con datos de %1$s en %2$s. Activa «Sensores ciudadanos» para ver los sensores.</string>
+    <string name="mapa_sin_ciudadanos">No hay sensores ciudadanos con datos de %1$s en %2$s. Activa «Estaciones oficiales» para ver las estaciones.</string>
     <!-- Capa interpolada del mapa (T014) -->
     <string name="mapa_mostrar_capa">Mostrar la capa interpolada</string>
     <string name="mapa_ocultar_capa">Ocultar la capa interpolada</string>

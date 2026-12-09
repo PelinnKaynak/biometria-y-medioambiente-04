@@ -2,8 +2,8 @@
 // Fichero:     CapasMapa.java
 // Descripción: Qué puntos se ven en el mapa: los de los sensores ciudadanos,
 //              los de las estaciones oficiales de la GVA o los dos (los dos
-//              botones de debajo del mapa). Sin Android para probarla con
-//              JUnit. Diseño en doc/app_design.md. Tarea T033 · H007, H008, H010.
+//              botones de arriba a la derecha del mapa). Sin Android para
+//              probarla con JUnit. Diseño en doc/app_design.md. Tarea T033 · H007, H008, H010.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       07/12/2026
 // Copyright:   (c) 2026 Equipo 04 - Proyecto Biometría y Medio Ambiente, EPSG-UPV
@@ -15,6 +15,9 @@ import java.util.List;
 
 // CapasMapa class: the «Sensores ciudadanos» and «Estaciones oficiales» layers.
 public class CapasMapa {
+
+    // Why there is no point on the map although the server sent measurements.
+    public enum Hueco { NADA, CAPAS_OCULTAS, SIN_OFICIALES, SIN_CIUDADANOS }
 
     private boolean ciudadanos = true;
     private boolean oficiales = true;
@@ -62,5 +65,23 @@ public class CapasMapa {
             }
         }
         return visibles;
+    }
+
+    // -----------------------------------------------------------------------
+    // mediciones: Lista<MedicionMapa> --> hueco() --x
+    // Hueco <--
+    // What it does: NADA if a point is seen (or there are no measurements at
+    //               all). Otherwise, CAPAS_OCULTAS if both layers are hidden;
+    //               SIN_OFICIALES if only the stations are shown and none has
+    //               data; SIN_CIUDADANOS the other way round.
+    // -----------------------------------------------------------------------
+    public Hueco hueco(List<MedicionMapa> mediciones) {
+        if (mediciones.isEmpty() || !filtrar(mediciones).isEmpty()) {
+            return Hueco.NADA;
+        }
+        if (!ciudadanos && !oficiales) {
+            return Hueco.CAPAS_OCULTAS;
+        }
+        return oficiales ? Hueco.SIN_OFICIALES : Hueco.SIN_CIUDADANOS;
     }
 }

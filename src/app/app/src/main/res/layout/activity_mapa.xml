@@ -5,8 +5,8 @@
      interpolada (T014), que se muestra u oculta con el botón de las capas.
      Sin cuenta (T015): sin la barra, con «volver» y con la tarjeta
      «Registrarte / Iniciar sesión» (ModoMapa).
-     Debajo del mapa, los botones de las capas «Sensores ciudadanos» y
-     «Estaciones oficiales» (T033). -->
+     Arriba a la derecha del mapa, los botones de las capas «Sensores
+     ciudadanos» y «Estaciones oficiales» (T033). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -166,7 +166,7 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="top|center_horizontal"
                     android:layout_marginStart="16dp"
-                    android:layout_marginTop="14dp"
+                    android:layout_marginTop="84dp"
                     android:layout_marginEnd="16dp"
                     android:background="@drawable/fondo_ficha_mapa"
                     android:gravity="center"
@@ -179,6 +179,54 @@
                     android:visibility="gone"
                     tools:text="No hay mediciones de ozono en las últimas 24 horas."
                     tools:visibility="visible" />
+
+                <!-- Capas de puntos, arriba a la derecha del mapa (T033): un punto
+                     (lleno = visible, vacío = oculta) y el nombre. Se tocan para
+                     mostrar u ocultar la capa. -->
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginEnd="12dp"
+                    android:background="@drawable/fondo_ficha_mapa"
+                    android:elevation="3dp"
+                    android:orientation="vertical"
+                    android:paddingStart="12dp"
+                    android:paddingTop="4dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="4dp">
+
+                    <TextView
+                        android:id="@+id/chipCiudadanosMapa"
+                        android:layout_width="wrap_content"
+                        android:layout_height="28dp"
+                        android:clickable="true"
+                        android:drawablePadding="8dp"
+                        android:drawableStart="@drawable/capa_punto_lleno"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:maxLines="1"
+                        android:text="@string/mapa_capa_ciudadanos"
+                        android:textColor="@color/texto_principal"
+                        android:textFontWeight="600"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/chipOficialesMapa"
+                        android:layout_width="wrap_content"
+                        android:layout_height="28dp"
+                        android:clickable="true"
+                        android:drawablePadding="8dp"
+                        android:drawableStart="@drawable/capa_cuadrado_lleno"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:maxLines="1"
+                        android:text="@string/mapa_capa_oficiales"
+                        android:textColor="@color/texto_principal"
+                        android:textFontWeight="600"
+                        android:textSize="12sp" />
+                </LinearLayout>
 
                 <ProgressBar
                     android:id="@+id/progresoMapa"
@@ -275,49 +323,6 @@
                 android:text="@string/mis_lugares_mapa_atribucion"
                 android:textColor="@color/texto_secundario"
                 android:textSize="11sp" />
-
-            <!-- Capas de puntos: sensores ciudadanos y estaciones oficiales (T033) -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/chipCiudadanosMapa"
-                    android:layout_width="0dp"
-                    android:layout_height="36dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/fondo_chip_mapa_activo"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:text="@string/mapa_capa_ciudadanos"
-                    android:textColor="@color/blanco"
-                    android:textFontWeight="600"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/chipOficialesMapa"
-                    android:layout_width="0dp"
-                    android:layout_height="36dp"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/fondo_chip_mapa_activo"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:text="@string/mapa_capa_oficiales"
-                    android:textColor="@color/blanco"
-                    android:textFontWeight="600"
-                    android:textSize="13sp" />
-            </LinearLayout>
 
             <!-- Sin conexión: mensaje y «Reintentar» -->
             <LinearLayout
