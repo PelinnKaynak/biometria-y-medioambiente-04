@@ -2,7 +2,7 @@
 // Fichero:     test_estaciones_oficiales.js
 // Descripción: Pruebas de las estaciones oficiales de la GVA (T033): lectura
 //              de los CSV de dadesobertes.gva.es, hora de España a UTC,
-//              unidades, filas «Sin datos», guardado sin duplicar y
+//              unidades, temperatura, «Sin datos» en el color, guardado sin duplicar y
 //              mediciones oficiales en el mapa (tipo "oficial"). La descarga
 //              se sustituye por textos de ejemplo con el formato real.
 // Autores:     Equipo 04 – SenseTech
@@ -40,7 +40,9 @@ const CSV_MEDICIONES = [
     fila('46131002', 'Gandia', '05/12/2026', '23:00', 'O3', 22, 'ug/m3', 'Azul'),
     fila('46131002', 'Gandia', '05/12/2026', '22:00', 'O3', 18, 'ug/m3', 'Azul'),
     fila('46131002', 'Gandia', '05/12/2026', '23:00', 'NO2', 13, 'ug/m3', 'Azul'),
-    fila('46131002', 'Gandia', '05/12/2026', '23:00', 'CO', 0, 'mg/m3', 'Sin datos'),   // sin dato
+    fila('46131002', 'Gandia', '05/12/2026', '23:00', 'CO', 0, 'mg/m3', 'Sin datos'),   // vale 0: «Sin datos» es el color
+    fila('46131002', 'Gandia', '05/12/2026', '23:00', 'Temp.', -1.5, 'C', 'Sin datos'),  // temperatura bajo 0
+    fila('46131002', 'Gandia', '05/12/2026', '23:00', 'SO2', '', 'ug/m3', 'Sin datos'),  // hora sin dato
     fila('46131002', 'Gandia', '05/12/2026', '23:00', 'NOx', 17, 'ug/m3', 'Sin datos'), // no lo usa AERIS
     fila('46017002', 'Alzira', '05/12/2026', '23:00', 'O3', 51, 'µg/m³', 'Verde'),
     fila('46017002', 'Alzira', '05/12/2026', '23:00', 'CO', 300, 'µg/m³', 'Verde'),    // CO en µg/m³
@@ -81,10 +83,17 @@ describe('Estaciones oficiales de la GVA: lectura de los CSV (T033)', function (
         assert.strictEqual(valorEnUnidadAERIS('O3', NaN, 'ug/m3'), null);
     });
 
-    it('se queda con los seis contaminantes de AERIS, con dato y de estaciones conocidas', function () {
+    it('la temperatura va en °C, también bajo cero, y se descarta si es imposible', function () {
+        assert.deepStrictEqual(valorEnUnidadAERIS('TEMP', -1.54, 'C'), { valor: -1.5, unidad: '°C' });
+        assert.deepStrictEqual(valorEnUnidadAERIS('TEMP', 12, 'ºC'), { valor: 12, unidad: '°C' });
+        assert.strictEqual(valorEnUnidadAERIS('TEMP', 99, 'C'), null);
+    });
+
+    it('se queda con los contaminantes de AERIS y la temperatura, con dato y de estaciones conocidas', function () {
         const mediciones = leerMediciones(CSV_MEDICIONES, leerEstaciones(CSV_ESTACIONES));
-        assert.strictEqual(mediciones.length, 6);
-        assert.deepStrictEqual(mediciones.map((m) => m.contaminante).sort(), ['CO', 'NO2', 'O3', 'O3', 'O3', 'PM2.5']);
+        assert.strictEqual(mediciones.length, 8);
+        assert.deepStrictEqual(mediciones.map((m) => m.contaminante).sort(),
+            ['CO', 'CO', 'NO2', 'O3', 'O3', 'O3', 'PM2.5', 'TEMP']);
         const gandia = mediciones[0];
         assert.strictEqual(gandia.codigoEstacion, '46131002');
         assert.strictEqual(gandia.nombreEstacion, 'Gandia');
@@ -92,9 +101,12 @@ describe('Estaciones oficiales de la GVA: lectura de los CSV (T033)', function (
         assert.strictEqual(gandia.unidad, 'µg/m³');
         assert.strictEqual(gandia.latitud, 38.96797739);
         assert.strictEqual(gandia.fecha.toISOString(), '2026-12-05T22:00:00.000Z');
-        const co = mediciones.find((m) => m.contaminante === 'CO');
+        const co = mediciones.find((m) => m.contaminante === 'CO' && m.codigoEstacion === '46017002');
         assert.strictEqual(co.valor, 0.3);
-        assert.strictEqual(co.codigoEstacion, '46017002');
+        const coGandia = mediciones.find((m) => m.contaminante === 'CO' && m.codigoEstacion === '46131002');
+        assert.strictEqual(coGandia.valor, 0);                     // «Sin datos» en el color, pero con valor
+        const temp = mediciones.find((m) => m.contaminante === 'TEMP');
+        assert.deepStrictEqual([temp.valor, temp.unidad], [-1.5, '°C']);
     });
 });
 
@@ -127,10 +139,10 @@ describe('Estaciones oficiales de la GVA: base de datos y mapa (T033)', function
 
     it('actualizar() descarga y guarda; repetirlo no duplica y las estaciones se descargan una vez', async function () {
         const r = await logica.estacionesOficiales.actualizar();
-        assert.deepStrictEqual(r, { leidas: 6, guardadas: 6 });
+        assert.deepStrictEqual(r, { leidas: 8, guardadas: 8 });
         await logica.estacionesOficiales.actualizar();
         const [[{ total }]] = await logica.conexion.query('SELECT COUNT(*) AS total FROM MedicionesOficiales');
-        assert.strictEqual(Number(total), 6);
+        assert.strictEqual(Number(total), 8);
         assert.deepStrictEqual(pedidas, [URL_ESTACIONES, URL_MEDICIONES, URL_MEDICIONES]);
     });
 
@@ -167,7 +179,13 @@ describe('Estaciones oficiales de la GVA: base de datos y mapa (T033)', function
         const no2 = await logica.mapa.ultimasMediciones('NO2', undefined, AHORA);
         assert.deepStrictEqual(no2.map((m) => [m.municipio, m.valor]), [['Gandia', 13]]);
         const co = await logica.mapa.ultimasMediciones('CO', undefined, AHORA);
-        assert.deepStrictEqual(co.map((m) => [m.valor, m.unidad]), [[0.3, 'mg/m³']]);
+        assert.deepStrictEqual(co.map((m) => [m.municipio, m.valor, m.unidad]).sort(),
+            [['Alzira', 0.3, 'mg/m³'], ['Gandia', 0, 'mg/m³']]);
+        const temperatura = await logica.mapa.ultimasMediciones('TEMP', undefined, AHORA);
+        assert.deepStrictEqual(temperatura.map((m) => [m.municipio, m.valor, m.unidad, m.tipo]),
+            [['Gandia', -1.5, '°C', 'oficial']]);
+        const media = await logica.mapa.ultimasMediciones('TEMP', 24, AHORA, 'media');
+        assert.deepStrictEqual(media.map((m) => [m.valor, m.unidad]), [[-1.5, '°C']]);
         const pm25 = await logica.mapa.ultimasMediciones('PM2.5', undefined, AHORA);
         assert.strictEqual(pm25[0].municipio, 'Benidorm');
     });

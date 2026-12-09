@@ -48,8 +48,16 @@ const CONTAMINANTES = {
     'SO2': ['SO2'],
     'CO': ['CO'],
     'PM10': ['PM10'],
-    'PM2.5': ['PM2.5', 'PM25']
+    'PM2.5': ['PM2.5', 'PM25'],
+    'TEMP': ['TEMP', 'TEMPERATURA']            // de momento solo la de las estaciones oficiales
 };
+
+// Unidad cuando todavía no hay ese contaminante en la tabla Contaminantes
+function unidadPorDefecto(codigo) {
+    if (codigo === 'CO') return 'mg/m³';
+    if (codigo === 'TEMP') return '°C';
+    return 'µg/m³';
+}
 
 // Municipios para poner nombre a cada punto (el buscador de la web los usa).
 // Coordenadas aproximadas del centro de cada municipio.
@@ -272,8 +280,8 @@ class Mapa {
     // -----------------------------------------------------------------------
     // contaminante: Texto, horas: N | undefined, calculo: Texto | undefined
     //     --> validarConsulta() --> { codigo, horas, calculo }
-    // What it does: checks the pollutant code (O3, NO2, SO2, CO, PM10, PM2.5;
-    //               O3 if missing), the hours (1..720; 24 if missing) and the
+    // What it does: checks the pollutant code (O3, NO2, SO2, CO, PM10, PM2.5
+    //               or TEMP; O3 if missing), the hours (1..720; 24 if missing) and the
     //               calculation («ultima» if missing, or «media»).
     //               Throws DATOS_NO_VALIDOS with the wrong fields.
     // -----------------------------------------------------------------------
@@ -303,7 +311,7 @@ class Mapa {
         const nombres = CONTAMINANTES[codigo];
         const [contaminantes] = await this.conexion.query(
             'SELECT idContaminante, unidad FROM Contaminantes WHERE UPPER(nombre) IN (?)', [nombres]);
-        if (contaminantes.length === 0) return { unidad: codigo === 'CO' ? 'mg/m³' : 'µg/m³', medias: [] };
+        if (contaminantes.length === 0) return { unidad: unidadPorDefecto(codigo), medias: [] };
 
         const ids = contaminantes.map((c) => c.idContaminante);
         const desde = new Date(ahora.getTime() - horas * 3600 * 1000);
@@ -349,7 +357,7 @@ class Mapa {
         const [contaminantes] = await this.conexion.query(
             'SELECT idContaminante, unidad FROM Contaminantes WHERE UPPER(nombre) IN (?)', [nombres]);
         const porSensor = new Map();
-        if (contaminantes.length === 0) return { unidad: codigo === 'CO' ? 'mg/m³' : 'µg/m³', porSensor };
+        if (contaminantes.length === 0) return { unidad: unidadPorDefecto(codigo), porSensor };
 
         const ids = contaminantes.map((c) => c.idContaminante);
         const desde = new Date(ahora.getTime() - horas * 3600 * 1000);

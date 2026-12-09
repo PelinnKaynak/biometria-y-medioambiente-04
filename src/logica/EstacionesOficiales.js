@@ -4,8 +4,8 @@
 //              Vigilancia y Control de la Contaminación Atmosférica (GVA).
 //              Descarga de dadesobertes.gva.es los dos CSV públicos (las
 //              estaciones con sus coordenadas y las últimas 2000 mediciones
-//              horarias), se queda con O3, NO2, SO2, CO, PM10 y PM2.5 y los
-//              guarda en la tabla MedicionesOficiales. El mapa las devuelve
+//              horarias), se queda con O3, NO2, SO2, CO, PM10, PM2.5 y la
+//              temperatura (TEMP) y los guarda en la tabla MedicionesOficiales. El mapa las devuelve
 //              junto a las de los sensores ciudadanos (Mapa.js), con
 //              tipo "oficial". Se hace en Node y no con el script de Python de
 //              la previsión porque Plesk no deja ejecutar Python.
@@ -27,12 +27,16 @@ const URL_MEDICIONES = 'https://dadesobertes.gva.es/dataset/a6cb2dcf-7c08-42b1-9
     + 'medidas-de-contaminacion-por-horas-ultimos-2000-registros.csv';
 
 // Contaminantes que usa AERIS: identificador del CSV de la GVA -> código del mapa
+// (la temperatura no es un contaminante, pero el mapa también la enseña)
 const CONTAMINANTES_GVA = {
-    'O3': 'O3', 'NO2': 'NO2', 'SO2': 'SO2', 'CO': 'CO', 'PM10': 'PM10', 'PM2.5': 'PM2.5'
+    'O3': 'O3', 'NO2': 'NO2', 'SO2': 'SO2', 'CO': 'CO', 'PM10': 'PM10', 'PM2.5': 'PM2.5', 'TEMP.': 'TEMP'
 };
 const UNIDAD_CO = 'mg/m³';
+const UNIDAD_TEMP = '°C';
 const UNIDAD_RESTO = 'µg/m³';
-const SIN_DATOS = 'sin datos';               // columna «color» cuando la hora no tiene dato válido
+// Ojo: «Sin datos» en la columna «color» NO quiere decir que falte el valor:
+// es que ese parámetro no tiene niveles de color (CO, PM, temperatura…). Una
+// hora sin dato viene con el valor vacío.
 const ZONA_GVA = 'Europe/Madrid';            // la GVA publica la fecha y la hora en hora de España
 const HORAS_OFICIALES = 72;                  // se publican una vez al día: pueden tener más de 24 h
 const TIEMPO_DESCARGA_MS = 40000;
@@ -144,12 +148,17 @@ function diferenciaConUTC(instante) {
 
 // ---------------------------------------------------------------------------
 // codigo: Texto, valor: R, unidad: Texto --> valorEnUnidadAERIS() --> { valor, unidad } | null
-// What it does: CO in mg/m³ (if it comes in µg/m³ it is divided by 1000) and
-//               the rest in µg/m³, the same units as the map. null if the
-//               value is not valid.
+// What it does: CO in mg/m³ (if it comes in µg/m³ it is divided by 1000),
+//               the temperature in °C (it can be below 0) and the rest in
+//               µg/m³, the same units as the map. null if the value is not
+//               valid.
 // ---------------------------------------------------------------------------
 function valorEnUnidadAERIS(codigo, valor, unidad) {
-    if (!Number.isFinite(valor) || valor < 0) return null;
+    if (!Number.isFinite(valor)) return null;
+    if (codigo === 'TEMP') {
+        return valor < -60 || valor > 60 ? null : { valor: redondear(valor, 1), unidad: UNIDAD_TEMP };
+    }
+    if (valor < 0) return null;
     if (codigo === 'CO') {
         const enMicrogramos = /^(u|µ)g/i.test(String(unidad).trim());
         return { valor: redondear(enMicrogramos ? valor / 1000 : valor, 3), unidad: UNIDAD_CO };
@@ -166,16 +175,15 @@ function redondear(valor, decimales) {
 // csv: Texto, estaciones: Map --> leerMediciones() --> [ MedicionOficial ]
 // MedicionOficial = { codigoEstacion, nombreEstacion, contaminante, valor, unidad,
 //                     latitud, longitud, fecha: Date (UTC) }
-// What it does: the rows of the pollutants that AERIS uses, from stations
-//               whose coordinates are known, with a valid value (the GVA
-//               marks the hours without data with «Sin datos»).
+// What it does: the rows of the pollutants that AERIS uses (and the
+//               temperature), from stations whose coordinates are known,
+//               with a valid value (an hour without data has it empty).
 // ---------------------------------------------------------------------------
 function leerMediciones(csv, estaciones) {
     const mediciones = [];
     for (const fila of leerCSV(csv)) {
         const contaminante = CONTAMINANTES_GVA[String(fila.identificador || '').trim().toUpperCase()];
         if (!contaminante) continue;
-        if (String(fila.color || '').trim().toLowerCase() === SIN_DATOS) continue;
         const codigoEstacion = normalizarCodigo(fila.cd_estacion);
         const estacion = estaciones.get(codigoEstacion);
         if (!estacion) continue;
