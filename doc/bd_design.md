@@ -165,7 +165,7 @@ Claves: UNIQUE (`codigoEstacion`, `contaminante`, `fechaHora`), así cada estaci
 
 ## Tabla `Avisos` (T020 · H015)
 
-Avisos que el servidor crea para cada usuario cuando se supera su umbral (aviso personal) o cuando empeora el aire en uno de sus lugares (aviso de lugar). La app los lee con `GET /avisos` y los muestra en la campana de Inicio.
+Avisos que el servidor crea para cada usuario cuando se supera su umbral (aviso personal) o cuando empeora el aire en uno de sus lugares (aviso de lugar). La app y la web leen el mismo estado mediante `GET /avisos`; `leido` permite sincronizar las lecturas entre ambas.
 
 | Columna | Tipo | Restricciones | Descripción |
 |---|---|---|---|
@@ -178,8 +178,9 @@ Avisos que el servidor crea para cada usuario cuando se supera su umbral (aviso 
 | `zona` | VARCHAR(400) | NOT NULL | Texto de la zona o nombre del lugar |
 | `latitud`, `longitud` | DOUBLE | NOT NULL | Dónde se abre el mapa al pulsar el aviso |
 | `fechaCreacion` | DATETIME(3) | NOT NULL, DEFAULT UTC_TIMESTAMP(3) | Cuándo se creó (UTC) |
+| `leido` | BOOLEAN | NOT NULL, DEFAULT FALSE | Estado compartido entre la app y la web (T012) |
 
-El índice `ix_avisos_usuario (idUsuario, idAviso)` sirve para que la app pida solo los avisos nuevos (`desdeId`).
+El índice `ix_avisos_usuario (idUsuario, idAviso)` sirve para pedir avisos por páginas (`desdeId`). La ruta `GET /avisos/sinLeer` calcula el contador total sin limitarse a una página.
 
 ## Tablas `EstadoAlertaPersonal` y `EstadoAlertaLugar` (T020)
 
@@ -232,6 +233,8 @@ Al borrar un usuario o un lugar se borra también su estado.
 **Si la BD ya estaba creada antes de T046:** importar `src/bd/actualizar_T046.sql`, que crea `Lugares` sin borrar nada. Se puede importar más de una vez.
 
 **Si la BD ya estaba creada antes de T020:** importar `src/bd/actualizar_T020.sql`, que crea `Avisos`, `EstadoAlertaPersonal` y `EstadoAlertaLugar` sin borrar nada. Requiere que exista `Lugares` (T046).
+
+**Si la BD ya estaba creada antes de T012:** importar `src/bd/actualizar_S3_T012.sql`, que añade `Avisos.leido` con valor inicial `FALSE` sin borrar avisos.
 
 **Si la BD ya estaba creada antes del Sprint 3 (T001):** importar `src/bd/actualizar_S3_T001.sql`, que añade a `Usuarios` las columnas `fechaCambioContrasena`, `recuperacionesDesde` y `recuperacionesEnviadas` sin borrar nada. Se puede importar más de una vez.
 

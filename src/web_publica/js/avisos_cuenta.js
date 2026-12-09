@@ -17,7 +17,7 @@ const MINUTO_AVISO = 60000;
 const AVISOS_EN_PANEL = 20;
 
 // Lo que hay en pantalla: los avisos cargados y si el panel está abierto
-const estadoAvisos = { avisos: [], abierto: false, ahora: null };
+const estadoAvisos = { avisos: [], sinLeerTotal: null, abierto: false, ahora: null };
 
 // --------------------------------------------------------
 // valor: R --> nivelAviso() --> ( clase: Text, palabra: Text )
@@ -173,7 +173,8 @@ function crearAviso(aviso, ahora, logica, irA) {
 // --------------------------------------------------------
 function pintarAvisos(logica, irA) {
     const avisos = ordenarAvisos(estadoAvisos.avisos);
-    const sinLeer = contarSinLeer(avisos);
+    const sinLeer = Number.isSafeInteger(estadoAvisos.sinLeerTotal)
+        ? estadoAvisos.sinLeerTotal : contarSinLeer(avisos);
 
     const insignia = $a("insignia-avisos");
     insignia.textContent = sinLeer > 9 ? "9+" : String(sinLeer);
@@ -199,29 +200,44 @@ async function cargarAvisos(logica, irA, ahora = null) {
     error.classList.toggle("oculto", resultado.correcto);
     error.textContent = resultado.correcto ? "" : resultado.error;
     estadoAvisos.avisos = resultado.correcto ? resultado.avisos : [];
+    estadoAvisos.sinLeerTotal = resultado.correcto && Number.isSafeInteger(resultado.sinLeer)
+        ? resultado.sinLeer : null;
     pintarAvisos(logica, irA);
+    if (resultado.sinSesion) {
+        if (typeof logica.cerrarSesion === "function") logica.cerrarSesion();
+        irA("login.html");
+    }
 }
 
 // --------------------------------------------------------
 // logica, ids: [ N ], irA --> marcarLeidos() --> B
 //
-// Se marcan enseguida en pantalla. Si el servidor todavía no sabe
-// guardarlo (falta la T012), se quedan marcados solo aquí; si falla
-// por otra cosa, se deshace y se avisa.
+// Se marcan enseguida en pantalla; si falla la persistencia, se revierte
+// el estado local para no dar por sincronizada una lectura que no se guardó.
 // --------------------------------------------------------
 async function marcarLeidos(logica, ids, irA) {
     const cambiados = estadoAvisos.avisos.filter(a => ids.includes(a.idAviso) && !a.leido);
     if (cambiados.length === 0) return true;
     for (const aviso of cambiados) aviso.leido = true;
+    if (Number.isSafeInteger(estadoAvisos.sinLeerTotal)) {
+        estadoAvisos.sinLeerTotal = Math.max(0, estadoAvisos.sinLeerTotal - cambiados.length);
+    }
     pintarAvisos(logica, irA);
 
     const resultado = await logica.marcarAvisosLeidos(cambiados.map(a => a.idAviso));
-    if (resultado.correcto || resultado.pendiente) return true;
+    if (resultado.correcto) return true;
     for (const aviso of cambiados) aviso.leido = false;
+    if (Number.isSafeInteger(estadoAvisos.sinLeerTotal)) {
+        estadoAvisos.sinLeerTotal += cambiados.length;
+    }
     pintarAvisos(logica, irA);
     const error = $a("error-avisos");
     error.textContent = resultado.error;
     error.classList.remove("oculto");
+    if (resultado.sinSesion) {
+        if (typeof logica.cerrarSesion === "function") logica.cerrarSesion();
+        irA("login.html");
+    }
     return false;
 }
 
@@ -232,7 +248,7 @@ async function marcarLeidos(logica, ids, irA) {
 async function abrirAviso(logica, id, irA) {
     const aviso = estadoAvisos.avisos.find(a => a.idAviso === id);
     if (!aviso) return;
-    await marcarLeidos(logica, [id], irA);
+    if (!await marcarLeidos(logica, [id], irA)) return;
     irA(enlaceMapa(aviso));
 }
 

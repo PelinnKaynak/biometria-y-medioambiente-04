@@ -104,15 +104,17 @@ test("sin conexión lo dice", async () => {
 });
 // ---------- Avisos de la campana (T028) ----------
 
-test("obtenerAvisos() pide GET /avisos y pasa «leido» a sí o no", async () => {
-    fetch.mockReturnValue(respuestaFalsa(200, [
-        { idAviso: 1, tipo: "personal", valor: 200, leido: 1 },
-        { idAviso: 2, tipo: "lugar", valor: 190 }
-    ]));
+test("obtenerAvisos() usa el contador global y normaliza «leido»", async () => {
+    fetch.mockReturnValueOnce(respuestaFalsa(200, { sinLeer: 1 }))
+        .mockReturnValueOnce(respuestaFalsa(200, [
+            { idAviso: 1, tipo: "personal", valor: 200, leido: 1 },
+            { idAviso: 2, tipo: "lugar", valor: 190 }
+        ]));
     const r = await new LogicaCuentaReal("").obtenerAvisos();
-    expect(fetch.mock.calls[0][0]).toBe("/avisos?desdeId=0");
+    expect(fetch.mock.calls.map(c => c[0])).toEqual(["/avisos/sinLeer", "/avisos?desdeId=0"]);
     expect(fetch.mock.calls[0][1].headers.Authorization).toBe("Bearer abc");
     expect(r.correcto).toBe(true);
+    expect(r.sinLeer).toBe(1);
     expect(r.avisos.map(a => a.leido)).toEqual([true, false]);
 });
 
@@ -128,19 +130,23 @@ test("marcarAvisosLeidos() manda POST /marcarAvisosLeidos con los ids", async ()
     const r = await new LogicaCuentaReal("").marcarAvisosLeidos([3, 4]);
     expect(fetch.mock.calls[0][0]).toBe("/marcarAvisosLeidos");
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ ids: [3, 4] });
-    expect(r).toEqual({ correcto: true, error: "", pendiente: false });
+    expect(r).toEqual({ correcto: true, error: "", sinSesion: false });
 });
 
-test("marcarAvisosLeidos() con 404 (la T012 aún no está) devuelve pendiente", async () => {
+test("marcarAvisosLeidos() informa del 404 en vez de simular la sincronización", async () => {
     fetch.mockReturnValue(respuestaFalsa(404, {}));
-    expect(await new LogicaCuentaReal("").marcarAvisosLeidos([3])).toEqual({ correcto: false, error: "", pendiente: true });
+    expect(await new LogicaCuentaReal("").marcarAvisosLeidos([3]))
+        .toEqual({ correcto: false, error: "No se han podido marcar como leídos", sinSesion: false });
 });
 
 test("obtenerAvisos() sigue pidiendo mientras lleguen 100, con desdeId = el último", async () => {
     const pagina = (desde, n) => Array.from({ length: n }, (_, i) => ({ idAviso: desde + i + 1, valor: 200 }));
-    fetch.mockReturnValueOnce(respuestaFalsa(200, pagina(0, 100)))
+    fetch.mockReturnValueOnce(respuestaFalsa(200, { sinLeer: 130 }))
+        .mockReturnValueOnce(respuestaFalsa(200, pagina(0, 100)))
         .mockReturnValueOnce(respuestaFalsa(200, pagina(100, 30)));
     const r = await new LogicaCuentaReal("").obtenerAvisos();
-    expect(fetch.mock.calls.map(c => c[0])).toEqual(["/avisos?desdeId=0", "/avisos?desdeId=100"]);
+    expect(fetch.mock.calls.map(c => c[0])).toEqual([
+        "/avisos/sinLeer", "/avisos?desdeId=0", "/avisos?desdeId=100"
+    ]);
     expect(r.avisos).toHaveLength(130);
 });

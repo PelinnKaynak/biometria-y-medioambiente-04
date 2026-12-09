@@ -14,8 +14,9 @@
 //   GET  /estadoVinculacion            estado de la vinculación del sensor (T005)
 //   POST /reenviarCorreoVinculacion    vuelve a mandar el correo al comprador (T005)
 // Avisos de la campana (T028):
-//   GET  /avisos                 ya existe (T020); cada aviso traerá «leido» con la T012
-//   POST /marcarAvisosLeidos     propuesta para la T012: { ids: [ N ] } --> 204
+//   GET  /avisos                 lista paginada con el estado «leido» (T012)
+//   GET  /avisos/sinLeer         contador global del usuario (T012)
+//   POST /marcarAvisosLeidos     sincroniza las lecturas con la app (T012)
 // Historial de aportaciones (T029):
 //   GET  /misDatos?desde=<epoch-ms>&hasta=<epoch-ms> mediciones del portador
 // ------------------------------------------------------------
@@ -272,15 +273,23 @@ class LogicaCuentaReal {
     // --------------------------------------------------------
     // obtenerAvisos() --> r: ResultadoAvisos <--                       (T028)
     //
-    // GET /avisos?desdeId=N  200 [ Aviso ] (como mucho 100, del más
-    // antiguo al más nuevo) · 401
+    // GET /avisos/sinLeer  200 { sinLeer } · GET /avisos?desdeId=N
+    // 200 [ Aviso ] (como mucho 100, del más antiguo al más nuevo) · 401
     // Pide página tras página (desdeId = el mayor idAviso recibido)
-    // mientras lleguen llenas, como la app, para no quedarse solo con
-    // los más antiguos. Mientras la T012 no añada «leido», todos
-    // llegan como no leídos.
+    // mientras lleguen llenas, hasta el límite existente, y usa el
+    // contador sin paginar para que la insignia nunca dependa de ese límite.
     // --------------------------------------------------------
     async obtenerAvisos() {
         const fallo = (error, sinSesion = false) => ({ correcto: false, avisos: [], error, sinSesion });
+        const respuestaContador = await this.pedir("/avisos/sinLeer");
+        if (respuestaContador === null) return fallo("No se puede conectar con el servidor");
+        if (respuestaContador.status === 401) return fallo("Tu sesión ha caducado. Vuelve a iniciar sesión", true);
+        if (!respuestaContador.ok) return fallo("No se han podido cargar tus avisos");
+        const contador = await respuestaContador.json().catch(() => null);
+        if (!contador || !Number.isSafeInteger(contador.sinLeer) || contador.sinLeer < 0) {
+            return fallo("La respuesta del servidor no es válida");
+        }
+
         const avisos = [];
         let desdeId = 0;
         for (let pagina = 0; pagina < PAGINAS_AVISOS_MAXIMAS; pagina++) {
@@ -288,28 +297,26 @@ class LogicaCuentaReal {
             if (respuesta === null) return fallo("No se puede conectar con el servidor");
             if (respuesta.status === 401) return fallo("Tu sesión ha caducado. Vuelve a iniciar sesión", true);
             if (!respuesta.ok) return fallo("No se han podido cargar tus avisos");
-            const lista = await respuesta.json();
+            const lista = await respuesta.json().catch(() => null);
+            if (!Array.isArray(lista)) return fallo("La respuesta del servidor no es válida");
             avisos.push(...lista.map(a => ({ ...a, leido: a.leido === true || a.leido === 1 })));
             if (lista.length < AVISOS_POR_PAGINA) break;
             desdeId = Math.max(...lista.map(a => a.idAviso));
         }
-        return { correcto: true, avisos, error: "", sinSesion: false };
+        return { correcto: true, avisos, sinLeer: contador.sinLeer, error: "", sinSesion: false };
     }
 
     // --------------------------------------------------------
-    // ids: [ N ] --> marcarAvisosLeidos() --> r: ( correcto: B, error: Text, pendiente: B ) <--   (T028)
+    // ids: [ N ] --> marcarAvisosLeidos() --> r: ( correcto: B, error: Text, sinSesion: B ) <--
     //
     // POST /marcarAvisosLeidos { ids }  204 · 400 · 401
-    // Si el servidor todavía no tiene la ruta (404, falta la T012),
-    // devuelve pendiente: true y la página los marca solo en pantalla.
     // --------------------------------------------------------
     async marcarAvisosLeidos(ids) {
         const respuesta = await this.pedir("/marcarAvisosLeidos", "POST", { ids });
-        if (respuesta === null) return { correcto: false, error: "No se puede conectar con el servidor", pendiente: false };
-        if (respuesta.status === 404) return { correcto: false, error: "", pendiente: true };
-        if (respuesta.status === 401) return { correcto: false, error: "Tu sesión ha caducado. Vuelve a iniciar sesión", pendiente: false };
-        if (!respuesta.ok) return { correcto: false, error: "No se han podido marcar como leídos", pendiente: false };
-        return { correcto: true, error: "", pendiente: false };
+        if (respuesta === null) return { correcto: false, error: "No se puede conectar con el servidor", sinSesion: false };
+        if (respuesta.status === 401) return { correcto: false, error: "Tu sesión ha caducado. Vuelve a iniciar sesión", sinSesion: true };
+        if (!respuesta.ok) return { correcto: false, error: "No se han podido marcar como leídos", sinSesion: false };
+        return { correcto: true, error: "", sinSesion: false };
     }
 }
 

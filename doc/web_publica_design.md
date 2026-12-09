@@ -303,6 +303,7 @@ Página `mi_cuenta.html`. Es donde llega el portador después de iniciar sesión
 - Recompensas: puntos que faltan para el siguiente nivel y barra de progreso.
 - Últimas mediciones (solo en escritorio).
 - El enlace «Ver historial completo» abre `historial.html`.
+- Campana de avisos (T028): el contador usa `GET /avisos/sinLeer` y refleja todos los avisos pendientes; el panel ordena los más recientes y muestra contaminante, valor, zona y hora. Al abrir uno, primero lo marca leído con `POST /marcarAvisosLeidos` y solo después navega al mapa. El campo `leido` de `GET /avisos` se comparte con la app (T012).
 - Tu perfil: nombre, correo, aviso de ozono y plan. El botón «Editar perfil» abre un diálogo para cambiar nombre, apellidos y correo. La contraseña, la foto y los avisos se cambian desde la app.
 - Sin sesión, o con la sesión caducada (401), la página vuelve a `login.html`.
 - Si todavía no hay datos del sensor, se muestra «Todavía no hay mediciones» y solo el perfil.
@@ -325,6 +326,8 @@ Página `mi_cuenta.html`. Es donde llega el portador después de iniciar sesión
 | `actualizarDatos(datos)` | `POST /actualizarDatos { nombre, apellidos, correo }` · 200 · 400 · 409 | Ya está en el servidor (T010) |
 | `obtenerResumen()` | `GET /miCuenta` | Implementado (T024) |
 | `obtenerExposicion(periodo)` | `GET /miExposicion?periodo=semana, mes o 3meses` | Implementado (T024) |
+| `obtenerAvisos()` | `GET /avisos/sinLeer` y `GET /avisos?desdeId=N` | Implementado (T028/T012) |
+| `marcarAvisosLeidos(ids)` | `POST /marcarAvisosLeidos { ids }` | Implementado; la app y la web comparten la lectura (T012/T028) |
 
 Todas las peticiones llevan la cabecera `Authorization: Bearer <token>`. Si el usuario no tiene sensor vinculado o todavía no ha enviado mediciones, la página muestra el estado vacío correspondiente. Con la lógica fake se ve la página completa con datos de ejemplo.
 
