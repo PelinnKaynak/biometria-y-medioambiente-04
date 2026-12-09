@@ -2,7 +2,9 @@
 // Fichero:     MapaActivity.java
 // Descripción: Pantalla Mapa (pestaña «Mapa» de la barra). Muestra la última
 //              medición de cada sensor (GET /mediciones, T009) como un punto
-//              del color de su nivel sobre OpenStreetMap (osmdroid), con la
+//              oscuro con una mancha difuminada del color de su nivel, como
+//              en la web (CapaManchas), sobre OpenStreetMap (osmdroid) un poco
+//              apagado, con la
 //              leyenda, el selector de contaminante y de temperatura, el
 //              botón «Mi ubicación», la ficha de cada punto y «Tu zona
 //              ahora». Se abre centrada en la ubicación del usuario (o en
@@ -10,9 +12,10 @@
 //              ve. Debajo de los puntos, la capa interpolada (T014): la zona
 //              a menos de 50 m de una medición, coloreada con el valor que
 //              estima el servidor (GET /mapa/interpolado); se puede ocultar.
-//              Las estaciones oficiales de la GVA (T033) salen como cuadrados
-//              con borde oscuro; dos botones muestran u ocultan los sensores
-//              ciudadanos y las estaciones oficiales (CapasMapa).
+//              Las estaciones oficiales de la GVA (T033) salen como cuadrados;
+//              dos botones muestran u ocultan los sensores
+//              ciudadanos y las estaciones oficiales (CapasMapa); sin los
+//              ciudadanos tampoco se ve la capa interpolada (se hace con ellos).
 //              El botón del periodo (PeriodoMapa): «Ahora» enseña la última
 //              medición de cada sensor; «24 h», «3 días», «7 días» y «1 mes»,
 //              la media de cada sensor en ese periodo.
@@ -81,8 +84,9 @@ public class MapaActivity extends AppCompatActivity {
     static final double ZOOM_UBICACION = 16.0;
     static final double RADIO_ZONA_M = 2000;            // «Tu zona ahora»: la medición más cercana a menos de 2 km
     static final long CADA_5_MINUTOS_MS = 5 * 60 * 1000;
-    static final int TAMANO_PUNTO_DP = 16;
-    static final int TAMANO_ESTACION_DP = 20;           // las estaciones oficiales, algo más grandes (T033)
+    static final int TAMANO_PUNTO_DP = 11;              // punto oscuro pequeño, como en la web
+    static final int TAMANO_ESTACION_DP = 13;           // las estaciones oficiales, algo más grandes (T033)
+    static final int COLOR_PUNTO = 0xFF3A2853;          // el mismo que la web (inicio.js)
     static final double ZOOM_MINIMO_CAPA = 13.0;        // más lejos, las celdas de 10 m no se verían
     static final long ESPERA_TRAS_MOVER_MS = 400;       // pide la capa cuando el mapa deja de moverse
 
@@ -102,6 +106,7 @@ public class MapaActivity extends AppCompatActivity {
     private final List<Marker> puntos = new ArrayList<>();
     private boolean centradaEnElUsuario = false;
     private CapaInterpolada capa;
+    private CapaManchas manchas;
     private boolean capaVisible = true;
     private int peticionCapa = 0;                       // solo vale la respuesta de la última petición
 
@@ -257,7 +262,7 @@ public class MapaActivity extends AppCompatActivity {
         mapa.getOverlays().add(new MapEventsOverlay(new MapEventsReceiver() {
             @Override
             public boolean singleTapConfirmedHelper(GeoPoint punto) {
-                MapaInterpolado.Celda celda = capaVisible
+                MapaInterpolado.Celda celda = capas.interpoladaSeVe(capaVisible)
                         ? capa.mapa().celdaEn(punto.getLatitude(), punto.getLongitude()) : null;
                 if (celda != null) {
                     mostrarFichaEstimada(celda);
@@ -272,6 +277,8 @@ public class MapaActivity extends AppCompatActivity {
                 return false;
             }
         }));
+        manchas = new CapaManchas(getResources().getDisplayMetrics().density, this::hayCeldasVisibles);
+        mapa.getOverlays().add(manchas);                // lo más abajo: las manchas difuminadas
         capa = new CapaInterpolada(valor -> colorNivel(escala.nivel(valor)));
         mapa.getOverlays().add(capa);                   // antes que los puntos: queda debajo
         mapa.addMapListener(new DelayedMapListener(new MapListener() {
@@ -407,7 +414,7 @@ public class MapaActivity extends AppCompatActivity {
     // -----------------------------------------------------------------------
     private void cambiarCapa() {
         capaVisible = !capaVisible;
-        capa.setEnabled(capaVisible);
+        capa.setEnabled(capas.interpoladaSeVe(capaVisible));
         pintarBotonCapa();
         fichaMapa.setVisibility(View.GONE);
         if (capaVisible) {
@@ -430,7 +437,16 @@ public class MapaActivity extends AppCompatActivity {
         botonCapa.setBackgroundResource(capaVisible ? R.drawable.fondo_boton_capa_activo : R.drawable.fondo_boton_mi_ubicacion);
         ImageViewCompat.setImageTintList(botonCapa, ColorStateList.valueOf(capaVisible ? blanco : violeta));
         botonCapa.setContentDescription(getString(capaVisible ? R.string.mapa_ocultar_capa : R.string.mapa_mostrar_capa));
-        notaCapa.setVisibility(capaVisible ? View.VISIBLE : View.GONE);
+        notaCapa.setVisibility(capas.interpoladaSeVe(capaVisible) ? View.VISIBLE : View.GONE);
+    }
+
+    // -----------------------------------------------------------------------
+    // --> hayCeldasVisibles() --> B
+    // What it does: whether the interpolated cells are on the map right now
+    //               (then the citizen sensors do not get a blob).
+    // -----------------------------------------------------------------------
+    private boolean hayCeldasVisibles() {
+        return capa != null && capas.interpoladaSeVe(capaVisible) && !capa.mapa().celdas.isEmpty();
     }
 
     // -----------------------------------------------------------------------
@@ -449,10 +465,11 @@ public class MapaActivity extends AppCompatActivity {
 
     // -----------------------------------------------------------------------
     // pintarPuntos() -->
-    // What it does: one point per measurement of the layers that are shown,
-    //               of the colour of its level: round with a white border for
-    //               a citizen sensor, a square with a dark border for an
-    //               official station (T033). Touching it opens its card.
+    // What it does: like the web, one small dark point per measurement of
+    //               the layers that are shown (round for a citizen sensor, a
+    //               square for an official station, T033) over a soft blob of
+    //               the colour of its level (CapaManchas). Touching the point
+    //               opens its card.
     //               Without measurements, or with both layers hidden, it says
     //               so on top of the map.
     // -----------------------------------------------------------------------
@@ -463,14 +480,14 @@ public class MapaActivity extends AppCompatActivity {
         float densidad = getResources().getDisplayMetrics().density;
         int tamano = Math.round(TAMANO_PUNTO_DP * densidad);
         int tamanoEstacion = Math.round(TAMANO_ESTACION_DP * densidad);
-        int bordeEstacion = ContextCompat.getColor(this, R.color.texto_principal);
         List<MedicionMapa> visibles = capas.filtrar(mediciones);
+        List<CapaManchas.Mancha> nuevasManchas = new ArrayList<>();
         for (MedicionMapa m : visibles) {
             Marker punto = new Marker(mapa);
             punto.setPosition(new GeoPoint(m.latitud, m.longitud));
             punto.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
-            int color = colorNivel(escala.nivel(m.valor));
-            punto.setIcon(m.esOficial() ? cuadrado(color, bordeEstacion, tamanoEstacion) : circulo(color, tamano));
+            nuevasManchas.add(new CapaManchas.Mancha(m.latitud, m.longitud, colorNivel(escala.nivel(m.valor)), m.esOficial()));
+            punto.setIcon(m.esOficial() ? cuadrado(COLOR_PUNTO, Color.WHITE, tamanoEstacion) : circulo(COLOR_PUNTO, tamano));
             punto.setOnMarkerClickListener((marcador, vistaMapa) -> {
                 mostrarFicha(m);                        // la ficha es nuestra, no la burbuja de osmdroid
                 return true;
@@ -478,6 +495,7 @@ public class MapaActivity extends AppCompatActivity {
             puntos.add(punto);
         }
         mapa.getOverlays().addAll(puntos);
+        manchas.cambiar(nuevasManchas);
         mapa.invalidate();
 
         if (mediciones.isEmpty()) {
@@ -512,6 +530,8 @@ public class MapaActivity extends AppCompatActivity {
     // -----------------------------------------------------------------------
     private void alCambiarCapasDePuntos() {
         pintarChipsCapas();
+        capa.setEnabled(capas.interpoladaSeVe(capaVisible));    // sin ciudadanos no hay capa interpolada
+        pintarBotonCapa();
         pintarPuntos();
         actualizarZona();
     }
@@ -777,7 +797,7 @@ public class MapaActivity extends AppCompatActivity {
     // color: Z, borde: Z, tamano: Z --> cuadrado() --x
     // GradientDrawable <--
     // What it does: the point of an official station: a square with rounded
-    //               corners and a dark border, so it is not confused with a
+    //               corners and a white border, so it is not confused with a
     //               citizen sensor (T033).
     // -----------------------------------------------------------------------
     private static GradientDrawable cuadrado(int color, int borde, int tamano) {

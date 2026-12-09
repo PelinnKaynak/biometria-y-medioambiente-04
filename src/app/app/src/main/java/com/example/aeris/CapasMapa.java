@@ -75,6 +75,29 @@ public class CapasMapa {
     //               SIN_OFICIALES if only the stations are shown and none has
     //               data; SIN_CIUDADANOS the other way round.
     // -----------------------------------------------------------------------
+    // -----------------------------------------------------------------------
+    // capaVisible: B --> interpoladaSeVe() --x
+    // B <--
+    // What it does: the interpolated layer is made only with the citizen
+    //               sensors, so it is seen when its button is on AND the
+    //               «Sensores ciudadanos» layer is shown.
+    // -----------------------------------------------------------------------
+    public boolean interpoladaSeVe(boolean capaVisible) {
+        return capaVisible && ciudadanos;
+    }
+
+    // -----------------------------------------------------------------------
+    // oficial: B, hayCeldas: B --> llevaMancha() --x
+    // B <--
+    // What it does: like the web, every point has a soft blob of its colour,
+    //               but a citizen sensor loses it while the interpolated
+    //               cells are seen (they already show its colour). A
+    //               station always keeps it.
+    // -----------------------------------------------------------------------
+    public static boolean llevaMancha(boolean oficial, boolean hayCeldas) {
+        return oficial || !hayCeldas;
+    }
+
     public Hueco hueco(List<MedicionMapa> mediciones) {
         if (mediciones.isEmpty() || !filtrar(mediciones).isEmpty()) {
             return Hueco.NADA;

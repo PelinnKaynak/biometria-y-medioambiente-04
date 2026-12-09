@@ -458,6 +458,29 @@ public class MapaTest {
         assertEquals(CapasMapa.Hueco.CAPAS_OCULTAS, capas.hueco(lista));
     }
 
+    // Sin «Sensores ciudadanos» la capa interpolada (hecha con ellos) no se ve
+    @Test
+    public void capas_interpoladaSigueALosCiudadanos() {
+        CapasMapa capas = new CapasMapa();
+        assertTrue(capas.interpoladaSeVe(true));
+        assertFalse(capas.interpoladaSeVe(false));
+        capas.cambiarCiudadanos();
+        assertFalse(capas.interpoladaSeVe(true));
+        capas.cambiarOficiales();                               // las oficiales no cambian nada
+        assertFalse(capas.interpoladaSeVe(true));
+        capas.cambiarCiudadanos();
+        assertTrue(capas.interpoladaSeVe(true));
+    }
+
+    // Manchas como en la web: los ciudadanos la pierden mientras se ven las celdas
+    @Test
+    public void capas_llevaMancha() {
+        assertTrue(CapasMapa.llevaMancha(false, false));
+        assertFalse(CapasMapa.llevaMancha(false, true));
+        assertTrue(CapasMapa.llevaMancha(true, false));
+        assertTrue(CapasMapa.llevaMancha(true, true));
+    }
+
     @Test
     public void capas_hueco_soloCiudadanosSinDatos_ySinMediciones() {
         CapasMapa capas = new CapasMapa();
