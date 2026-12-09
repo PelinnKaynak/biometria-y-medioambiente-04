@@ -53,6 +53,7 @@
                 <button type="button" data-contaminante="NO2">NO<sub>2</sub></button>
                 <button type="button" data-contaminante="PM10"><span class="texto-largo">Partículas </span>PM</button>
                 <button type="button" data-contaminante="CO">CO</button>
+                <button type="button" data-contaminante="TEMP" aria-label="Temperatura"><span class="texto-largo">Temperatura</span><span class="texto-corto">°C</span></button>
             </div>
         </div>
 
@@ -60,6 +61,12 @@
             <legend>Capas</legend>
             <label><input type="checkbox" data-tipo="ciudadano" checked> Sensores ciudadanos</label>
             <label><input type="checkbox" data-tipo="oficial" checked> Estaciones oficiales</label>
+            <button id="boton-capa-interpolada" type="button" class="boton-capa-interpolada activo" aria-pressed="true">
+                <span class="icono-capa-interpolada" aria-hidden="true"></span>
+                <span id="texto-capa-interpolada">Ocultar la capa interpolada</span>
+            </button>
+            <p id="nota-capa" class="nota-capa">La zona coloreada es una estimación hecha con las mediciones cercanas. Solo llega a 50 m de cada medición; más lejos no hay datos.</p>
+            <p id="pista-capa" class="pista-capa oculto" role="status">Acércate al mapa para ver la capa interpolada.</p>
         </fieldset>
 
         <article id="tu-zona" class="tu-zona" aria-live="polite">
