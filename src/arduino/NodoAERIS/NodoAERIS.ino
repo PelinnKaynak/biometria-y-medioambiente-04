@@ -7,7 +7,9 @@
 //              el ozono (µg/m³, calibrado) y la temperatura y los emite por
 //              Bluetooth LE en tramas iBeacon con el número de serie del
 //              sensor. Por el Monitor Serie se puede calibrar (ver
-//              OrdenesSerie.h). Parte del HolaMundoIBeacon del Sprint 0
+//              OrdenesSerie.h). Con Configuracion::EMULAR_OZONO (sensor
+//              estropeado) emite ozono emulado (EmuladorOzono.h).
+//              Parte del HolaMundoIBeacon del Sprint 0
 //              (Jordi Bataller i Mascarell).
 //              Diseño en doc/arduino_design.md. Tarea T004 · H003.
 // Autores:     Equipo 04 – SenseTech
@@ -88,6 +90,12 @@ namespace Loop {
 // ------------------------------------------------------------
 void escribirLectura( const Lectura & l ) {
   using namespace Globales;
+  if ( elMedidor.emulando() ) {
+	elPuerto.escribir( "[EMULADO] O3=" );
+	elPuerto.escribir( l.ozono, 1 );
+	elPuerto.escribir( elMedidor.emulador().hayEpisodio() ? " ug/m3 (episodio alto)\n" : " ug/m3\n" );
+	return;
+  }
   elPuerto.escribir( "Vgas=" );     elPuerto.escribir( l.vGas, 4 );
   elPuerto.escribir( " V  Vref=" ); elPuerto.escribir( l.vRef, 4 );
   elPuerto.escribir( " V  Vgas-Vref=" ); elPuerto.escribir( (l.vGas - l.vRef) * 1000.0, 1 );
@@ -220,6 +228,9 @@ void setup() {
   elPuerto.escribir( laLuz.estaActiva() ? "Luz de aviso: activada\n" : "Luz de aviso: desactivada\n" );
 
   escribirCalibracion();
+  if ( elMedidor.emulando() ) {
+	elPuerto.escribir( "AVISO: ozono EMULADO (EMULAR_OZONO = true en Configuracion.h). No se lee el sensor\n" );
+  }
   elPuerto.escribir( "---- setup(): fin ----\n" );
 } // setup ()
 

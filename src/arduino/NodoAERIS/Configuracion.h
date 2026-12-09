@@ -23,6 +23,14 @@ namespace Configuracion {
   const char NUMERO_SERIE[] = "092021011003";
   const float SENSIBILIDAD = -38.11;     // nA/ppm (negativa en el ozono)
 
+  // --- Ozono EMULADO (Sprint 3) ---
+  // El sensor de ozono está estropeado y el profesor nos dijo que siguiéramos
+  // con datos emulados. Con true, el nodo no lee el sensor: emite valores
+  // inventados pero realistas (EmuladorOzono.h) y el Monitor Serie lo marca
+  // con [EMULADO]. Todo lo demás (Bluetooth, app, servidor) funciona igual.
+  // CUANDO LLEGUE EL SENSOR NUEVO: poner false y volver a cargar el programa.
+  const bool EMULAR_OZONO = true;
+
   // Ganancia del amplificador del módulo para el ozono (datasheet ULPSM-O3)
   const float GANANCIA_TIA = 499.0;      // kV/A
 

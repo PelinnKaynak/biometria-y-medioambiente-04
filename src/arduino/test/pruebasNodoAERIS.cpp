@@ -5,6 +5,8 @@
 //              ordenador con los dobles de prueba de stubs/ (sin placa ni
 //              sensor: el test elige los voltios de cada pin). Mismo estilo
 //              que los del Sprint 0. Diseño en doc/arduino_design.md. T004.
+//              Ozono emulado (EmuladorOzono.h, sensor estropeado en el
+//              Sprint 3): las pruebas del sensor real lo apagan.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       18/11/2026
 // Copyright:   (c) 2026 Equipo 04 - Proyecto Biometría y Medio Ambiente, EPSG-UPV
@@ -128,6 +130,7 @@ static void pruebaMedidor() {
   reiniciarDoble();
   Calibracion c;
   Medidor medidor(c);
+  medidor.emularOzono(false);                              // aquí se prueba el sensor de verdad
   medidor.iniciarMedidor();
   comprobar(Doble::bitsADC == 14, "usa el ADC a 14 bits");
 
@@ -180,6 +183,7 @@ static void pruebaMedidor() {
   // Media móvil: con ruido alterno (+20 / −20 mV) la media queda en el centro
   Calibracion sinAjuste;
   Medidor ruidoso(sinAjuste);
+  ruidoso.emularOzono(false);
   for (int i = 0; i < Configuracion::MEDICIONES_MEDIA; i++) {
     Doble::voltiosPin[Configuracion::PIN_VREF] = V_REF;
     Doble::voltiosPin[Configuracion::PIN_VGAS] = V_REF + (i % 2 == 0 ? 0.020 : -0.020);
@@ -255,6 +259,7 @@ static void pruebaProgramaCompleto() {
   reiniciarDoble();
   Loop::cont = 0;
   Globales::laCalibracion.borrar();
+  Globales::elMedidor.emularOzono(false);                  // con el sensor de verdad
   ponerSensor(0.05, 25);
 
   setup();
@@ -283,6 +288,79 @@ static void pruebaProgramaCompleto() {
   Doble::salidaSerie.clear();
   loop();
   comprobar(Doble::salidaSerie.find("Ordenes:") != std::string::npos, "una orden desconocida enseña la ayuda");
+}
+
+// ------------------------------------------------------------
+// pruebaEmulador() -->
+// What it does: the made-up ozone (sensor broken in Sprint 3): realistic
+//               range, no sudden jumps, it changes with time, rare
+//               episodes up to Malo, and the node broadcasts it.
+// ------------------------------------------------------------
+static void pruebaEmulador() {
+  printf("EmuladorOzono\n");
+  comprobar(Configuracion::EMULAR_OZONO, "el nodo está configurado para emular (sensor estropeado)");
+
+  EmuladorOzono e("092021011003");
+  unsigned long ms = 0;
+  float anterior = e.siguiente(ms);
+  float minimo = anterior, maximo = anterior, saltoMaximo = 0;
+  int episodios = 0;
+  bool estabaEnEpisodio = false;
+  for (int i = 0; i < 4000; i++) {                         // unas 10 h, una medición cada 9 s
+    ms += 9000;
+    const float v = e.siguiente(ms);
+    if (!e.hayEpisodio()) {
+      if (v < minimo) minimo = v;
+      if (v > maximo) maximo = v;
+    }
+    if (std::fabs(v - anterior) > saltoMaximo) saltoMaximo = std::fabs(v - anterior);
+    if (e.hayEpisodio() && !estabaEnEpisodio) episodios++;
+    estabaEnEpisodio = e.hayEpisodio();
+    anterior = v;
+  }
+  comprobar(saltoMaximo <= EmuladorOzono::PASO_MAXIMO + 2 * EmuladorOzono::RUIDO + 0.01,
+            "nunca salta más de unos µg/m³ de una medición a otra");
+  comprobar(minimo >= 20 && maximo <= 220, "siempre entre 20 y 220 µg/m³");
+  comprobar(maximo - minimo > 40, "sube y baja (no es siempre el mismo valor)");
+  comprobar(episodios >= 10 && episodios <= 40, "en 10 h hay episodios altos cada 20-25 min (para ver los avisos)");
+
+  EmuladorOzono pico("092021011003");
+  ms = 0;
+  pico.siguiente(ms);
+  pico.empezarEpisodio(ms);
+  float masAlto = 0;
+  for (int i = 0; i < 50; i++) {                           // 7,5 min
+    ms += 9000;
+    const float v = pico.siguiente(ms);
+    if (v > masAlto) masAlto = v;
+  }
+  comprobar(masAlto > 180, "en un episodio llega a Malo (más de 180)");
+  const unsigned long fin = EmuladorOzono::DURACION_EPISODIO_MS;
+  bool bajo = false;
+  while (ms < fin + 60 * 9000UL && !bajo) {                // hasta 9 min después del final
+    ms += 9000;
+    const float v = pico.siguiente(ms);
+    bajo = !pico.hayEpisodio() && v < masAlto - 30;
+  }
+  comprobar(bajo, "y luego vuelve a bajar");
+
+  EmuladorOzono a("092021011003"), b("092021011004");
+  comprobar(std::fabs(a.siguiente(0) - b.siguiente(0)) > 0.01, "dos nodos no dan los mismos valores");
+
+  // El nodo completo con el ozono emulado: emite los valores inventados
+  reiniciarDoble();
+  Loop::cont = 0;
+  Globales::elMedidor.emularOzono(true);
+  ponerSensor(0, 25);                                      // el sensor no da nada…
+  setup();
+  comprobar(Doble::salidaSerie.find("EMULADO") != std::string::npos, "setup() avisa de que el ozono es emulado");
+  Doble::salidaSerie.clear();
+  loop();
+  const BLEBeacon & ozono = Bluefruit.Advertising.beacons[Bluefruit.Advertising.beacons.size() - 2];
+  comprobar(ozono.major == (11 << 8) + 1 && ozono.minor >= 20 && ozono.minor <= 220,
+            "…pero la trama de ozono lleva el valor emulado");
+  comprobar(Doble::salidaSerie.find("[EMULADO] O3=") != std::string::npos, "y el Monitor Serie lo marca");
+  Globales::elMedidor.emularOzono(false);
 }
 
 // ------------------------------------------------------------
@@ -340,6 +418,7 @@ int main() {
   pruebaLuz();
   pruebaOrdenes();
   pruebaProgramaCompleto();
+  pruebaEmulador();
   printf("%d comprobaciones, %d fallidas\n", comprobaciones, pruebasFallidas);
   return pruebasFallidas == 0 ? 0 : 1;
 }

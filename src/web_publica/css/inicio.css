@@ -138,7 +138,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 120px; }
     font-weight: 500;
 }
 
-.contaminantes { display: flex; gap: 9px; margin-top: 12px; }
+.contaminantes { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 12px; }
 
 .contaminantes button {
     padding: 7px 13px;
@@ -147,8 +147,11 @@ html { scroll-behavior: smooth; scroll-padding-top: 120px; }
     background: var(--blanco);
     color: var(--texto);
     font: 500 14px "Inter", sans-serif;
+    white-space: nowrap;
     cursor: pointer;
 }
+
+.texto-corto { display: none; }
 
 .contaminantes button.activo { border-color: var(--morado); background: var(--morado); color: var(--blanco); }
 
@@ -250,6 +253,10 @@ html { scroll-behavior: smooth; scroll-padding-top: 120px; }
 .nivel-zona.nivel-moderado { color: var(--moderado-texto); }
 .nivel-zona.nivel-malo { color: var(--malo-texto); }
 .nivel-zona.nivel-muy-malo { color: var(--muy-malo); }
+.nivel-zona.nivel-frio { color: #2F5E9E; }
+.nivel-zona.nivel-templado { color: var(--bueno-texto); }
+.nivel-zona.nivel-calor { color: #A86A10; }
+.nivel-zona.nivel-mucho-calor { color: #B23A35; }
 
 .valor-zona { margin: 0 0 18px; color: var(--texto-gris); font-size: 14px; }
 .hora-zona { margin: 0 0 28px; font-size: 16px; }
@@ -284,6 +291,12 @@ html { scroll-behavior: smooth; scroll-padding-top: 120px; }
 .punto-moderado { background: var(--moderado); }
 .punto-malo { background: var(--malo); }
 .punto-muy-malo { background: var(--muy-malo); }
+
+/* Escala de la temperatura (T032), los mismos colores que la app */
+.punto-frio { background: #4A7FC9; }
+.punto-templado { background: #5BAA8C; }
+.punto-calor { background: #E5A13B; }
+.punto-mucho-calor { background: #D2504B; }
 
 .aviso-mapa {
     position: absolute;
@@ -498,6 +511,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 120px; }
     .buscador input { height: 46px; }
     .boton-capas-movil { display: block; }
     .texto-largo { display: none; }
+    .texto-corto { display: inline; }
     .contaminantes button { padding: 6px 12px; }
 
     .capas { top: 128px; right: 16px; width: 230px; visibility: hidden; opacity: 0; transition: opacity 0.15s; }

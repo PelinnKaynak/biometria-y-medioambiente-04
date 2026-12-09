@@ -76,6 +76,8 @@ inline int analogRead(int pin) {
 // What it does: does not wait; only adds ms to Doble::tiempoEsperado.
 // ------------------------------------------------------------
 inline void delay(long ms) { Doble::tiempoEsperado += ms; }
+// millis(): el tiempo «pasa» con los delay() del doble
+inline unsigned long millis() { return (unsigned long) Doble::tiempoEsperado; }
 
 // ------------------------------------------------------------
 // pin: Z, modo: Z --> pinMode()

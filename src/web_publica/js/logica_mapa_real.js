@@ -34,6 +34,7 @@ class LogicaMapaReal {
     // contaminante: Text --> obtenerMediciones() --> r: ResultadoMapa <--
     //
     // GET /mediciones?contaminante=O3   200 [ MedicionMapa ] · 404 sin datos
+    //   contaminante TEMP: 400 mientras el servidor no tenga temperatura (T032)
     // --------------------------------------------------------
     async obtenerMediciones(contaminante) {
         let respuesta;
@@ -43,6 +44,9 @@ class LogicaMapaReal {
             return { correcto: false, mediciones: [], error: "No se puede conectar con el servidor" };
         }
         if (respuesta.status === 404) return { correcto: true, mediciones: [], error: "" };
+        // El servidor todavía no guarda la temperatura y responde 400 a TEMP:
+        // es que no hay mediciones, igual que en la app (T032)
+        if (respuesta.status === 400 && contaminante === "TEMP") return { correcto: true, mediciones: [], error: "" };
         if (!respuesta.ok) return { correcto: false, mediciones: [], error: "No se han podido cargar las mediciones" };
         return { correcto: true, mediciones: await respuesta.json(), error: "" };
     }
