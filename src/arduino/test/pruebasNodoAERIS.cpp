@@ -320,9 +320,9 @@ static void pruebaEmulador() {
   }
   comprobar(saltoMaximo <= EmuladorOzono::PASO_MAXIMO + 2 * EmuladorOzono::RUIDO + 0.01,
             "nunca salta más de unos µg/m³ de una medición a otra");
-  comprobar(minimo >= 20 && maximo <= 200, "siempre entre 20 y 200 µg/m³");
+  comprobar(minimo >= 20 && maximo <= 220, "siempre entre 20 y 220 µg/m³");
   comprobar(maximo - minimo > 40, "sube y baja (no es siempre el mismo valor)");
-  comprobar(episodios >= 1 && episodios <= 20, "en 10 h hay algún episodio alto, pero pocos");
+  comprobar(episodios >= 10 && episodios <= 40, "en 10 h hay episodios altos cada 20-25 min (para ver los avisos)");
 
   EmuladorOzono pico("092021011003");
   ms = 0;
@@ -335,8 +335,14 @@ static void pruebaEmulador() {
     if (v > masAlto) masAlto = v;
   }
   comprobar(masAlto > 180, "en un episodio llega a Malo (más de 180)");
-  for (int i = 0; i < 200; i++) { ms += 9000; pico.siguiente(ms); }
-  comprobar(!pico.hayEpisodio() && pico.siguiente(ms + 9000) < 150, "y luego vuelve a bajar");
+  const unsigned long fin = EmuladorOzono::DURACION_EPISODIO_MS;
+  bool bajo = false;
+  while (ms < fin + 60 * 9000UL && !bajo) {                // hasta 9 min después del final
+    ms += 9000;
+    const float v = pico.siguiente(ms);
+    bajo = !pico.hayEpisodio() && v < masAlto - 30;
+  }
+  comprobar(bajo, "y luego vuelve a bajar");
 
   EmuladorOzono a("092021011003"), b("092021011004");
   comprobar(std::fabs(a.siguiente(0) - b.siguiente(0)) > 0.01, "dos nodos no dan los mismos valores");
@@ -351,7 +357,7 @@ static void pruebaEmulador() {
   Doble::salidaSerie.clear();
   loop();
   const BLEBeacon & ozono = Bluefruit.Advertising.beacons[Bluefruit.Advertising.beacons.size() - 2];
-  comprobar(ozono.major == (11 << 8) + 1 && ozono.minor >= 20 && ozono.minor <= 200,
+  comprobar(ozono.major == (11 << 8) + 1 && ozono.minor >= 20 && ozono.minor <= 220,
             "…pero la trama de ozono lleva el valor emulado");
   comprobar(Doble::salidaSerie.find("[EMULADO] O3=") != std::string::npos, "y el Monitor Serie lo marca");
   Globales::elMedidor.emularOzono(false);

@@ -167,9 +167,10 @@ En el Sprint 3 el sensor ULPSM-O3 se estropeó (daba saltos bruscos aunque los c
 Los valores se parecen a los de un sensor real:
 
 - Una onda lenta de 1 hora entre unos 45 y 125 µg/m³ (Bueno y Moderado). Cada nodo empieza la onda en un punto distinto (la fase y la semilla salen del número de serie).
-- Cada medición se acerca un 15 % al valor de la onda, nunca más de 4 µg/m³, más un ruido de ±2 µg/m³: no hay saltos bruscos.
-- De vez en cuando (probabilidad 1/600 en cada medición, unas cada 90 min) empieza un episodio de 8 min en el que el valor sube despacio hasta ~190 µg/m³ (Malo) y luego vuelve a bajar.
-- Siempre entre 20 y 200 µg/m³.
+- Cada medición se acerca un 15 % al valor de la onda (o del episodio), más un ruido de ±2 µg/m³: no hay saltos bruscos.
+- Cada 20-25 minutos, más o menos (probabilidad 1/150 en cada medición), empieza un episodio de 6 min en el que el valor sube despacio hasta ~210 µg/m³ (Malo) y luego vuelve a bajar. Así se pueden enseñar el color Malo, la luz de aviso y las notificaciones de alerta (el servidor no repite el mismo aviso hasta que pasa su tiempo de espera).
+- Cada medición se mueve como mucho 5 µg/m³ (más el ruido).
+- Siempre entre 20 y 220 µg/m³.
 
 En el Monitor Serie, cada medición sale como `[EMULADO] O3=…` y `setup()` avisa de que el ozono es emulado.
 

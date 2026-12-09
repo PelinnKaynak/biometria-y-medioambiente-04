@@ -7,9 +7,10 @@
 //              con datos emulados hasta tener uno nuevo). Da valores que se
 //              parecen a los de un sensor de verdad: entre unos 45 y 125
 //              µg/m³, que suben y bajan despacio (una onda de 1 hora) con un
-//              poco de ruido, sin saltos bruscos. De vez en cuando (más o
-//              menos cada hora y media) hay un episodio de unos minutos en el
-//              que sube despacio hasta ~190 (nivel Malo) y vuelve a bajar.
+//              poco de ruido, sin saltos bruscos. Cada 20-25 minutos, más o
+//              menos, hay un episodio de unos 6 minutos en el que sube
+//              despacio hasta ~210 (nivel Malo, para que se vean los avisos)
+//              y vuelve a bajar.
 //              Solo se usa si Configuracion::EMULAR_OZONO es true; el nodo
 //              solo emite mientras está encendido, así que solo llegan
 //              valores nuevos mientras la placa funciona.
@@ -38,13 +39,13 @@ public:
   static constexpr unsigned long PERIODO_MS = 3600000UL;   // la onda tarda 1 h en subir y bajar
   static constexpr float RUIDO = 2.0;                // ± µg/m³ en cada medición
   static constexpr float ACERCAMIENTO = 0.15;        // qué parte de la distancia al objetivo avanza cada vez
-  static constexpr float PASO_MAXIMO = 4.0;          // nunca cambia más de esto de una medición a otra
+  static constexpr float PASO_MAXIMO = 5.0;          // nunca cambia más de esto de una medición a otra
   static constexpr float MINIMO = 20.0;
-  static constexpr float MAXIMO = 200.0;
-  static constexpr float OZONO_EPISODIO = 190.0;     // episodio: sube hasta aquí (Malo)
-  static constexpr unsigned long DURACION_EPISODIO_MS = 480000UL;   // 8 minutos
-  static constexpr uint32_t UNO_DE_CADA = 600;       // probabilidad de empezar un episodio en cada
-                                                     // medición (~9 s): 1/600 ≈ uno cada 90 min
+  static constexpr float MAXIMO = 220.0;
+  static constexpr float OZONO_EPISODIO = 210.0;     // episodio: sube hasta aquí (Malo, > 180)
+  static constexpr unsigned long DURACION_EPISODIO_MS = 360000UL;   // 6 minutos
+  static constexpr uint32_t UNO_DE_CADA = 150;       // probabilidad de empezar un episodio en cada
+                                                     // medición (~9 s): 1/150 ≈ uno cada 22 min
 
 private:
 
