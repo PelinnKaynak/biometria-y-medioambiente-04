@@ -260,6 +260,7 @@ CREATE TABLE IF NOT EXISTS Avisos (
     latitud DOUBLE NOT NULL,
     longitud DOUBLE NOT NULL,
     fechaCreacion DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),
+    leido BOOLEAN NOT NULL DEFAULT FALSE, -- T012: estado compartido por la app y la web
     PRIMARY KEY (idAviso),
     KEY ix_avisos_usuario (idUsuario, idAviso),
     CONSTRAINT fk_avisos_usuario
