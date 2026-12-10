@@ -373,6 +373,8 @@ public class PerfilActivity extends AppCompatActivity {
             @Override
             public void cambioGuardado() {
                 Sesion.guardarAlertas(PerfilActivity.this, activado);
+                // al desactivarlas se quitan las notificaciones que haya (T021)
+                TrabajadorAlertas.comprobarYa(PerfilActivity.this);
                 interruptorNotificaciones.setClickable(true);
             }
 

@@ -25,7 +25,7 @@ Sin MySQL ni Python se pueden ejecutar los tests de la previsión de ozono (T032
 
 ## Previsión de ozono (T032)
 
-`GET /api/prevision/ozono?zona=Gandia` usa un proceso Python (`src/prevision/worker_prediccion.py`) que **se lanza en la primera petición**, no al arrancar el servidor (la primera tarda unos 5 s). Si Python o el modelo fallan, el resto de la API sigue funcionando y solo la previsión responde 503. El resultado se guarda 5 minutos. Para desactivarla, `PREVISION_ACTIVA=0` en `.env`; para usar otro Python, `PYTHON`. Detalles en `doc/servidor_rest_design.md`.
+`GET /api/prevision/ozono?zona=Gandia` usa un proceso Python (`src/prevision/worker_prediccion.py`) que **se lanza en la primera petición**, no al arrancar el servidor (la primera tarda unos 5 s). Si Python o el modelo fallan, el resto de la API sigue funcionando y solo la previsión responde 503. El resultado se guarda 5 minutos. Cada hora lleva además el clima previsto de Open-Meteo (T020; `PREVISION_CLIMA=0` lo quita). Para desactivarla, `PREVISION_ACTIVA=0` en `.env`; para usar otro Python, `PYTHON`. Detalles en `doc/servidor_rest_design.md`.
 
 ## Enviar de verdad el correo de recuperar contraseña
 

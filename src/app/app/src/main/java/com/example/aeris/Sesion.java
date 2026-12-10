@@ -126,6 +126,7 @@ public class Sesion {
     // -----------------------------------------------------------------------
     public static void cerrar(Context contexto) {
         ServicioMediciones.parar(contexto);
+        TrabajadorAlertas.cancelar(contexto);
         preferencias(contexto).edit().clear().apply();
     }
 

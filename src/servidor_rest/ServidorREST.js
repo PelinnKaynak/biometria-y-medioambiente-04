@@ -17,6 +17,7 @@ const path = require('path');
 const express = require('express');
 const { cargarReglasREST } = require('./ReglasREST');
 const { cargarRutasPrevision } = require('./RutasPrevision');
+const { ServicioClima } = require('./ClimaPrevision');
 
 const CARPETA_WEB_PUBLICA = path.join(__dirname, '..', 'web_publica');
 const CARPETA_WEB_ADMIN = path.join(__dirname, '..', 'web_admin');
@@ -33,12 +34,14 @@ function estaPrevisionActiva(valor) {
 
 // ---------------------------------------------------------------------------
 // logica: Logica, reglasExtra: ( servidor: Express ),
-// opciones: { prevision: B, servicioPrevision: ServicioPrediccion } --> crearServidor() --> Express
+// opciones: { prevision: B, servicioPrevision: ServicioPrediccion,
+//             servicioClima: ServicioClima | null } --> crearServidor() --> Express
 // What it does: returns the Express app ready to listen. reglasExtra (optional)
 //               lets other tasks or the tests add more routes. opciones (optional):
 //               prevision = false desactiva la ruta de previsión (por defecto, la
 //               indica PREVISION_ACTIVA); servicioPrevision permite a los tests
-//               sustituir el servicio de predicción. Python no se lanza al crear
+//               sustituir el servicio de predicción y servicioClima el del clima
+//               (T020; null o PREVISION_CLIMA=0 lo quitan). Python no se lanza al crear
 //               el servidor, sino en la primera petición de previsión.
 // ---------------------------------------------------------------------------
 function crearServidor(logica, reglasExtra, opciones = {}) {
@@ -62,7 +65,10 @@ function crearServidor(logica, reglasExtra, opciones = {}) {
             : estaPrevisionActiva(process.env.PREVISION_ACTIVA);
         servidor.locals.servicioPrevision = cargarRutasPrevision(servidor, {
             activa,
-            servicio: opciones.servicioPrevision
+            servicio: opciones.servicioPrevision,
+            clima: opciones.servicioClima !== undefined
+                ? opciones.servicioClima
+                : (estaPrevisionActiva(process.env.PREVISION_CLIMA) ? new ServicioClima() : null)
         });
     } catch (error) {
         console.error('No se pudo cargar la previsión de ozono; el resto de la API sigue activo:', error.message);

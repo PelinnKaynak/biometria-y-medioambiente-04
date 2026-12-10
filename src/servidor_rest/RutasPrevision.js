@@ -24,15 +24,19 @@ const ZONA_DISPONIBLE = 'Gandia';
 
 // ---------------------------------------------------------------------------
 // servidor: Express, opciones: { activa: B, servicio: ServicioPrediccion,
-//           servicioOpciones: Object } --> cargarRutasPrevision() --> ServicioPrediccion
+//           servicioOpciones: Object, clima: ServicioClima | null }
+//     --> cargarRutasPrevision() --> ServicioPrediccion
 // What it does: añade GET /api/prevision/ozono. Con activa = false la ruta
 //               responde 503 «desactivada» y Python no se lanza nunca. El
 //               worker no se lanza aquí, sino en la primera petición.
+//               Con «clima», cada hora lleva además su clima previsto (T020).
 //               Devuelve el servicio (los tests y el cierre pueden usarlo).
 // ---------------------------------------------------------------------------
 function cargarRutasPrevision(servidor, opciones = {}) {
     const activa = opciones.activa !== false;
     const servicio = opciones.servicio || new ServicioPrediccion(opciones.servicioOpciones);
+
+    const clima = opciones.clima || null;
 
     servidor.get('/api/prevision/ozono', async (peticion, respuesta) => {
         try {
@@ -54,7 +58,10 @@ function cargarRutasPrevision(servidor, opciones = {}) {
             }
 
             const inicio = Date.now();
-            const resultado = await servicio.predecir();
+            let resultado = await servicio.predecir();
+            if (clima) {
+                resultado = await clima.anadirClima(resultado);
+            }
             return respuesta.json({
                 ...resultado,
                 tiempo_respuesta_ms: Date.now() - inicio
