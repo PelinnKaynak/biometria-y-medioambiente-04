@@ -49,7 +49,7 @@ const CONTAMINANTES = {
     'CO': ['CO'],
     'PM10': ['PM10'],
     'PM2.5': ['PM2.5', 'PM25'],
-    'TEMP': ['TEMP', 'TEMPERATURA']            // de momento solo la de las estaciones oficiales
+    'TEMP': ['TEMP', 'TEMPERATURA']            // la de los sensores va en Mediciones.temperatura (T018)
 };
 
 // Unidad cuando todavía no hay ese contaminante en la tabla Contaminantes
@@ -308,25 +308,22 @@ class Mapa {
     //               Newest first.
     // -----------------------------------------------------------------------
     async mediasPorSensor(codigo, horas, ahora) {
-        const nombres = CONTAMINANTES[codigo];
-        const [contaminantes] = await this.conexion.query(
-            'SELECT idContaminante, unidad FROM Contaminantes WHERE UPPER(nombre) IN (?)', [nombres]);
-        if (contaminantes.length === 0) return { unidad: unidadPorDefecto(codigo), medias: [] };
+        const f = await this.fuente(codigo);
+        if (!f) return { unidad: unidadPorDefecto(codigo), medias: [] };
 
-        const ids = contaminantes.map((c) => c.idContaminante);
         const desde = new Date(ahora.getTime() - horas * 3600 * 1000);
         const [filas] = await this.conexion.query(
             `SELECT a.idSensor, a.media, a.total, MAX(m.idMedicion) AS idMedicion, m.fechaHora,
                     ST_Y(m.ubicacion) AS latitud, ST_X(m.ubicacion) AS longitud
-               FROM (SELECT idSensor, AVG(valorMedicion) AS media, COUNT(*) AS total, MAX(fechaHora) AS ultima
+               FROM (SELECT idSensor, AVG(${f.columna}) AS media, COUNT(*) AS total, MAX(fechaHora) AS ultima
                        FROM Mediciones
-                      WHERE idContaminante IN (?) AND fechaHora >= ? AND fechaHora <= ?
+                      WHERE ${f.donde('')} AND fechaHora >= ? AND fechaHora <= ?
                       GROUP BY idSensor) a
                JOIN Mediciones m
-                 ON m.idSensor = a.idSensor AND m.fechaHora = a.ultima AND m.idContaminante IN (?)
+                 ON m.idSensor = a.idSensor AND m.fechaHora = a.ultima AND ${f.donde('m.')}
               GROUP BY a.idSensor, a.media, a.total, m.fechaHora, latitud, longitud
               ORDER BY m.fechaHora DESC, a.idSensor`,
-            [ids, desde, ahora, ids]);
+            [...f.parametros, desde, ahora, ...f.parametros]);
 
         const vistos = new Set();
         const medias = [];
@@ -343,7 +340,37 @@ class Mapa {
                 mediciones: Number(f.total)
             });
         }
-        return { unidad: contaminantes[0].unidad, medias };
+        return { unidad: f.unidad, medias };
+    }
+
+    // -----------------------------------------------------------------------
+    // codigo: Texto --> fuente() --> Fuente | null
+    // Fuente = { unidad, columna: Texto, donde: (alias: Texto) --> Texto, parametros: [ ] }
+    //
+    // What it does: where the values of the sensors are in Mediciones. A
+    //               pollutant: the rows of that pollutant (valorMedicion);
+    //               null if it is not in Contaminantes. TEMP: the
+    //               temperature that the node sends with each ozone
+    //               measurement (column temperatura, T018), in °C.
+    // -----------------------------------------------------------------------
+    async fuente(codigo) {
+        if (codigo === 'TEMP') {
+            return {
+                unidad: '°C',
+                columna: 'temperatura',
+                donde: (alias) => `${alias}temperatura IS NOT NULL`,
+                parametros: []
+            };
+        }
+        const [contaminantes] = await this.conexion.query(
+            'SELECT idContaminante, unidad FROM Contaminantes WHERE UPPER(nombre) IN (?)', [CONTAMINANTES[codigo]]);
+        if (contaminantes.length === 0) return null;
+        return {
+            unidad: contaminantes[0].unidad,
+            columna: 'valorMedicion',
+            donde: (alias) => `${alias}idContaminante IN (?)`,
+            parametros: [contaminantes.map((c) => c.idContaminante)]
+        };
     }
 
     // -----------------------------------------------------------------------
@@ -353,28 +380,25 @@ class Mapa {
     //               minutes before it (to smooth them). Newest first.
     // -----------------------------------------------------------------------
     async lecturasRecientes(codigo, horas, ahora) {
-        const nombres = CONTAMINANTES[codigo];
-        const [contaminantes] = await this.conexion.query(
-            'SELECT idContaminante, unidad FROM Contaminantes WHERE UPPER(nombre) IN (?)', [nombres]);
         const porSensor = new Map();
-        if (contaminantes.length === 0) return { unidad: unidadPorDefecto(codigo), porSensor };
+        const f = await this.fuente(codigo);
+        if (!f) return { unidad: unidadPorDefecto(codigo), porSensor };
 
-        const ids = contaminantes.map((c) => c.idContaminante);
         const desde = new Date(ahora.getTime() - horas * 3600 * 1000);
         const [filas] = await this.conexion.query(
-            `SELECT m.idMedicion, m.idSensor, m.valorMedicion AS valor,
+            `SELECT m.idMedicion, m.idSensor, m.${f.columna} AS valor,
                     ST_Y(m.ubicacion) AS latitud, ST_X(m.ubicacion) AS longitud, m.fechaHora
                FROM Mediciones m
                JOIN (SELECT idSensor, MAX(fechaHora) AS ultima
                        FROM Mediciones
-                      WHERE idContaminante IN (?) AND fechaHora >= ? AND fechaHora <= ?
+                      WHERE ${f.donde('')} AND fechaHora >= ? AND fechaHora <= ?
                       GROUP BY idSensor) u
                  ON u.idSensor = m.idSensor
                 AND m.fechaHora <= u.ultima
                 AND m.fechaHora >= DATE_SUB(u.ultima, INTERVAL ? SECOND)
-              WHERE m.idContaminante IN (?)
+              WHERE ${f.donde('m.')}
               ORDER BY m.idSensor, m.fechaHora DESC, m.idMedicion DESC`,
-            [ids, desde, ahora, VENTANA_SUAVIZADO_S, ids]);
+            [...f.parametros, desde, ahora, VENTANA_SUAVIZADO_S, ...f.parametros]);
 
         for (const fila of filas) {
             const idSensor = Number(fila.idSensor);
@@ -387,7 +411,7 @@ class Mapa {
                 fecha: new Date(fila.fechaHora)
             });
         }
-        return { unidad: contaminantes[0].unidad, porSensor };
+        return { unidad: f.unidad, porSensor };
     }
 
     // -----------------------------------------------------------------------

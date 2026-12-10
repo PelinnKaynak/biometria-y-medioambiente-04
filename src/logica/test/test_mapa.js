@@ -148,11 +148,11 @@ describe('Mapa con la base de datos (T009)', function () {
         return sensor.insertId;
     }
 
-    async function medir(idSensor, metrosAlNorte, valor, haceMinutos) {
+    async function medir(idSensor, metrosAlNorte, valor, haceMinutos, temperatura = null) {
         await logica.conexion.execute(
-            `INSERT INTO Mediciones (idSensor, idUsuario, idContaminante, valorMedicion, ubicacion, fechaHora)
-             VALUES (?, ?, ?, ?, ST_GeomFromText(?), ?)`,
-            [idSensor, laura.idUsuario, idOzono, valor,
+            `INSERT INTO Mediciones (idSensor, idUsuario, idContaminante, valorMedicion, temperatura, ubicacion, fechaHora)
+             VALUES (?, ?, ?, ?, ?, ST_GeomFromText(?), ?)`,
+            [idSensor, laura.idUsuario, idOzono, valor, temperatura,
                 `POINT(${GANDIA.longitud} ${GANDIA.latitud + metrosAlNorte * M_LAT})`,
                 new Date(AHORA.getTime() - haceMinutos * 60000)]);
     }
@@ -224,6 +224,22 @@ describe('Mapa con la base de datos (T009)', function () {
             (e) => e.codigo === 'DATOS_NO_VALIDOS' && e.campos.includes('horas'));
         await assert.rejects(logica.mapa.ultimasMediciones('O3', 24, AHORA, 'suma'),
             (e) => e.codigo === 'DATOS_NO_VALIDOS' && e.campos.includes('calculo'));
+    });
+
+    it('TEMP da la temperatura que manda el sensor con el ozono (T018), en °C', async function () {
+        const s1 = await crearSensor();
+        const s2 = await crearSensor();
+        await medir(s1, 0, 90, 30, 13.0);
+        await medir(s1, 0, 95, 5, 14.5);         // la última de s1
+        await medir(s2, 200, 140, 10);           // sin temperatura (sensor sin Vtemp): no sale
+        const ahora = await logica.mapa.ultimasMediciones('TEMP', undefined, AHORA);
+        const ciudadanas = ahora.filter((m) => m.tipo === 'ciudadano');
+        assert.deepStrictEqual(ciudadanas.map((m) => [m.valor, m.unidad, m.municipio]), [[14.5, '°C', 'Gandia']]);
+        const media = await logica.mapa.ultimasMediciones('TEMP', 24, AHORA, 'media');
+        const mediaCiudadana = media.filter((m) => m.tipo === 'ciudadano');
+        assert.deepStrictEqual(mediaCiudadana.map((m) => [m.valor, m.mediciones]), [[13.75, 2]]);
+        const ozono = await logica.mapa.ultimasMediciones('O3', undefined, AHORA);
+        assert.strictEqual(ozono.length, 2);     // el ozono no cambia
     });
 
     it('un contaminante sin mediciones da una lista vacía; uno desconocido, error', async function () {

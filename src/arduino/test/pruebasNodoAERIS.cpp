@@ -368,7 +368,65 @@ static void pruebaEmulador() {
   comprobar(ozono.major == (11 << 8) + 1 && ozono.minor >= 20 && ozono.minor <= 220,
             "…pero la trama de ozono lleva el valor emulado");
   comprobar(Doble::salidaSerie.find("[EMULADO] O3=") != std::string::npos, "y el Monitor Serie lo marca");
+  const BLEBeacon & temperatura = Bluefruit.Advertising.beacons.back();
+  comprobar(temperatura.major == (12 << 8) + 1 && cerca((int16_t) temperatura.minor, 250, 3),
+            "con Vtemp válido, la temperatura sigue siendo la de verdad (25 °C)");
   Globales::elMedidor.emularOzono(false);
+}
+
+// ------------------------------------------------------------
+// pruebaEmuladorTemperatura() -->
+// What it does: the made-up temperature stays like Gandia in winter,
+//               changes slowly, is different for each node and is used
+//               only when emulating and Vtemp is not valid.
+// ------------------------------------------------------------
+static void pruebaEmuladorTemperatura() {
+  printf("EmuladorTemperatura\n");
+  EmuladorTemperatura e("092021011003");
+  unsigned long ms = 0;
+  float anterior = e.siguiente(ms);
+  float minimo = anterior, maximo = anterior, saltoMaximo = 0;
+  for (int i = 0; i < 4000; i++) {                         // unas 10 h, una medición cada 9 s
+    ms += 9000;
+    const float v = e.siguiente(ms);
+    if (v < minimo) minimo = v;
+    if (v > maximo) maximo = v;
+    if (std::fabs(v - anterior) > saltoMaximo) saltoMaximo = std::fabs(v - anterior);
+    anterior = v;
+  }
+  comprobar(minimo >= 10.5 && maximo <= 17.5, "entre unos 11 y 17 °C (invierno en Gandia)");
+  comprobar(maximo - minimo > 4, "sube y baja (no es siempre la misma)");
+  comprobar(saltoMaximo <= EmuladorTemperatura::PASO_MAXIMO + 2 * EmuladorTemperatura::RUIDO + 0.01,
+            "nunca salta más de medio grado de una medición a otra");
+
+  EmuladorTemperatura a("092021011003"), b("092021011004");
+  comprobar(std::fabs(a.siguiente(0) - b.siguiente(0)) > 0.01, "dos nodos no dan la misma temperatura");
+
+  // Sensor estropeado: Vtemp saturado (61 °C, no vale) -> temperatura emulada
+  reiniciarDoble();
+  Loop::cont = 0;
+  Medidor & medidor = Globales::elMedidor;
+  medidor.emularOzono(true);
+  ponerSensor(0, 25);
+  Doble::voltiosPin[Configuracion::PIN_VTEMP] = 3.0;
+  const Lectura l = medidor.medir();
+  comprobar(l.temperaturaEmulada && !l.temperaturaFija && l.temperatura >= 5 && l.temperatura <= 30,
+            "emulando y sin Vtemp válido, la temperatura es la emulada (no la fija de 25 °C)");
+  setup();
+  Doble::salidaSerie.clear();
+  loop();
+  const BLEBeacon & trama = Bluefruit.Advertising.beacons.back();
+  comprobar(trama.major == (12 << 8) + 1 && (int16_t) trama.minor >= 50 && (int16_t) trama.minor <= 300
+            && (int16_t) trama.minor != 250,
+            "y la trama de temperatura la lleva (en décimas, de 5 a 30 °C)");
+  comprobar(Doble::salidaSerie.find("(emulada)") != std::string::npos, "el Monitor Serie la marca como emulada");
+
+  medidor.emularOzono(false);
+  ponerSensor(0, 25);
+  Doble::voltiosPin[Configuracion::PIN_VTEMP] = 3.0;
+  const Lectura real = medidor.medir();
+  comprobar(real.temperaturaFija && !real.temperaturaEmulada,
+            "con el sensor de verdad no se inventa: sigue siendo «sin temperatura»");
 }
 
 // ------------------------------------------------------------
@@ -427,6 +485,7 @@ int main() {
   pruebaOrdenes();
   pruebaProgramaCompleto();
   pruebaEmulador();
+  pruebaEmuladorTemperatura();
   printf("%d comprobaciones, %d fallidas\n", comprobaciones, pruebasFallidas);
   return pruebasFallidas == 0 ? 0 : 1;
 }

@@ -27,7 +27,8 @@ namespace Configuracion {
   // El sensor de ozono está estropeado y el profesor nos dijo que siguiéramos
   // con datos emulados. Con true, el nodo no lee el sensor: emite valores
   // inventados pero realistas (EmuladorOzono.h) y el Monitor Serie lo marca
-  // con [EMULADO]. Todo lo demás (Bluetooth, app, servidor) funciona igual.
+  // con [EMULADO]. La temperatura sale de Vtemp si es válida; si no, también
+  // es inventada (EmuladorTemperatura.h). Todo lo demás (Bluetooth, app, servidor) funciona igual.
   // CUANDO LLEGUE EL SENSOR NUEVO: poner false y volver a cargar el programa.
   const bool EMULAR_OZONO = true;
 

@@ -7,7 +7,9 @@
 //              µg/m³, ya calibrado, y la temperatura. En el Sprint 0 daba un
 //              valor fijo (123); ahora mide de verdad.
 //              Si Configuracion::EMULAR_OZONO es true (sensor estropeado), no
-//              lee el sensor y da el ozono de EmuladorOzono.
+//              lee el sensor y da el ozono de EmuladorOzono. La temperatura
+//              sigue saliendo de Vtemp si es válida; si no (sensor sin Vtemp
+//              o estropeado), de EmuladorTemperatura.
 //              Diseño en doc/arduino_design.md. Tarea T004.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       18/11/2026
@@ -21,6 +23,7 @@
 #include "ConversorOzono.h"
 #include "Calibracion.h"
 #include "EmuladorOzono.h"
+#include "EmuladorTemperatura.h"
 
 // ----------------------------------------------------------
 // Lectura = ( vGas: R, vRef: R, vTemp: R, temperatura: R,
@@ -35,6 +38,7 @@ struct Lectura {
   float diferenciaMedia;    // media de Vgas − Vref de las últimas mediciones (V)
   float temperatura;        // la que se usa: la de Vtemp o, si no es válida, la de por defecto
   bool temperaturaFija;     // true si Vtemp no era válida y se ha usado TEMPERATURA_POR_DEFECTO
+  bool temperaturaEmulada;  // true si es la de EmuladorTemperatura (solo emulando)
   float ppm;                // ozono en ppm, sin ajustar (puede ser negativo)
   float ozonoSinAjustar;
   float ozono;
@@ -56,6 +60,7 @@ private:
   float vPinGnd = 0;      // lo que tenía el pin del GND al arrancar
   bool emular = Configuracion::EMULAR_OZONO;
   EmuladorOzono elEmulador { Configuracion::NUMERO_SERIE };
+  EmuladorTemperatura elEmuladorTemperatura { Configuracion::NUMERO_SERIE };
 
   // ------------------------------------------------------------
   // pin: Z --> leerVoltios() --> R
@@ -164,6 +169,7 @@ public:
   void emularOzono(bool si) { emular = si; }
   bool emulando() const { return emular; }
   EmuladorOzono & emulador() { return elEmulador; }
+  EmuladorTemperatura & emuladorTemperatura() { return elEmuladorTemperatura; }
 
   // T018: porcentaje aproximado de una LiPo, obtenido por divisor de tension.
   // -1 si no hay cable/bateria o tension imposible. No inventa porcentajes.
@@ -191,21 +197,30 @@ public:
       !ConversorOzono::temperaturaValida(t, Configuracion::TEMPERATURA_MINIMA,
                                         Configuracion::TEMPERATURA_MAXIMA);
     l.temperatura = l.temperaturaFija ? Configuracion::TEMPERATURA_POR_DEFECTO : t;
+    l.temperaturaEmulada = false;
   }
 
   // ------------------------------------------------------------
   // medirEmulado() --> Lectura
-  // What it does: a measurement without the sensor: no voltages, the
-  //               default temperature and the ozone of EmuladorOzono (ppm
-  //               calculated back from it, for the serial monitor).
+  // What it does: a measurement without the sensor: no voltages, the ozone
+  //               of EmuladorOzono (ppm calculated back from it, for the
+  //               serial monitor) and the temperature of Vtemp if it is
+  //               valid; if not, the one of EmuladorTemperatura (so the
+  //               map has temperatures while the sensor is broken).
   // ------------------------------------------------------------
   Lectura medirEmulado() {
     Lectura l;
     l.vGas = 0;
     l.vRef = 0;
     l.diferenciaMedia = 0;
+    const unsigned long ahora = millis();
     tomarTemperatura(l);
-    l.ozono = elEmulador.siguiente(millis());
+    if (l.temperaturaFija) {
+      l.temperatura = elEmuladorTemperatura.siguiente(ahora);
+      l.temperaturaFija = false;
+      l.temperaturaEmulada = true;
+    }
+    l.ozono = elEmulador.siguiente(ahora);
     l.ozonoSinAjustar = l.ozono;
     l.ppm = l.ozono / ConversorOzono::microgramosPorM3(1.0, l.temperatura);
     return l;

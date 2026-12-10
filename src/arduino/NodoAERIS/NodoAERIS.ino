@@ -94,7 +94,9 @@ void escribirLectura( const Lectura & l ) {
   if ( elMedidor.emulando() ) {
 	elPuerto.escribir( "[EMULADO] O3=" );
 	elPuerto.escribir( l.ozono, 1 );
-	elPuerto.escribir( elMedidor.emulador().hayEpisodio() ? " ug/m3 (episodio alto)\n" : " ug/m3\n" );
+	elPuerto.escribir( elMedidor.emulador().hayEpisodio() ? " ug/m3 (episodio alto)  T=" : " ug/m3  T=" );
+	elPuerto.escribir( l.temperatura, 1 );
+	elPuerto.escribir( l.temperaturaEmulada ? " C (emulada)\n" : " C\n" );
 	return;
   }
   elPuerto.escribir( "Vgas=" );     elPuerto.escribir( l.vGas, 4 );
@@ -230,7 +232,7 @@ void setup() {
 
   escribirCalibracion();
   if ( elMedidor.emulando() ) {
-	elPuerto.escribir( "AVISO: ozono EMULADO (EMULAR_OZONO = true en Configuracion.h). No se lee el sensor\n" );
+	elPuerto.escribir( "AVISO: ozono EMULADO (EMULAR_OZONO = true en Configuracion.h). No se lee el sensor; sin Vtemp valido, la temperatura tambien es emulada\n" );
   }
   elPuerto.escribir( "---- setup(): fin ----\n" );
 } // setup ()
