@@ -26,8 +26,8 @@ describe('T012 - Logica de avisos leidos', function () {
 
     beforeEach(async function () {
         await vaciarTablas(logica.conexion);
-        ana = await logica.registrarUsuario('Ana', 'Garcia', 'ana@aeris.es', 'Aire2026!');
-        pedro = await logica.registrarUsuario('Pedro', 'Perez', 'pedro@aeris.es', 'Aire2026!');
+        ana = await logica.registrarUsuario('Ana', 'Garcia', 'ana@aeris.es', 'Aire2026!', true, true);
+        pedro = await logica.registrarUsuario('Pedro', 'Perez', 'pedro@aeris.es', 'Aire2026!', true, true);
     });
 
     after(async function () {

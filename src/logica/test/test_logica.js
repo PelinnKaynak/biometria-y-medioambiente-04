@@ -423,7 +423,7 @@ describe('Logica (usuarios y autenticación)', function () {
     // --- última conexión y orden de la lista (T005) -----------------------------
 
     it('iniciarSesion() guarda la última conexión y usuarios.buscar() la devuelve', async function () {
-        const pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        const pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!', true, true);
         await logica.conexion.execute('UPDATE Usuarios SET ultimaConexion = NULL WHERE idUsuario = ?', [pelin.idUsuario]);
         let [usuario] = (await logica.usuarios.buscar({})).usuarios;
         assert.strictEqual(usuario.ultimaConexion, null);
@@ -441,9 +441,9 @@ describe('Logica (usuarios y autenticación)', function () {
     });
 
     it('usuarios.buscar() ordena por última conexión, nombre o alta, con los que nunca se han conectado al final', async function () {
-        const marc = await logica.registrarUsuario('Marc', 'Ribes', 'marc@aeris.es', 'Clave2026!');
-        const ana = await logica.registrarUsuario('Ana', 'Soler', 'ana@aeris.es', 'Gestor2026!');
-        const laura = await logica.registrarUsuario('Laura', 'Peris', 'laura@aeris.es', 'Bici2026!');
+        const marc = await logica.registrarUsuario('Marc', 'Ribes', 'marc@aeris.es', 'Clave2026!', true, true);
+        const ana = await logica.registrarUsuario('Ana', 'Soler', 'ana@aeris.es', 'Gestor2026!', true, true);
+        const laura = await logica.registrarUsuario('Laura', 'Peris', 'laura@aeris.es', 'Bici2026!', true, true);
         await logica.conexion.execute(
             `UPDATE Usuarios SET ultimaConexion = CASE idUsuario
                  WHEN ? THEN UTC_TIMESTAMP() - INTERVAL 2 DAY
@@ -476,9 +476,9 @@ describe('Logica (usuarios y autenticación)', function () {
     // --- aviso por correo desde el panel (T007) --------------------------------
 
     it('usuarios.enviarAviso() manda el mensaje a cada usuario, firmado por el administrador', async function () {
-        const admin = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Panel2026!');
-        const pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
-        const laura = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Bici2026!');
+        const admin = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Panel2026!', true, true);
+        const pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!', true, true);
+        const laura = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Bici2026!', true, true);
 
         const resultado = await logica.usuarios.enviarAviso([pelin.idUsuario, laura.idUsuario, pelin.idUsuario],
             { asunto: '  Tu sensor  ', mensaje: 'Hace un mes que no mides.\n¿Sigues usándolo?' }, admin.idUsuario);
@@ -494,8 +494,8 @@ describe('Logica (usuarios y autenticación)', function () {
     });
 
     it('usuarios.enviarAviso() comprueba los datos antes de enviar nada', async function () {
-        const admin = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Panel2026!');
-        const pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
+        const admin = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Panel2026!', true, true);
+        const pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!', true, true);
         const aviso = { asunto: 'Tu sensor', mensaje: '¿Sigues usándolo?' };
 
         await assert.rejects(logica.usuarios.enviarAviso([], aviso, admin.idUsuario), { codigo: 'DATOS_NO_VALIDOS' });
@@ -510,9 +510,9 @@ describe('Logica (usuarios y autenticación)', function () {
     });
 
     it('usuarios.enviarAviso() dice qué correos han fallado y da error si fallan todos', async function () {
-        const admin = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Panel2026!');
-        const pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
-        const laura = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Bici2026!');
+        const admin = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Panel2026!', true, true);
+        const pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!', true, true);
+        const laura = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Bici2026!', true, true);
         const aviso = { asunto: 'Tu sensor', mensaje: '¿Sigues usándolo?' };
         const enviarDeVerdad = logica.enviarCorreo;
         const errorConsola = console.error;
