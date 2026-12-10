@@ -543,6 +543,10 @@
     <string name="prevision_aviso_titulo">Datos simulados</string>
     <string name="prevision_aviso_no_real">No es una previsión real.</string>
     <string name="prevision_aviso_defecto">Estos datos son de demostración y no proceden de mediciones actuales.</string>
+    <string name="prevision_desactualizada_titulo">Previsión no actualizada</string>
+    <string name="prevision_desactualizada_texto">No se ha podido recalcular la previsión. Estás viendo la última que se calculó.</string>
+    <string name="prevision_desactualizada_texto_fecha">No se ha podido recalcular la previsión. Estás viendo la última que se calculó, el %1$s.</string>
+    <string name="prevision_explicacion_titulo">¿Por qué sube el ozono?</string>
     <string name="prevision_pico_titulo">PICO MÁXIMO</string>
     <string name="prevision_mejor_titulo">MEJOR MOMENTO PARA SALIR</string>
     <string name="prevision_orientativo">Orientativo, según estos valores.</string>

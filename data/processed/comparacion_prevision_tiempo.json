@@ -1,0 +1,30 @@
+{
+  "ventanas_entrenamiento": 2452,
+  "bloques_prueba_48h": 26,
+  "horas_evaluadas": 1248,
+  "metricas": {
+    "sin_clima": {
+      "MAE": 16.601253025489175,
+      "RMSE": 20.231694235055787
+    },
+    "con_clima": {
+      "MAE": 13.138119443081859,
+      "RMSE": 16.125028454845836
+    },
+    "referencia_repetir_24h": {
+      "MAE": 17.44951923076923,
+      "RMSE": 23.728650998426527
+    }
+  },
+  "mejora_porcentual_con_clima_frente_a_sin_clima": {
+    "MAE": 20.860675860370915,
+    "RMSE": 20.298180332788263
+  },
+  "con_clima_se_equivoca_menos": true,
+  "conclusion": "Con la meteorología futura el modelo se equivoca menos (MAE 13.14 frente a 16.60 µg/m³; +20.9 %).",
+  "advertencias": [
+    "«con_clima» usa meteorología observada como si fuera una previsión perfecta: es el mejor caso posible.",
+    "Un año de datos y pocos bloques de prueba: no es una validación definitiva.",
+    "La zona horaria de las mediciones de ozono sigue pendiente de verificar."
+  ]
+}

@@ -31,7 +31,9 @@ function respuestaOpenMeteo() {
                 temperature_2m: [17.4],
                 relative_humidity_2m: [70],
                 wind_speed_10m: [11.2],
-                weather_code: [3]
+                weather_code: [3],
+                cloud_cover: [20],
+                shortwave_radiation: [650]
             }
         })
     };
@@ -46,7 +48,7 @@ describe('Clima de la previsión de ozono (T020)', function () {
         const r = await clima.anadirClima(RESULTADO);
 
         assert.deepStrictEqual(r.predicciones[0].clima,
-            { temperatura: 17.4, humedad: 70, viento: 11.2, codigo: 3 });
+            { temperatura: 17.4, humedad: 70, viento: 11.2, codigo: 3, nubes: 20, sol: 650 });
         assert.strictEqual(r.predicciones[1].clima, null);
         assert.strictEqual(r.predicciones[0].ozono_predicho, 40);
         assert.strictEqual(r.clima_fuente, 'Open-Meteo');

@@ -150,6 +150,52 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <!-- Última previsión calculada, cuando el servidor no ha podido recalcular (T011) -->
+            <LinearLayout
+                android:id="@+id/avisoDesactualizada"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/fondo_aviso_simulado"
+                android:orientation="horizontal"
+                android:padding="14dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginTop="1dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_info"
+                    app:tint="@color/aviso_simulado" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/prevision_desactualizada_titulo"
+                        android:textColor="@color/aviso_simulado"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/textoDesactualizada"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingMultiplier="1.2"
+                        android:textColor="@color/aviso_simulado"
+                        android:textSize="13sp"
+                        tools:text="No se ha podido recalcular la previsión. Estás viendo la última que se calculó." />
+                </LinearLayout>
+            </LinearLayout>
+
             <!-- Pico y mejor momento (se apilan en pantallas estrechas, ver PrevisionActivity) -->
             <LinearLayout
                 android:id="@+id/filaResumen"
@@ -289,6 +335,36 @@
                     android:text="@string/prevision_limitar_texto"
                     android:textColor="@color/texto_cuerpo"
                     android:textSize="13sp" />
+            </LinearLayout>
+
+            <!-- Por qué sube el ozono en el pico (T011) -->
+            <LinearLayout
+                android:id="@+id/tarjetaExplicacion"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/fondo_tarjeta"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/prevision_explicacion_titulo"
+                    android:textColor="@color/texto_principal"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/textoExplicacion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:lineSpacingMultiplier="1.2"
+                    android:textColor="@color/texto_cuerpo"
+                    android:textSize="13sp"
+                    tools:text="El ozono sube hasta las 16:00 porque a esa hora se espera mucho sol y calor." />
             </LinearLayout>
 
             <!-- Gráfica -->

@@ -41,3 +41,6 @@ aeris.zip
 # Archivos de configuración con posibles credenciales
 .env.*
 !.env.example
+
+# Última previsión de ozono calculada (T011): se genera al ejecutar
+data/prevision/

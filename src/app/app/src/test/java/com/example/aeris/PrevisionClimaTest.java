@@ -94,4 +94,49 @@ public class PrevisionClimaTest {
         assertFalse(conOzono(200, 180, 300).convieneLimitarAireLibre());
         assertFalse(conOzono(300, 300, 40).convieneLimitarAireLibre());
     }
+
+    // ---- T011: explicación del pico y aviso de previsión no actualizada ----
+
+    private static PrevisionOzono conCampos(String campos) {
+        PrevisionOzono p = PrevisionOzono.desdeJSON("{" + campos + "\"predicciones\":[" + hora(10, 50, null) + "]}");
+        assertNotNull(p);
+        return p;
+    }
+
+    @Test
+    public void explicacion_seLeeSiElServidorLaManda() {
+        PrevisionOzono p = conCampos("\"explicacion\":\"El ozono sube hasta las 16:00 porque hace calor.\",");
+        assertEquals("El ozono sube hasta las 16:00 porque hace calor.", p.explicacion);
+    }
+
+    @Test
+    public void sinExplicacionNiAvisos_valoresPorDefecto() {
+        PrevisionOzono p = conCampos("");
+        assertEquals("", p.explicacion);
+        assertFalse(p.desactualizada);
+        assertEquals("", p.calculadaEn);
+        assertNull(p.calculadaEnLocal());
+    }
+
+    @Test
+    public void desactualizada_seLeeConSuFechaDeCalculo() {
+        PrevisionOzono p = conCampos("\"desactualizada\":true,\"calculada_en\":\"2026-12-10T10:30:00.000Z\",");
+        assertTrue(p.desactualizada);
+        assertNotNull(p.calculadaEnLocal());
+    }
+
+    @Test
+    public void camposNullOFechaRara_noRompenNada() {
+        PrevisionOzono p = conCampos("\"explicacion\":null,\"desactualizada\":null,\"calculada_en\":\"ayer\",");
+        assertEquals("", p.explicacion);
+        assertFalse(p.desactualizada);
+        assertNull(p.calculadaEnLocal());
+    }
+
+    @Test
+    public void climaConNubesYSol_siguePudiendoLeerseComoAntes() {
+        PrevisionOzono p = prevision(hora(10, 50,
+                "{\"temperatura\":30,\"humedad\":40,\"viento\":6,\"codigo\":0,\"nubes\":5,\"sol\":700}"));
+        assertEquals(30, p.horas.get(0).clima.temperatura, 0.001);
+    }
 }

@@ -106,11 +106,18 @@ public class PrevisionOzono {
     public final String ultimaObservacion;
     public final List<Hora> horas;
     public final Hora pico;
+    public final String explicacion;    // por qué sube el ozono en el pico ("" si el servidor no la manda). T011
+    public final boolean desactualizada;// true si es la última calculada y no la de ahora. T011
+    public final String calculadaEn;    // cuándo se calculó, ISO 8601 en UTC ("" si no se sabe). T011
     public final String json;           // respuesta original del servidor
     public final long recibidaMs;       // cuándo la recibió el teléfono (System.currentTimeMillis)
 
     PrevisionOzono(String zona, boolean simulados, String advertencia, String modelo,
-                   String ultimaObservacion, List<Hora> horas, String json, long recibidaMs) {
+                   String ultimaObservacion, List<Hora> horas, String json, long recibidaMs,
+                   String explicacion, boolean desactualizada, String calculadaEn) {
+        this.explicacion = explicacion;
+        this.desactualizada = desactualizada;
+        this.calculadaEn = calculadaEn;
         this.json = json;
         this.recibidaMs = recibidaMs;
         this.zona = zona;
@@ -173,7 +180,10 @@ public class PrevisionOzono {
                     texto(json, "advertencia"),
                     texto(json, "modelo"),
                     texto(json, "ultima_observacion_utilizada"),
-                    horas, cuerpo, recibidaMs);
+                    horas, cuerpo, recibidaMs,
+                    texto(json, "explicacion"),
+                    !json.isNull("desactualizada") && json.optBoolean("desactualizada", false),
+                    texto(json, "calculada_en"));
         } catch (JSONException noEsJSON) {
             return null;
         }
@@ -206,6 +216,20 @@ public class PrevisionOzono {
         }
         double numero = ((Number) valor).doubleValue();
         return Double.isInfinite(numero) ? Double.NaN : numero;
+    }
+
+    // -----------------------------------------------------------------------
+    // --> calculadaEnLocal() --x
+    // LocalDateTime | null <--
+    // What it does: cuándo se calculó la previsión, en la hora del teléfono;
+    //               null si el servidor no lo dice o no es una fecha válida. T011
+    // -----------------------------------------------------------------------
+    public LocalDateTime calculadaEnLocal() {
+        try {
+            return LocalDateTime.ofInstant(java.time.Instant.parse(calculadaEn), java.time.ZoneId.systemDefault());
+        } catch (java.time.format.DateTimeParseException sinFecha) {
+            return null;
+        }
     }
 
     // -----------------------------------------------------------------------

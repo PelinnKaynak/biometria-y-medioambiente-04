@@ -18,6 +18,7 @@ const express = require('express');
 const { cargarReglasREST } = require('./ReglasREST');
 const { cargarRutasPrevision } = require('./RutasPrevision');
 const { ServicioClima } = require('./ClimaPrevision');
+const { AlmacenPrevision } = require('./AlmacenPrevision');
 
 const CARPETA_WEB_PUBLICA = path.join(__dirname, '..', 'web_publica');
 const CARPETA_WEB_ADMIN = path.join(__dirname, '..', 'web_admin');
@@ -41,7 +42,10 @@ function estaPrevisionActiva(valor) {
 //               prevision = false desactiva la ruta de previsión (por defecto, la
 //               indica PREVISION_ACTIVA); servicioPrevision permite a los tests
 //               sustituir el servicio de predicción y servicioClima el del clima
-//               (T020; null o PREVISION_CLIMA=0 lo quitan). Python no se lanza al crear
+//               (T020; null o PREVISION_CLIMA=0 lo quitan); almacenPrevision (null lo
+//               quita), pythonPrevision y tokenPrevision (T011) hacen lo propio con la
+//               última previsión guardada, el uso de Python y el token del script
+//               (PREVISION_PYTHON, PREVISION_TOKEN). Python no se lanza al crear
 //               el servidor, sino en la primera petición de previsión.
 // ---------------------------------------------------------------------------
 function crearServidor(logica, reglasExtra, opciones = {}) {
@@ -66,6 +70,13 @@ function crearServidor(logica, reglasExtra, opciones = {}) {
         servidor.locals.servicioPrevision = cargarRutasPrevision(servidor, {
             activa,
             servicio: opciones.servicioPrevision,
+            // T011: última previsión guardada (null en los tests que no la quieren), si se
+            // calcula con Python (PREVISION_PYTHON=0 en la UPV) y token para recibir la del script
+            almacen: opciones.almacenPrevision !== undefined ? opciones.almacenPrevision : new AlmacenPrevision(),
+            python: opciones.pythonPrevision !== undefined
+                ? opciones.pythonPrevision !== false
+                : estaPrevisionActiva(process.env.PREVISION_PYTHON),
+            token: opciones.tokenPrevision !== undefined ? opciones.tokenPrevision : process.env.PREVISION_TOKEN,
             clima: opciones.servicioClima !== undefined
                 ? opciones.servicioClima
                 : (estaPrevisionActiva(process.env.PREVISION_CLIMA) ? new ServicioClima() : null)

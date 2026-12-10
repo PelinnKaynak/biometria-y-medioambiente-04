@@ -15,7 +15,7 @@ const LATITUD = 38.910366;                  // el mismo punto que el histórico 
 const LONGITUD = -0.12313843;
 const URL_OPEN_METEO = 'https://api.open-meteo.com/v1/forecast'
     + `?latitude=${LATITUD}&longitude=${LONGITUD}`
-    + '&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code'
+    + '&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,cloud_cover,shortwave_radiation'
     + '&wind_speed_unit=kmh&timeformat=unixtime&past_days=1&forecast_days=4';
 const FUENTE = 'Open-Meteo';
 
@@ -33,7 +33,7 @@ function numero(valor) {
 // datos: Object --> leerHoras() --> Map<Z, Clima>
 // What it does: convierte la respuesta de Open-Meteo (horas en segundos desde
 //               1970) en un mapa instante (ms) -> { temperatura, humedad,
-//               viento, codigo }. Las horas sin temperatura se saltan. Lanza un
+//               viento, codigo, nubes (%), sol (W/m²) }. Las horas sin temperatura se saltan. Lanza un
 //               error si no queda ninguna.
 // ---------------------------------------------------------------------------
 function leerHoras(datos) {
@@ -52,13 +52,46 @@ function leerHoras(datos) {
             temperatura,
             humedad: numero(columna('relative_humidity_2m')[i]),
             viento: numero(columna('wind_speed_10m')[i]),
-            codigo: numero(columna('weather_code')[i])
+            codigo: numero(columna('weather_code')[i]),
+            nubes: numero(columna('cloud_cover')[i]),
+            sol: numero(columna('shortwave_radiation')[i])
         });
     });
     if (horas.size === 0) {
         throw new Error('respuesta sin ninguna hora válida');
     }
     return horas;
+}
+
+// ---------------------------------------------------------------------------
+// horaPico: Text, clima: Object --> explicarPico() --> Text
+// What it does: explica en una frase por qué sube el ozono a la hora del pico,
+//               según el clima de esa hora: el ozono se forma con sol y calor y
+//               se dispersa mal con poco viento. Solo nombra lo que se cumple.
+// ---------------------------------------------------------------------------
+function explicarPico(horaPico, clima) {
+    const hora = String(horaPico).slice(11, 16);
+    const causas = [];
+    if (clima.sol !== null && clima.sol >= 400) {
+        causas.push(`mucho sol (${Math.round(clima.sol)} W/m²)`);
+    } else if (clima.nubes !== null && clima.nubes <= 30) {
+        causas.push('el cielo despejado');
+    }
+    if (clima.temperatura >= 25) {
+        causas.push(`calor (${Math.round(clima.temperatura)} °C)`);
+    }
+    if (clima.viento !== null && clima.viento <= 10) {
+        causas.push(`poco viento (${Math.round(clima.viento)} km/h)`);
+    }
+    if (causas.length === 0) {
+        return `El ozono llega a su máximo a las ${hora}. Con el clima previsto a esa hora no hay `
+            + 'sol, calor ni calma que lo favorezcan; la subida viene de la evolución reciente del ozono.';
+    }
+    const lista = causas.length === 1
+        ? causas[0]
+        : `${causas.slice(0, -1).join(', ')} y ${causas[causas.length - 1]}`;
+    return `El ozono sube hasta las ${hora} porque a esa hora se espera ${lista}: `
+        + 'el sol y el calor favorecen que se forme ozono y el poco viento impide que se disperse.';
 }
 
 // ServicioClima class: the weather forecast of Open-Meteo, cached.
@@ -103,9 +136,14 @@ class ServicioClima {
             alguna = alguna || clima !== null;
             return { ...prediccion, clima };
         });
-        return alguna
-            ? { ...resultado, predicciones, clima_fuente: FUENTE }
-            : { ...resultado, predicciones };
+        if (!alguna) {
+            return { ...resultado, predicciones };
+        }
+        const pico = predicciones.find((p) => p.fecha_hora === resultado.hora_pico);
+        const explicacion = pico && pico.clima ? explicarPico(resultado.hora_pico, pico.clima) : null;
+        return explicacion
+            ? { ...resultado, predicciones, clima_fuente: FUENTE, explicacion }
+            : { ...resultado, predicciones, clima_fuente: FUENTE };
     }
 
     // Las horas guardadas si valen; si no, se piden. Si falla, las anteriores (o null)
@@ -146,4 +184,4 @@ class ServicioClima {
     }
 }
 
-module.exports = { ServicioClima, leerHoras, URL_OPEN_METEO };
+module.exports = { ServicioClima, leerHoras, explicarPico, URL_OPEN_METEO };

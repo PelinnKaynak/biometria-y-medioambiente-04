@@ -209,11 +209,13 @@ public class PrevisionActivity extends AppCompatActivity {
         subtitulo.setText(getString(R.string.prevision_subtitulo, zona));
 
         mostrarAviso(nueva);
+        mostrarDesactualizada(nueva);
         mostrarPico(nueva);
         PrevisionOzono.Franja mejor = nueva.mejorMomento();
         mostrarMejorMomento(nueva, mejor);
         findViewById(R.id.tarjetaLimitar).setVisibility(
                 nueva.convieneLimitarAireLibre() ? View.VISIBLE : View.GONE);
+        mostrarExplicacion(nueva);
         rellenarHoras(nueva);
 
         grafica.poner(nueva, mejor);
@@ -246,6 +248,23 @@ public class PrevisionActivity extends AppCompatActivity {
             texto += " " + getString(R.string.prevision_aviso_no_real);
         }
         ((TextView) findViewById(R.id.textoAviso)).setText(texto);
+    }
+
+    // T011: si el servidor no ha podido recalcular y manda la última previsión, se avisa (y cuándo se calculó)
+    private void mostrarDesactualizada(PrevisionOzono p) {
+        View aviso = findViewById(R.id.avisoDesactualizada);
+        aviso.setVisibility(p.desactualizada ? View.VISIBLE : View.GONE);
+        LocalDateTime cuando = p.calculadaEnLocal();
+        ((TextView) findViewById(R.id.textoDesactualizada)).setText(cuando == null
+                ? getString(R.string.prevision_desactualizada_texto)
+                : getString(R.string.prevision_desactualizada_texto_fecha,
+                        cuando.format(DateTimeFormatter.ofPattern("d/M HH:mm", Locale.getDefault()))));
+    }
+
+    // T011: la explicación del pico, solo si el servidor la manda (necesita el clima)
+    private void mostrarExplicacion(PrevisionOzono p) {
+        findViewById(R.id.tarjetaExplicacion).setVisibility(p.explicacion.isEmpty() ? View.GONE : View.VISIBLE);
+        ((TextView) findViewById(R.id.textoExplicacion)).setText(p.explicacion);
     }
 
     private void mostrarPico(PrevisionOzono p) {

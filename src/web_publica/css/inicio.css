@@ -464,6 +464,12 @@ html { scroll-behavior: smooth; scroll-padding-top: 120px; }
 
 /* ---------- Pantallas medianas ---------- */
 
+/* Con seis enlaces en el menú (Previsión, T026) hay que juntarlos un poco antes */
+@media (max-width: 1240px) {
+    .cabecera-inicio { gap: 56px; padding: 0 36px 0 42px; }
+    .menu-inicio { gap: 36px; }
+}
+
 @media (max-width: 1100px) {
     .cabecera-inicio { gap: 40px; padding: 0 28px; }
     .menu-inicio { gap: 28px; }
