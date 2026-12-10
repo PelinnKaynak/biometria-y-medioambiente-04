@@ -462,6 +462,9 @@
 
     <!-- Entrar con huella (T023 · H002) -->
     <string name="perfil_huella">Entrar con huella</string>
+    <string name="perfil_anadir_huella">Añadir una huella al móvil</string>
+    <string name="huella_sin_anadir">No has añadido ninguna huella. Puedes hacerlo cuando quieras desde aquí.</string>
+    <string name="huella_no_se_puede_anadir">Este móvil no deja añadir huellas desde AERIS. Hazlo en los ajustes del móvil.</string>
     <string name="huella_entrar_boton">Entrar con huella</string>
     <string name="huella_entrar_titulo">Entrar en AERIS</string>
     <string name="huella_entrar_subtitulo">Pon el dedo en el lector</string>

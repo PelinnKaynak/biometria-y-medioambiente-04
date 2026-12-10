@@ -6,7 +6,10 @@
 //              y permite cerrar sesión. Sin sensor, «Mi sensor» abre «Vincular
 //              sensor». Se abre desde la barra de navegación inferior.
 //              Desde T023, el interruptor «Entrar con huella» la activa o
-//              la quita en este móvil (solo si tiene lector de huellas).
+//              la quita en este móvil (solo si tiene lector de huellas), y
+//              «Añadir una huella al móvil» abre la pantalla de Android para
+//              registrar otro dedo (si el móvil no tenía ninguno, encender
+//              el interruptor también la abre).
 //              Diseño en doc/app_design.md. Tareas T010, T005, T023.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       04/11/2026
@@ -14,10 +17,12 @@
 // ---------------------------------------------------------------------------
 package com.example.aeris;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.util.TypedValue;
 import android.widget.CompoundButton;
 import android.view.View;
@@ -82,6 +87,15 @@ public class PerfilActivity extends AppCompatActivity {
     // Al tocar el interruptor se guarda el cambio en el servidor
     private final CompoundButton.OnCheckedChangeListener alCambiarInterruptor =
             (boton, activado) -> cambiarAlertas(activado);
+
+    // Añadir una huella al móvil: la pantalla de Android. Al volver se mira
+    // qué ha pasado (el resultado de esa pantalla no dice nada fiable).
+    private boolean activarAlVolver = false;      // se encendió el interruptor sin ningún dedo guardado
+    private boolean reactivarAlVolver = false;    // la huella estaba activada: Android anula la clave
+    private int idHuellaAnterior = 0;
+    private final ActivityResultLauncher<Intent> anadirHuella =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),
+                    resultado -> alVolverDeAnadirHuella());
 
     // Interruptor de la huella (T023): activarla pide el dedo; quitarla no
     private final CompoundButton.OnCheckedChangeListener alCambiarHuella =
@@ -390,24 +404,103 @@ public class PerfilActivity extends AppCompatActivity {
 
     // -----------------------------------------------------------------------
     // conectarHuella() -->
-    // What it does: shows the «Entrar con huella» row only if the phone has a
-    //               fingerprint reader with a finger saved, with the switch
-    //               on if this phone has it on for this account.
+    // What it does: shows the «Entrar con huella» row and «Añadir una huella
+    //               al móvil» if the phone has a fingerprint reader (even
+    //               without fingers saved), with the switch on if this phone
+    //               has it on for this account and the key is still valid
+    //               (someone may have added a finger in the phone settings).
     // -----------------------------------------------------------------------
     private void conectarHuella() {
         View fila = findViewById(R.id.opcionHuella);
+        View filaAnadir = findViewById(R.id.opcionAnadirHuella);
         interruptorHuella = findViewById(R.id.interruptorHuella);
-        if (!CajaHuella.hayLector(this)) {
+        CajaHuella.Lector lector = CajaHuella.lector(this);
+        if (lector == CajaHuella.Lector.NO_HAY) {
             fila.setVisibility(View.GONE);
+            filaAnadir.setVisibility(View.GONE);
             return;
         }
         fila.setVisibility(View.VISIBLE);
-        ponerInterruptorHuella(CajaHuella.activadaPara(this, Sesion.correoActual(this)));
+        filaAnadir.setVisibility(View.VISIBLE);
+        boolean activada = CajaHuella.activadaPara(this, Sesion.correoActual(this));
+        if (activada) {
+            int idHuella = CajaHuella.idHuella(this);
+            if (lector != CajaHuella.Lector.LISTO || !CajaHuella.sigueValida(this)) {
+                CajaHuella.borrar(this);
+                quitarDelServidor(idHuella);
+                activada = false;
+            }
+        }
+        ponerInterruptorHuella(activada);
         fila.setOnClickListener(vista -> {
             if (interruptorHuella.isClickable()) {
                 interruptorHuella.toggle();
             }
         });
+        filaAnadir.setOnClickListener(vista -> {
+            reactivarAlVolver = CajaHuella.activadaPara(this, Sesion.correoActual(this));
+            idHuellaAnterior = reactivarAlVolver ? CajaHuella.idHuella(this) : 0;
+            abrirAnadirHuella();
+        });
+    }
+
+    // -----------------------------------------------------------------------
+    // abrirAnadirHuella() -->
+    // What it does: opens Android's screen to add a fingerprint. If this
+    //               phone does not have it, the security settings; if not
+    //               even that, an error.
+    // -----------------------------------------------------------------------
+    private void abrirAnadirHuella() {
+        errorPerfil.setVisibility(View.GONE);
+        try {
+            anadirHuella.launch(CajaHuella.intentAnadirHuella());
+        } catch (ActivityNotFoundException sinPantalla) {
+            try {
+                anadirHuella.launch(new Intent(Settings.ACTION_SECURITY_SETTINGS));
+            } catch (ActivityNotFoundException sinAjustes) {
+                activarAlVolver = false;
+                reactivarAlVolver = false;
+                ponerInterruptorHuella(CajaHuella.activadaPara(this, Sesion.correoActual(this)));
+                mostrarError(getString(R.string.huella_no_se_puede_anadir));
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // alVolverDeAnadirHuella() -->
+    // What it does: back from Android's screen.
+    //               - The switch was turned on without fingers: if now there
+    //                 is one, it asks for it and activates; if not, off.
+    //               - The fingerprint was on: adding a finger makes Android
+    //                 cancel the key, so it is activated again at once (one
+    //                 finger) and the old one is removed from the server.
+    // -----------------------------------------------------------------------
+    private void alVolverDeAnadirHuella() {
+        boolean activar = activarAlVolver;
+        boolean reactivar = reactivarAlVolver;
+        int idAnterior = idHuellaAnterior;
+        activarAlVolver = false;
+        reactivarAlVolver = false;
+        idHuellaAnterior = 0;
+        boolean hayDedo = CajaHuella.lector(this) == CajaHuella.Lector.LISTO;
+        if (activar) {
+            if (hayDedo) {
+                activarHuella();
+            } else {
+                ponerInterruptorHuella(false);
+                mostrarError(getString(R.string.huella_sin_anadir));
+            }
+            return;
+        }
+        if (reactivar && !CajaHuella.sigueValida(this)) {
+            quitarDelServidor(idAnterior);
+            if (hayDedo) {
+                ponerInterruptorHuella(true);
+                activarHuella();
+            } else {
+                ponerInterruptorHuella(false);
+            }
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -417,6 +510,12 @@ public class PerfilActivity extends AppCompatActivity {
     //               goes back to off.
     // -----------------------------------------------------------------------
     private void activarHuella() {
+        if (CajaHuella.lector(this) == CajaHuella.Lector.SIN_HUELLAS) {
+            // Ningún dedo guardado: primero se añade uno en la pantalla de Android
+            activarAlVolver = true;
+            abrirAnadirHuella();
+            return;
+        }
         interruptorHuella.setClickable(false);
         ActivadorHuella.activar(this, Sesion.token(this), Sesion.correoActual(this), Sesion.nombre(this),
                 new ActivadorHuella.Fin() {
@@ -452,6 +551,15 @@ public class PerfilActivity extends AppCompatActivity {
     private void quitarHuella() {
         int idHuella = CajaHuella.idHuella(this);
         CajaHuella.borrar(this);
+        quitarDelServidor(idHuella);
+    }
+
+    // -----------------------------------------------------------------------
+    // idHuella: N --> quitarDelServidor() -->
+    // What it does: POST /desactivarHuella of a key that this phone no longer
+    //               has (0: nothing to do).
+    // -----------------------------------------------------------------------
+    private void quitarDelServidor(int idHuella) {
         if (idHuella > 0) {
             logicaHuella.desactivar(Sesion.token(this), idHuella, new LogicaFakePerfil.RespuestaCambio() {
                 @Override public void cambioGuardado() { }

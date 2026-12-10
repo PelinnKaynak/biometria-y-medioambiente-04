@@ -10,6 +10,9 @@
 //              que dio el servidor, para poder quitarla sin la huella.
 //              Se guarda aparte de Sesion: cerrar sesión no la borra, así
 //              la próxima vez se puede entrar con la huella.
+//              Añadir una huella al móvil lo hace siempre Android (ninguna
+//              app puede guardar huellas): intentAnadirHuella() abre su
+//              pantalla de registro.
 //              Diseño en doc/app_design.md.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       04/12/2026
@@ -18,8 +21,10 @@
 package com.example.aeris;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.provider.Settings;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.security.keystore.KeyProperties;
@@ -53,6 +58,13 @@ public class CajaHuella {
 
     static final int AUTENTICADORES = BiometricManager.Authenticators.BIOMETRIC_STRONG;
 
+    // Cómo está el lector de huellas del móvil
+    public enum Lector {
+        LISTO,          // tiene lector y al menos un dedo guardado
+        SIN_HUELLAS,    // tiene lector pero ningún dedo: se puede añadir uno
+        NO_HAY          // no tiene lector (o no es de clase fuerte)
+    }
+
     // La clave de Android ya no vale (se añadió o quitó una huella del móvil)
     public static class HuellaAnulada extends Exception {
         HuellaAnulada(Throwable causa) {
@@ -68,8 +80,54 @@ public class CajaHuella {
     //               option is not shown.
     // -----------------------------------------------------------------------
     public static boolean hayLector(Context contexto) {
-        return BiometricManager.from(contexto).canAuthenticate(AUTENTICADORES)
-                == BiometricManager.BIOMETRIC_SUCCESS;
+        return lector(contexto) == Lector.LISTO;
+    }
+
+    // -----------------------------------------------------------------------
+    // contexto: Context --> lector() --x
+    // Lector <--
+    // What it does: LISTO, SIN_HUELLAS (reader without fingers: Perfil
+    //               offers to add one) or NO_HAY.
+    // -----------------------------------------------------------------------
+    public static Lector lector(Context contexto) {
+        int estado = BiometricManager.from(contexto).canAuthenticate(AUTENTICADORES);
+        if (estado == BiometricManager.BIOMETRIC_SUCCESS) {
+            return Lector.LISTO;
+        }
+        return estado == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED ? Lector.SIN_HUELLAS : Lector.NO_HAY;
+    }
+
+    // -----------------------------------------------------------------------
+    // intentAnadirHuella() --x
+    // Intent <--
+    // What it does: Android's own screen to add a fingerprint to the phone
+    //               («pon el dedo, levántalo, muévelo un poco…»). From
+    //               Android 11, the biometric enrolment; on Android 10, the
+    //               fingerprint enrolment.
+    // -----------------------------------------------------------------------
+    @SuppressWarnings("deprecation")
+    public static Intent intentAnadirHuella() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return new Intent(Settings.ACTION_BIOMETRIC_ENROLL)
+                    .putExtra(Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED, AUTENTICADORES);
+        }
+        return new Intent(Settings.ACTION_FINGERPRINT_ENROLL);
+    }
+
+    // -----------------------------------------------------------------------
+    // contexto: Context --> sigueValida() --x
+    // B <--
+    // What it does: whether the saved key can still be used. Adding a
+    //               fingerprint to the phone makes Android cancel it; then
+    //               the local data is deleted (cifradorParaAbrir) and false.
+    // -----------------------------------------------------------------------
+    public static boolean sigueValida(Context contexto) {
+        try {
+            cifradorParaAbrir(contexto);
+            return true;
+        } catch (Exception anulada) {
+            return false;
+        }
     }
 
     // -----------------------------------------------------------------------

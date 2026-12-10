@@ -169,6 +169,20 @@
                     app:trackTint="@color/interruptor_pista" />
             </LinearLayout>
 
+            <!-- Añadir una huella al móvil: abre la pantalla de Android para
+                 registrar un dedo (AERIS no puede guardar huellas) -->
+            <LinearLayout
+                android:id="@+id/opcionAnadirHuella"
+                style="@style/AERIS.Fila"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/AERIS.FilaTexto"
+                    android:text="@string/perfil_anadir_huella" />
+
+                <TextView style="@style/AERIS.FilaFlecha" />
+            </LinearLayout>
+
             <LinearLayout
                 android:id="@+id/opcionUmbral"
                 style="@style/AERIS.Fila">
