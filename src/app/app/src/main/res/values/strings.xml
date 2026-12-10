@@ -18,6 +18,7 @@
     <string name="registro_inicia_sesion"><u>Inicia sesión</u></string>
     <string name="registro_enviando">Creando la cuenta…</string>
     <string name="registro_acepto_privacidad">He leído y acepto la política de privacidad</string>
+    <string name="registro_tengo_14">Tengo 14 años o más</string>
     <string name="registro_politica_privacidad">política de privacidad</string>
     <string name="registro_privacidad_titulo">Política de privacidad</string>
     <string name="registro_privacidad_sin_navegador">No se encontró un navegador para abrir la página. Puedes consultarla en %1$s</string>

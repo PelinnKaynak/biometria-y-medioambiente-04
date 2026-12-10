@@ -58,8 +58,8 @@ describe('API REST de mediciones', function () {
         };
         await logica.conexion.execute(
             "INSERT INTO Contaminantes (nombre, unidad, umbralModerado, umbralMalo, umbralMuyMalo) VALUES ('O3', 'µg/m³', 100, 180, 240)");
-        const sesionPelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!', true);
-        const sesionAna = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Aire2026!', true);
+        const sesionPelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!', true, true);
+        const sesionAna = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Aire2026!', true, true);
         pelin = sesionPelin.token;
         ana = sesionAna.token;
         idAna = sesionAna.idUsuario;

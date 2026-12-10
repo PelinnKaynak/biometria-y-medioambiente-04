@@ -23,8 +23,8 @@ describe('Lugares (T046)', function () {
 
     beforeEach(async function () {
         await vaciarTablas(logica.conexion);
-        laura = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!', true);
-        ana = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Aire2026!', true);
+        laura = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!', true, true);
+        ana = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Aire2026!', true, true);
         const [ozono] = await logica.conexion.execute(
             "INSERT INTO Contaminantes (nombre, unidad) VALUES ('O3', 'µg/m³')");
         idOzono = ozono.insertId;

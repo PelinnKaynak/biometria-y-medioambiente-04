@@ -34,7 +34,7 @@ describe('API REST de contaminantes y umbral de alerta', function () {
 
     beforeEach(async function () {
         await vaciarTablas(logica.conexion);
-        sesion = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!', true);
+        sesion = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!', true, true);
     });
 
     after(async function () {

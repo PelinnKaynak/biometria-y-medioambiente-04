@@ -172,18 +172,22 @@ class Logica {
 
     // -----------------------------------------------------------------------
     // nombre: Texto, apellidos: Texto, correo: Texto, contrasena: Texto,
-    // privacidadAceptada: V/F --> registrarUsuario() --> SesionIniciada
-    // What it does: checks the data (privacidadAceptada must be exactly true,
-    //               T003), saves the user with the password hash and the date
+    // privacidadAceptada: V/F, mayorDe14: V/F --> registrarUsuario() --> SesionIniciada
+    // What it does: checks the data (privacidadAceptada and mayorDe14 must be
+    //               exactly true: T003 and the minimum age of 14 of the privacy
+    //               policy), saves the user with the password hash and the date
     //               when he accepted the privacy policy
     //               (ciudadano, sin permisos adicionales), opens a session and sends him the
     //               welcome email in the background (if it fails, the sign-up
     //               still works). Throws DATOS_NO_VALIDOS or CORREO_YA_REGISTRADO.
     // -----------------------------------------------------------------------
-    async registrarUsuario(nombre, apellidos, correo, contrasena, privacidadAceptada) {
+    async registrarUsuario(nombre, apellidos, correo, contrasena, privacidadAceptada, mayorDe14) {
         const erroneos = Validador.validarRegistro(nombre, apellidos, correo, contrasena);
         if (privacidadAceptada !== true) {
             erroneos.push('privacidadAceptada');
+        }
+        if (mayorDe14 !== true) {
+            erroneos.push('mayorDe14');
         }
         if (erroneos.length > 0) {
             throw errorDatos('Datos de registro no válidos', erroneos);

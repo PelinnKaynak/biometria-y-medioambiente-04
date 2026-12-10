@@ -13,12 +13,13 @@ const PAGINA_TRAS_REGISTRO = "mi_cuenta.html";
 //                                     --> errores: [ ErrorCampo ]
 //
 // DatosRegistro = ( nombre: Text, apellidos: Text, correo: Text, contrasena: Text,
-// privacidadAceptada: B )
+// privacidadAceptada: B, mayorDe14: B )
 //
 // Comprueba cada campo con las reglas de validacion.js (las
 // mismas que el servidor y la app), que las dos contraseñas
 // coincidan y que se haya marcado la casilla de la política
-// de privacidad (T003).
+// de privacidad (T003) y la de «Tengo 14 años o más» (edad mínima
+// de la política de privacidad).
 // --------------------------------------------------------
 function validarRegistro(datos, repetida) {
     const comprobaciones = [
@@ -37,6 +38,9 @@ function validarRegistro(datos, repetida) {
     }
     if (datos.privacidadAceptada !== true) {
         errores.push({ campo: "privacidad", mensaje: "Para crear la cuenta tienes que aceptar la política de privacidad" });
+    }
+    if (datos.mayorDe14 !== true) {
+        errores.push({ campo: "mayor14", mensaje: "Para crear la cuenta tienes que confirmar que tienes 14 años o más" });
     }
     return errores;
 }
@@ -96,7 +100,8 @@ async function enviarRegistro(evento, logica, irA) {
         apellidos: valor("apellidos").trim(),
         correo: valor("correo").trim(),
         contrasena: valor("contrasena"),
-        privacidadAceptada: document.getElementById("privacidad").checked
+        privacidadAceptada: document.getElementById("privacidad").checked,
+        mayorDe14: document.getElementById("mayor14").checked
     };
 
     const errores = validarRegistro(datos, valor("repetida"));

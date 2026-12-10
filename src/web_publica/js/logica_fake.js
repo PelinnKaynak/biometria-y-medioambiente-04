@@ -75,7 +75,7 @@ class LogicaFake {
   //       r: ResultadoRegistro <--
   //
   // DatosRegistro = ( nombre: Text, apellidos: Text, correo: Text, contrasena: Text,
-  //                   privacidadAceptada: B )
+  //                   privacidadAceptada: B, mayorDe14: B )
   // ResultadoRegistro = ( correcto: B, usuario: Usuario, error: Text,
   //                       campos: [ Text ], correoRepetido: B )
   //
@@ -89,6 +89,11 @@ class LogicaFake {
       return { correcto: false, usuario: null,
         error: "Para crear la cuenta tienes que aceptar la política de privacidad",
         campos: ["privacidad"], correoRepetido: false };
+    }
+    if (datos.mayorDe14 !== true) {
+      return { correcto: false, usuario: null,
+        error: "Para crear la cuenta tienes que confirmar que tienes 14 años o más",
+        campos: ["mayor14"], correoRepetido: false };
     }
     if (this.usuarios.some(u => u.credenciales.correo === correo)) {
       return { correcto: false, usuario: null, error: "Ya hay una cuenta con ese correo",

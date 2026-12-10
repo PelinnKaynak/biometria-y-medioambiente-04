@@ -22,7 +22,7 @@ describe('Contaminantes y umbral de alerta (T010)', function () {
 
     beforeEach(async function () {
         await vaciarTablas(logica.conexion);
-        ({ idUsuario } = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!', true));
+        ({ idUsuario } = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!', true, true));
     });
 
     after(async function () {

@@ -95,7 +95,7 @@ test("restablecerContrasena() con 400 y campos marca la contraseña", async () =
 
 describe("registrarUsuario()", () => {
     const datos = { nombre: "Marta", apellidos: "Ribes", correo: "Marta@Correo.es", contrasena: "aeris2026",
-        privacidadAceptada: true };
+        privacidadAceptada: true, mayorDe14: true };
 
     test("hace POST /registrarUsuario y guarda la sesión", async () => {
         fetch.mockReturnValue(respuestaFalsa(201, { idUsuario: 9, token: "t9", rol: "portador", nombre: "Marta" }));
@@ -127,6 +127,20 @@ describe("registrarUsuario()", () => {
         const r = await new LogicaReal("").registrarUsuario({ ...datos, privacidadAceptada: false });
         expect(r).toMatchObject({ correcto: false, campos: ["privacidad"],
             error: "Para crear la cuenta tienes que aceptar la política de privacidad" });
+    });
+
+    test("con 400 por la edad marca la casilla y explica el motivo", async () => {
+        fetch.mockReturnValue(respuestaFalsa(400, { error: "Datos de registro no válidos", campos: ["mayorDe14"] }));
+        const r = await new LogicaReal("").registrarUsuario({ ...datos, mayorDe14: false });
+        expect(r).toMatchObject({ correcto: false, campos: ["mayor14"],
+            error: "Para crear la cuenta tienes que confirmar que tienes 14 años o más" });
+    });
+
+    test("con 400 por la privacidad y la edad a la vez explica primero la privacidad", async () => {
+        fetch.mockReturnValue(respuestaFalsa(400, { campos: ["privacidadAceptada", "mayorDe14"] }));
+        const r = await new LogicaReal("").registrarUsuario(datos);
+        expect(r.campos).toEqual(["privacidad", "mayor14"]);
+        expect(r.error).toBe("Para crear la cuenta tienes que aceptar la política de privacidad");
     });
 
     test("con 400 devuelve los campos que marca el servidor", async () => {

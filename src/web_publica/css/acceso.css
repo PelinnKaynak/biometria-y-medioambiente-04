@@ -327,6 +327,7 @@
 .fila-privacidad input { margin-top: 3px; flex: none; }
 .fila-privacidad label { margin: 0; font-weight: 500; }
 .fila-privacidad input.error { outline: 2px solid #B3261E; outline-offset: 1px; }
+.fila-privacidad + .fila-privacidad { margin-top: -6px; }
 
 .ayuda {
   margin: -4px 0 12px;

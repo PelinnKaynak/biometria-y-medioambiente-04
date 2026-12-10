@@ -17,10 +17,10 @@ const tieneError = id => document.getElementById(id).classList.contains("error")
 function rellenar(datos) {
     const completos = Object.assign({
         nombre: "Marta", apellidos: "Ribes Soler", correo: "marta@correo.es",
-        contrasena: "Aeris2026!", repetida: "Aeris2026!", privacidad: true
+        contrasena: "Aeris2026!", repetida: "Aeris2026!", privacidad: true, mayor14: true
     }, datos);
     for (const [id, valor] of Object.entries(completos)) {
-        if (id === "privacidad") document.getElementById(id).checked = valor;
+        if (id === "privacidad" || id === "mayor14") document.getElementById(id).checked = valor;
         else document.getElementById(id).value = valor;
     }
 }
@@ -34,7 +34,7 @@ beforeEach(() => {
 describe("validarRegistro()", () => {
     const datos = extra => Object.assign(
         { nombre: "José Luis", apellidos: "García-Ortega", correo: "jl@correo.es", contrasena: "Aeris2026!",
-            privacidadAceptada: true }, extra);
+            privacidadAceptada: true, mayorDe14: true }, extra);
 
     test("acepta datos correctos", () => {
         expect(registro.validarRegistro(datos(), "Aeris2026!")).toEqual([]);
@@ -89,6 +89,43 @@ describe("enviarRegistro()", () => {
         expect(tieneError("privacidad")).toBe(true);
         expect(document.getElementById("texto-error").textContent)
             .toBe("Para crear la cuenta tienes que aceptar la política de privacidad");
+    });
+
+    test("exige confirmar que se tienen 14 años o más", () => {
+        const datos = extra => Object.assign({ nombre: "José Luis", apellidos: "García-Ortega", correo: "jl@correo.es",
+            contrasena: "Aeris2026!", privacidadAceptada: true, mayorDe14: true }, extra);
+        expect(registro.validarRegistro(datos({ mayorDe14: false }), "Aeris2026!")).toEqual([
+            { campo: "mayor14", mensaje: "Para crear la cuenta tienes que confirmar que tienes 14 años o más" }
+        ]);
+        expect(registro.validarRegistro(datos({ mayorDe14: undefined }), "Aeris2026!")).toHaveLength(1);
+    });
+
+    test("sin marcar «Tengo 14 años o más» no crea la cuenta y marca la casilla", async () => {
+        const logica = { registrarUsuario: jest.fn() };
+        rellenar({ mayor14: false });
+
+        await registro.enviarRegistro(eventoFalso(), logica, jest.fn());
+
+        expect(logica.registrarUsuario).not.toHaveBeenCalled();
+        expect(tieneError("mayor14")).toBe(true);
+        expect(tieneError("privacidad")).toBe(false);
+        expect(document.getElementById("texto-error").textContent).toBe("Para crear la cuenta tienes que confirmar que tienes 14 años o más");
+    });
+
+    test("la casilla de la edad existe, empieza sin marcar y es obligatoria", () => {
+        const casilla = document.getElementById("mayor14");
+        expect(casilla.checked).toBe(false);
+        expect(casilla.required).toBe(true);
+        expect(document.querySelector('label[for="mayor14"]').textContent).toBe("Tengo 14 años o más");
+    });
+
+    test("envía mayorDe14: true a la lógica cuando la casilla está marcada", async () => {
+        const logica = { registrarUsuario: jest.fn().mockResolvedValue({ correcto: true }) };
+        rellenar({});
+
+        await registro.enviarRegistro(eventoFalso(), logica, jest.fn());
+
+        expect(logica.registrarUsuario).toHaveBeenCalledWith(expect.objectContaining({ mayorDe14: true }));
     });
 
     test("envía privacidadAceptada: true a la lógica cuando la casilla está marcada (T003)", async () => {
@@ -152,5 +189,15 @@ describe("página de la política de privacidad (T003)", () => {
         const dom = new DOMParser().parseFromString(texto, "text/html");
         expect(dom.querySelector("h1").textContent).toBe("Política de privacidad de AERIS");
         expect(dom.querySelectorAll("main h2").length).toBe(9);
+    });
+
+    test("la política está completa: sin marcas pendientes ni aviso de borrador, con responsable, contacto y edad", () => {
+        const texto = fs.readFileSync(path.join(__dirname, "..", "privacidad.html"), "utf8");
+        const dom = new DOMParser().parseFromString(texto, "text/html");
+        expect(dom.querySelector("mark.pendiente")).toBeNull();
+        expect(dom.querySelector(".aviso-borrador")).toBeNull();
+        expect(texto).toContain("ifigpar@upv.edu.es");
+        expect(texto).toContain("Tengo 14 años o más");
+        expect(texto).not.toMatch(/consentimiento para (el )?mapa|retirar.*mapa/i);
     });
 });

@@ -31,7 +31,7 @@ describe('Logica (Mi sensor)', function () {
     beforeEach(async function () {
         correos.length = 0;
         await vaciarTablas(logica.conexion);
-        usuario = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!', true);
+        usuario = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!', true, true);
         idSensor = await anadirSensor('092021010920', usuario.idUsuario);
     });
 

@@ -56,12 +56,13 @@ const CODIGOS_HTTP = {
 // ---------------------------------------------------------------------------
 function cargarReglasREST(servidor, logica) {
 
-    // POST /registrarUsuario  { nombre, apellidos, correo, contrasena, privacidadAceptada }
-    //   privacidadAceptada debe ser true (T003); si no, 400 con "privacidadAceptada" en campos
+    // POST /registrarUsuario  { nombre, apellidos, correo, contrasena, privacidadAceptada, mayorDe14 }
+    //   privacidadAceptada debe ser true (T003) y mayorDe14 también (edad mínima de 14 años de la
+    //   política de privacidad); si no, 400 con "privacidadAceptada" o "mayorDe14" en campos
     //   201 { idUsuario, token, rol, nombre } · 400 { error, campos } · 409 { error }
     servidor.post('/registrarUsuario', envolver(async (peticion, respuesta) => {
-        const { nombre, apellidos, correo, contrasena, privacidadAceptada } = peticion.body;
-        const sesion = await logica.registrarUsuario(nombre, apellidos, correo, contrasena, privacidadAceptada);
+        const { nombre, apellidos, correo, contrasena, privacidadAceptada, mayorDe14 } = peticion.body;
+        const sesion = await logica.registrarUsuario(nombre, apellidos, correo, contrasena, privacidadAceptada, mayorDe14);
         respuesta.status(201).json(sesion);
     }));
 

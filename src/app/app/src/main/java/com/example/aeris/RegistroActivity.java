@@ -46,7 +46,8 @@ public class RegistroActivity extends AppCompatActivity {
 
     private EditText campoNombre, campoApellidos, campoCorreo, campoContrasena, campoConfirmacion;
     private TextView errorNombre, errorApellidos, errorCorreo, errorContrasena, errorConfirmacion, errorPrivacidad, errorGeneral;
-    private CheckBox casillaPrivacidad;
+    private CheckBox casillaPrivacidad, casillaEdad;
+    private TextView errorEdad;
     private TextView enlacePrivacidad;
     private TextView botonContinuar;
     private ProgressBar progreso;
@@ -89,6 +90,8 @@ public class RegistroActivity extends AppCompatActivity {
         errorGeneral = findViewById(R.id.errorGeneral);
 
         casillaPrivacidad = findViewById(R.id.casillaPrivacidad);
+        casillaEdad = findViewById(R.id.casillaEdad);
+        errorEdad = findViewById(R.id.errorEdad);
         enlacePrivacidad = findViewById(R.id.enlacePrivacidad);
         botonContinuar = findViewById(R.id.botonContinuar);
         progreso = findViewById(R.id.progreso);
@@ -97,6 +100,12 @@ public class RegistroActivity extends AppCompatActivity {
         casillaPrivacidad.setOnCheckedChangeListener((vista, marcada) -> {
             if (marcada) {
                 errorPrivacidad.setVisibility(View.GONE);
+            }
+        });
+
+        casillaEdad.setOnCheckedChangeListener((vista, marcada) -> {
+            if (marcada) {
+                errorEdad.setVisibility(View.GONE);
             }
         });
 
@@ -201,7 +210,7 @@ public class RegistroActivity extends AppCompatActivity {
         Map<String, String> errores = ValidadorRegistro.validar(
                 texto(campoNombre), texto(campoApellidos), texto(campoCorreo),
                 campoContrasena.getText().toString(), campoConfirmacion.getText().toString(),
-                casillaPrivacidad.isChecked());
+                casillaPrivacidad.isChecked(), casillaEdad.isChecked());
         mostrarErrores(errores);
         if (!errores.isEmpty()) {
             return;
@@ -227,6 +236,7 @@ public class RegistroActivity extends AppCompatActivity {
 
         mostrarEnviando(true);
         logica.registrarUsuario(nombre, apellidos, correo, contrasena, casillaPrivacidad.isChecked(),
+                casillaEdad.isChecked(),
                 new LogicaFakeRegistro.RespuestaRegistro() {
                     @Override
                     public void registrado(DatosSesion datos) {
@@ -261,6 +271,7 @@ public class RegistroActivity extends AppCompatActivity {
         limpiarError(campoContrasena, errorContrasena);
         limpiarError(campoConfirmacion, errorConfirmacion);
         errorPrivacidad.setVisibility(View.GONE);
+        errorEdad.setVisibility(View.GONE);
         errorGeneral.setVisibility(View.GONE);
 
         for (Map.Entry<String, String> error : errores.entrySet()) {
@@ -283,6 +294,10 @@ public class RegistroActivity extends AppCompatActivity {
                 case ValidadorRegistro.CAMPO_PRIVACIDAD:
                     errorPrivacidad.setText(error.getValue());
                     errorPrivacidad.setVisibility(View.VISIBLE);
+                    break;
+                case ValidadorRegistro.CAMPO_EDAD:
+                    errorEdad.setText(error.getValue());
+                    errorEdad.setVisibility(View.VISIBLE);
                     break;
             }
         }

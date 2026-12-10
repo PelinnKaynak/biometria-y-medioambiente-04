@@ -34,7 +34,7 @@ describe('API REST de usuarios y autenticación', function () {
         return { codigo: r.status, cuerpo: texto ? JSON.parse(texto) : null };
     }
 
-    const PELIN = { nombre: 'Pelin', apellidos: 'Kaynak', correo: 'pelin@aeris.es', contrasena: 'Aire2026!', privacidadAceptada: true };
+    const PELIN = { nombre: 'Pelin', apellidos: 'Kaynak', correo: 'pelin@aeris.es', contrasena: 'Aire2026!', privacidadAceptada: true, mayorDe14: true };
 
     async function crearAdmin() {
         const { cuerpo } = await peticion('POST', '/registrarUsuario',
@@ -89,7 +89,7 @@ describe('API REST de usuarios y autenticación', function () {
 
     it('POST /registrarUsuario con el JSON que envía la app (LogicaFakeRegistro.crearJSON)', async function () {
         const r = await peticion('POST', '/registrarUsuario',
-            '{"nombre":"Pelin","apellidos":"Kaynak","correo":"pelin@aeris.es","contrasena":"Aire2026!","privacidadAceptada":true}');
+            '{"nombre":"Pelin","apellidos":"Kaynak","correo":"pelin@aeris.es","contrasena":"Aire2026!","privacidadAceptada":true,"mayorDe14":true}');
         assert.strictEqual(r.codigo, 201);
     });
 
@@ -100,6 +100,18 @@ describe('API REST de usuarios y autenticación', function () {
             const r = await peticion('POST', '/registrarUsuario', cuerpo);
             assert.strictEqual(r.codigo, 400);
             assert.deepStrictEqual(r.cuerpo.campos, ['privacidadAceptada']);
+        }
+        const [filas] = await logica.conexion.query('SELECT COUNT(*) AS n FROM Usuarios');
+        assert.strictEqual(filas[0].n, 0);
+    });
+
+    it('POST /registrarUsuario sin mayorDe14 o distinto de true: 400 y no se guarda', async function () {
+        const { mayorDe14, ...sinCampo } = PELIN;
+        for (const cuerpo of [sinCampo, { ...PELIN, mayorDe14: false },
+            { ...PELIN, mayorDe14: 'true' }, { ...PELIN, mayorDe14: 1 }]) {
+            const r = await peticion('POST', '/registrarUsuario', cuerpo);
+            assert.strictEqual(r.codigo, 400);
+            assert.deepStrictEqual(r.cuerpo.campos, ['mayorDe14']);
         }
         const [filas] = await logica.conexion.query('SELECT COUNT(*) AS n FROM Usuarios');
         assert.strictEqual(filas[0].n, 0);
@@ -123,7 +135,7 @@ describe('API REST de usuarios y autenticación', function () {
     it('POST /registrarUsuario con datos incorrectos: 400 con los campos erróneos', async function () {
         const r = await peticion('POST', '/registrarUsuario', { nombre: 'Pelin', correo: 'pelin@', contrasena: '123' });
         assert.strictEqual(r.codigo, 400);
-        assert.deepStrictEqual(r.cuerpo.campos, ['apellidos', 'correo', 'contrasena', 'privacidadAceptada']);
+        assert.deepStrictEqual(r.cuerpo.campos, ['apellidos', 'correo', 'contrasena', 'privacidadAceptada', 'mayorDe14']);
     });
 
     it('POST /registrarUsuario con números o símbolos en el nombre: 400 y no se guarda', async function () {

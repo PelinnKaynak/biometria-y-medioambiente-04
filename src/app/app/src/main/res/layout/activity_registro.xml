@@ -249,6 +249,39 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content" />
 
+        <!-- Confirmación de la edad mínima de la política de privacidad: 14 años -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <CheckBox
+                android:id="@+id/casillaEdad"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:buttonTint="@color/violeta"
+                android:contentDescription="@string/registro_tengo_14"
+                android:minWidth="0dp"
+                android:minHeight="0dp" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:text="@string/registro_tengo_14"
+                android:textColor="@color/texto_principal"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/errorEdad"
+            style="@style/AERIS.Error"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
         <!-- Error general (por ejemplo, sin conexión con el servidor) -->
         <TextView
             android:id="@+id/errorGeneral"

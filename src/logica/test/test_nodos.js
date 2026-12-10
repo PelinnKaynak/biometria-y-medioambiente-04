@@ -46,9 +46,9 @@ describe('Logica (nodos del panel)', function () {
         await vaciarTablas(logica.conexion);
         const [o] = await logica.conexion.execute("INSERT INTO Contaminantes (nombre, unidad) VALUES ('O3', 'µg/m³')");
         idO3 = o.insertId;
-        laura = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!', true);
-        pau = await logica.registrarUsuario('Pau', 'Ferrer', 'pau@aeris.es', 'Aire2026!', true);
-        marta = await logica.registrarUsuario('Marta', 'Soler', 'marta@aeris.es', 'Aire2026!', true);
+        laura = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!', true, true);
+        pau = await logica.registrarUsuario('Pau', 'Ferrer', 'pau@aeris.es', 'Aire2026!', true, true);
+        marta = await logica.registrarUsuario('Marta', 'Soler', 'marta@aeris.es', 'Aire2026!', true, true);
 
         const s1 = await sensor('092021010001', laura, 90);
         await medir(s1, laura, 3 * DIA);
