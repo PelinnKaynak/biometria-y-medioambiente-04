@@ -13,50 +13,6 @@ const cargar = pagina => {
     const html = fs.readFileSync(path.join(__dirname, "../" + pagina), "utf8");
     document.documentElement.innerHTML = html.replace(/^[\s\S]*<html[^>]*>/, "").replace(/<\/html>[\s\S]*$/, "");
 };
-const filas = () => [...document.querySelectorAll("#cuerpo-niveles tr")].map(tr => [...tr.cells].map(td => td.textContent));
-
-describe("filasNiveles()", () => {
-    test("ozono: rangos de la tabla de Figma", () => {
-        expect(info.filasNiveles("O3").map(f => f.rango)).toEqual(["0 – 100", "101 – 180", "181 – 240", "> 240"]);
-    });
-
-    test("CO usa decimales con coma", () => {
-        expect(info.filasNiveles("CO").map(f => f.rango)).toEqual(["0 – 4", "4,1 – 7", "7,1 – 10", "> 10"]);
-    });
-
-    test("cada fila tiene su nivel y su consejo", () => {
-        const f = info.filasNiveles("NO2");
-        expect(f.map(x => x.nivel.texto)).toEqual(["Bueno", "Moderado", "Malo", "Muy malo"]);
-        expect(f.every(x => x.consejo.length > 0)).toBe(true);
-    });
-
-    test("todos los contaminantes tienen cuatro consejos", () => {
-        for (const c of Object.keys(info.INFO_CONTAMINANTES)) {
-            expect(info.INFO_CONTAMINANTES[c].consejos).toHaveLength(4);
-        }
-    });
-});
-
-describe("pintarNiveles()", () => {
-    beforeEach(() => cargar("contaminantes.html"));
-
-    test("pinta la tabla del ozono y marca su tarjeta", () => {
-        info.pintarNiveles("O3");
-        expect(document.getElementById("titulo-niveles").textContent).toBe("Ozono: niveles y qué hacer");
-        expect(filas()).toHaveLength(4);
-        expect(filas()[0]).toEqual(["Bueno", "0 – 100", "Disfruta del aire libre con normalidad."]);
-        expect(document.querySelector("[data-contaminante=O3]").getAttribute("aria-pressed")).toBe("true");
-    });
-
-    test("al cambiar de contaminante cambia el título, la unidad y la tarjeta activa", () => {
-        info.pintarNiveles("O3");
-        info.pintarNiveles("CO");
-        expect(document.getElementById("titulo-niveles").textContent).toBe("Monóxido de carbono: niveles y qué hacer");
-        expect(document.getElementById("unidad-niveles").textContent).toBe("mg/m³");
-        expect(document.querySelector("[data-contaminante=O3]").classList.contains("activa")).toBe(false);
-        expect(document.querySelector("[data-contaminante=CO]").classList.contains("activa")).toBe(true);
-    });
-});
 
 describe("cabecera", () => {
     test.each(["index.html", "contaminantes.html", "normativa.html", "consejos.html"])("%s: Acceder cambia con la sesión y el menú se abre", pagina => {

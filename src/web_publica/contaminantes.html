@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Contaminantes · AERIS</title>
-    <meta name="description" content="Qué contaminantes hay en el aire, qué significa cada nivel y qué hacer.">
+    <meta name="description" content="Conoce los contaminantes del aire, sus efectos y los valores recomendados y máximos legales.">
     <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="img/favicon-32.png" type="image/png" sizes="32x32">
     <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
@@ -36,8 +36,9 @@
 
     <div class="intro-contaminantes">
         <div>
-            <h1>¿Qué respiramos?</h1>
-            <p class="entradilla">El ozono no se emite directamente: se forma cuando la luz del sol reacciona con los gases de los coches y las industrias. Por eso sube en los días calurosos y soleados.</p>
+            <h1>Información sobre los contaminantes</h1>
+            <p class="entradilla">Conoce qué son los principales contaminantes del aire, de dónde vienen y cómo pueden afectarnos.</p>
+            <p class="nota-origen"><strong>El sensor AERIS solo mide ozono (O<sub>3</sub>).</strong> Los datos de NO<sub>2</sub>, SO<sub>2</sub>, CO, PM10 y PM2,5 proceden de estaciones oficiales.</p>
         </div>
 
         <figure class="formacion-ozono">
@@ -61,38 +62,87 @@
         </figure>
     </div>
 
+    <p id="estado-contaminantes" class="estado-contaminantes" role="status" aria-live="polite">Cargando información de los contaminantes…</p>
+
     <div class="tarjetas-contaminantes" role="group" aria-label="Elige un contaminante">
-        <button type="button" class="tarjeta-contaminante" data-contaminante="O3">
+        <button type="button" class="tarjeta-contaminante" data-contaminante="O3" aria-pressed="false">
             <span class="formula formula-sensor">O<sub>3</sub></span>
             <strong>Ozono (O<sub>3</sub>)</strong>
             <span class="origen origen-sensor">Lo mide nuestro sensor</span>
         </button>
-        <button type="button" class="tarjeta-contaminante" data-contaminante="NO2">
+        <button type="button" class="tarjeta-contaminante" data-contaminante="NO2" aria-pressed="false">
             <span class="formula">NO<sub>2</sub></span>
             <strong>Dióxido de nitrógeno</strong>
             <span class="origen">Datos de estaciones oficiales</span>
         </button>
-        <button type="button" class="tarjeta-contaminante" data-contaminante="PM10">
-            <span class="formula">PM</span>
-            <strong>Partículas PM</strong>
+        <button type="button" class="tarjeta-contaminante" data-contaminante="SO2" aria-pressed="false">
+            <span class="formula">SO<sub>2</sub></span>
+            <strong>Dióxido de azufre</strong>
             <span class="origen">Datos de estaciones oficiales</span>
         </button>
-        <button type="button" class="tarjeta-contaminante" data-contaminante="CO">
+        <button type="button" class="tarjeta-contaminante" data-contaminante="CO" aria-pressed="false">
             <span class="formula">CO</span>
             <strong>Monóxido de carbono</strong>
             <span class="origen">Datos de estaciones oficiales</span>
         </button>
+        <button type="button" class="tarjeta-contaminante" data-contaminante="PM10" aria-pressed="false">
+            <span class="formula">PM10</span>
+            <strong>Partículas PM10</strong>
+            <span class="origen">Datos de estaciones oficiales</span>
+        </button>
+        <button type="button" class="tarjeta-contaminante" data-contaminante="PM2.5" aria-pressed="false">
+            <span class="formula">PM2,5</span>
+            <strong>Partículas PM2,5</strong>
+            <span class="origen">Datos de estaciones oficiales</span>
+        </button>
     </div>
 
-    <section class="tarjeta-info niveles" aria-labelledby="titulo-niveles">
-        <h2 id="titulo-niveles">Ozono: niveles y qué hacer</h2>
-        <p id="explicacion-contaminante" class="explicacion"></p>
-        <table class="tabla-info">
-            <thead>
-            <tr><th>Nivel</th><th id="unidad-niveles">µg/m³</th><th>Recomendación</th></tr>
-            </thead>
-            <tbody id="cuerpo-niveles"></tbody>
-        </table>
+    <section id="detalle-contaminante" class="tarjeta-info detalle-contaminante" aria-labelledby="detalle-nombre" aria-busy="true">
+        <div class="detalle-cabecera">
+            <div class="detalle-identidad">
+                <span id="detalle-formula" class="formula formula-detalle" aria-hidden="true"></span>
+                <div>
+                    <p id="detalle-codigo" class="detalle-codigo"></p>
+                    <h2 id="detalle-nombre">Cargando…</h2>
+                </div>
+            </div>
+            <span id="detalle-origen" class="etiqueta-origen"></span>
+        </div>
+        <div class="detalle-cuerpo">
+            <div class="bloque-descripcion">
+                <h3>Qué es</h3>
+                <p id="detalle-descripcion"></p>
+            </div>
+            <div class="bloques-efectos">
+                <article class="bloque-detalle">
+                    <h3>De dónde sale</h3>
+                    <p id="detalle-fuentes"></p>
+                </article>
+                <article class="bloque-detalle">
+                    <h3>Efectos en la salud</h3>
+                    <p id="detalle-salud"></p>
+                </article>
+                <article class="bloque-detalle">
+                    <h3>Efectos en el medioambiente</h3>
+                    <p id="detalle-medioambiente"></p>
+                </article>
+            </div>
+            <div class="bloque-valores">
+                <h3>Valores de referencia</h3>
+                <div class="valores-referencia">
+                    <article class="valor-referencia valor-oms">
+                        <span>Recomendado por la OMS</span>
+                        <strong id="valor-recomendado"></strong>
+                        <small id="periodo-recomendado"></small>
+                    </article>
+                    <article class="valor-referencia valor-legal">
+                        <span>Máximo legal</span>
+                        <strong id="valor-legal"></strong>
+                        <small id="periodo-legal"></small>
+                    </article>
+                </div>
+            </div>
+        </div>
     </section>
 
     <div class="enlaces-info">
@@ -158,5 +208,6 @@
 <script src="js/roles.js"></script>
 <script src="js/inicio.js"></script>
 <script src="js/informacion.js"></script>
+<script src="js/contaminantes.js"></script>
 </body>
 </html>

@@ -129,17 +129,40 @@
 
 .circulo-ozono { background: var(--morado); color: var(--blanco); font-size: 15px; font-weight: 700; }
 
+.nota-origen {
+    max-width: 700px;
+    margin: 18px 0 0;
+    padding: 12px 16px;
+    border-left: 3px solid var(--morado);
+    border-radius: 0 8px 8px 0;
+    background: var(--morado-claro);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.estado-contaminantes {
+    min-height: 20px;
+    margin: 22px 0 -18px;
+    color: var(--texto-gris);
+    font-size: 13px;
+}
+
+.estado-contaminantes-fallback { color: var(--moderado-texto); }
+
 .tarjetas-contaminantes {
     display: grid;
-    grid-template-columns: repeat(4, 258px);
-    gap: 21px;
-    margin: 40px 0 46px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    max-width: 1106px;
+    margin: 30px 0 24px;
 }
 
 .tarjeta-contaminante {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    min-width: 0;
+    min-height: 120px;
     gap: 6px;
     padding: 12px 12px 18px;
     border: 1.5px solid transparent;
@@ -153,7 +176,8 @@
 }
 
 .tarjeta-contaminante:hover { border-color: #D8CDE8; }
-.tarjeta-contaminante.activa { border-color: var(--morado); }
+.tarjeta-contaminante:focus-visible { outline: 2px solid var(--morado); outline-offset: 2px; }
+.tarjeta-contaminante.activa { border-color: var(--morado); box-shadow: 0 0 0 2px rgba(121, 88, 167, 0.12); }
 .tarjeta-contaminante strong { margin-top: 12px; font-size: 16px; font-weight: 600; }
 
 .formula {
@@ -173,30 +197,28 @@
 .origen { color: var(--texto-gris); font-size: 14px; }
 .origen-sensor { color: var(--morado); font-weight: 600; }
 
-.niveles { max-width: 1106px; padding: 0; overflow: hidden; }
-.niveles h2 { padding: 22px 12px 6px; font-size: 16px; font-weight: 500; }
-.explicacion { margin: 0; padding: 0 12px 16px; color: var(--texto-suave); font-size: 14px; line-height: 1.5; border-bottom: 1px solid var(--borde); }
-
-.tabla-info { width: 100%; border-collapse: collapse; }
-
-.tabla-info th {
-    padding: 12px;
-    color: var(--texto-gris);
-    font-size: 14px;
-    font-weight: 400;
-    text-align: left;
-}
-
-.tabla-info td {
-    padding: 10px 12px;
-    border-top: 1px solid var(--borde);
-    font-size: 15px;
-    vertical-align: middle;
-}
-
-.niveles td:first-child { width: 126px; font-size: 16px; white-space: nowrap; }
-.niveles td.rango { width: 137px; font-size: 16px; white-space: nowrap; }
-.niveles .punto { width: 8px; height: 8px; margin-right: 8px; vertical-align: middle; }
+.detalle-contaminante { max-width: 1106px; padding: 0; overflow: hidden; }
+.detalle-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 22px 24px; border-bottom: 1px solid var(--borde); }
+.detalle-identidad { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.formula-detalle { width: 48px; height: 48px; flex: none; background: var(--morado-claro); color: var(--morado); font-size: 14px; }
+.detalle-codigo { margin: 0 0 2px; color: var(--texto-gris); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; }
+.detalle-contaminante h2 { margin: 0; font-size: 21px; font-weight: 600; }
+.etiqueta-origen { padding: 7px 11px; border-radius: 999px; background: #F1EFF5; color: var(--texto-gris); font-size: 13px; font-weight: 500; text-align: center; }
+.etiqueta-origen.origen-sensor { background: var(--morado-claro); color: var(--morado); }
+.detalle-cuerpo { padding: 22px 24px 24px; }
+.detalle-cuerpo h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+.detalle-cuerpo p { margin: 0; color: var(--texto-suave); font-size: 14px; line-height: 1.55; }
+.bloque-descripcion { padding-bottom: 20px; border-bottom: 1px solid var(--borde); }
+.bloques-efectos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; padding: 20px 0; }
+.bloque-detalle { min-width: 0; }
+.bloque-valores { padding-top: 18px; border-top: 1px solid var(--borde); }
+.valores-referencia { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.valor-referencia { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 14px 16px; border-radius: 10px; background: #F7F6FB; }
+.valor-referencia > span { color: var(--texto-gris); font-size: 13px; }
+.valor-referencia strong { font-size: 18px; font-weight: 600; }
+.valor-referencia small { color: var(--texto-suave); font-size: 12px; }
+.valor-oms { border-left: 3px solid var(--bueno); }
+.valor-legal { border-left: 3px solid var(--malo); }
 
 .enlaces-info {
     display: grid;
@@ -320,20 +342,23 @@
     .intro-contaminantes { margin-top: 0; gap: 18px; }
     .formacion-ozono { display: none; }
 
-    .tarjetas-contaminantes { gap: 12px; margin: 22px 0 18px; }
-    .tarjeta-contaminante { padding: 14px; gap: 6px; }
+    .nota-origen { margin-top: 14px; padding: 10px 12px; font-size: 13px; }
+    .estado-contaminantes { margin: 16px 0 -10px; }
+    .tarjetas-contaminantes { gap: 10px; margin: 20px 0 16px; }
+    .tarjeta-contaminante { min-height: 98px; padding: 12px; gap: 6px; }
     .tarjeta-contaminante .formula { display: none; }
     .tarjeta-contaminante strong { margin-top: 0; font-size: 15px; }
     .origen { font-size: 13px; }
 
-    .niveles h2 { padding: 16px 16px 4px; }
-    .explicacion { padding: 0 16px 14px; }
-    .tabla-info thead { display: none; }
-    .niveles tr { display: grid; grid-template-columns: auto 1fr; padding: 10px 16px; border-top: 1px solid var(--borde); }
-    .niveles td { width: auto !important; padding: 0; border: none; }
-    .niveles td.rango::before { content: "\00a0· "; }
-    .niveles td.rango::after { content: " " attr(data-unidad); }
-    .niveles td:last-child { grid-column: 1 / -1; margin-top: 2px; color: var(--texto-gris); font-size: 14px; }
+    .detalle-cabecera { align-items: flex-start; padding: 16px; }
+    .detalle-identidad { gap: 10px; }
+    .formula-detalle { width: 40px; height: 40px; font-size: 12px; }
+    .detalle-contaminante h2 { font-size: 18px; }
+    .etiqueta-origen { max-width: 135px; padding: 6px 8px; font-size: 11px; }
+    .detalle-cuerpo { padding: 18px 16px; }
+    .bloques-efectos { grid-template-columns: 1fr; gap: 16px; padding: 18px 0; }
+    .valores-referencia { grid-template-columns: 1fr; gap: 10px; }
+    .valor-referencia { padding: 12px; }
 
     .enlaces-info { grid-template-columns: 1fr; gap: 16px; margin-top: 18px; }
     .tarjeta-enlace { padding: 16px; }
