@@ -417,15 +417,15 @@ Respuesta propuesta: `[ { id, municipio, lat, lon, valor, unidad, tipo, fecha } 
 
 Funciones principales de `js/inicio.js`: `nivelContaminante()`, `distanciaKm()`, `medicionMasCercana()`, `buscarMunicipio()`, `textoActualizado()`, `accesoCabecera()`, `cambiarContaminante()` y `buscar()`.
 
-### 9. Contaminantes, Normativa y Consejos (T012)
+### 9. Contaminantes, Normativa y Consejos (T012 · T034)
 
 Páginas públicas `contaminantes.html`, `normativa.html` y `consejos.html`, según los diseños «Homepage Contaminantes», «Normativa», «Consejos» y sus versiones móviles de Figma. Comparten la cabecera de la página principal (`css/inicio.css`), el pie común (`css/pie.css`) y sus estilos están en `css/informacion.css`.
 
-- Contaminantes: explica cómo se forma el ozono y tiene una tarjeta por contaminante. Al pulsar una tarjeta, la tabla «niveles y qué hacer» cambia a ese contaminante, con los mismos límites que el mapa (`LIMITES_NIVEL` de `inicio.js`) y un consejo por nivel. Enlaza con Normativa y Consejos.
+- Contaminantes: muestra ozono, NO2, SO2, CO, PM10 y PM2,5. Al elegir uno se ven qué es, sus fuentes, efectos en la salud y el medioambiente, y los valores recomendados por la OMS y máximos legales con sus periodos de referencia. Se indica que el sensor AERIS solo mide ozono y que los demás datos vienen de estaciones oficiales. `js/contaminantes.js` consulta el endpoint público `GET /contaminantes` (T010) y muestra su copia local si la API falla.
 - Normativa: valores del ozono (100 de la OMS, 120 valor objetivo, 180 umbral de información, 240 umbral de alerta), cómo los usa AERIS y enlaces a los textos oficiales (Directiva 2008/50/CE, RD 102/2011, Ley 34/2007 y guías de la OMS de 2021). Nota sobre la Directiva (UE) 2024/2881.
 - Consejos: qué hacer al moverse, en casa y cuando el ozono está alto, y la franja «Descargar la app».
 
-`js/informacion.js` reutiliza `LIMITES_NIVEL`, `NIVELES` y `pintarCabecera()` de `inicio.js`, que por eso solo arranca el mapa si la página tiene `#mapa`. Funciones: `filasNiveles()`, `pintarNiveles()` e `iniciarCabeceraInfo()`.
+`js/informacion.js` reutiliza `pintarCabecera()` de `inicio.js` para Acceder/Mi cuenta y el menú móvil. `js/contaminantes.js` valida la respuesta de la API, mantiene la copia local alineada con la app y renderiza los datos seleccionados.
 
 ### 9a. Página Previsión (T026 · H025 · H036)
 
@@ -503,7 +503,7 @@ TipoUsuario = { ADMINISTRADOR, TECNICO, USUARIO, SIN_SESION }
 - `cambiarContaminante()` con datos, sin estaciones oficiales, sin mediciones y con error del servidor.
 - `buscar()` con un municipio que tiene mediciones y con uno que no.
 - `LogicaMapaReal` con un servidor simulado: 200, 404, 500 y sin conexión.
-- `filasNiveles()` con el ozono y con el CO (decimales), y `pintarNiveles()` al cambiar de contaminante.
+- `contaminantes.test.js`: carga y validación de los seis datos, respuesta de la API, fallback local y selección/renderizado de los detalles y límites.
 - La cabecera de las tres páginas de información cambia con la sesión y abre el menú.
 - La portada: menú, enlaces de «Ver el mapa» y «Cómo funciona», las cuatro funciones de la app con su imagen y que no cargue el mapa.
 - Todas las páginas públicas enlazan a Inicio, Mapa y Contaminantes.
