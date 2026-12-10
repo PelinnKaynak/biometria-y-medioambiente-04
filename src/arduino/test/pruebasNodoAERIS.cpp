@@ -216,6 +216,14 @@ static void pruebaPublicador() {
   comprobar(Bluefruit.nombre == "AERIS", "se anuncia con el nombre AERIS");
   comprobar(Doble::tiempoEsperado == 6000 && !Bluefruit.Advertising.anunciando, "emite 6 s y para");
 
+  // T018: la bateria conserva el mismo UUID y usa tipo 13.
+  p.publicar(Publicador::BATERIA, 76, 8, 2000);
+  comprobar(Bluefruit.Advertising.ultimoBeacon.major == (13 << 8) + 8, "T018: tipo BLE bateria 13");
+  comprobar(Bluefruit.Advertising.ultimoBeacon.minor == 76, "T018: bateria en porcentaje");
+  comprobar(Medidor::porcentajeBateriaDesdeVoltios(4.2) == 100, "T018: 4,2 V = 100 por ciento");
+  comprobar(Medidor::porcentajeBateriaDesdeVoltios(3.3) == 0, "T018: 3,3 V = 0 por ciento");
+  comprobar(Medidor::porcentajeBateriaDesdeVoltios(0) == -1, "T018: sin conexion no inventa bateria");
+
   p.publicar(Publicador::TEMPERATURA, -35, 8, 3000);
   comprobar(Bluefruit.Advertising.ultimoBeacon.major == (12 << 8) + 8, "major = 12 (temperatura) × 256 + contador");
   comprobar((int16_t) Bluefruit.Advertising.ultimoBeacon.minor == -35, "una temperatura negativa (-3,5 °C) también cabe");

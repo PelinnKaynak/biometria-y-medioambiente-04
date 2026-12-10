@@ -57,10 +57,22 @@ const int PIN_VREF = 5;    // referencia (≈ V+/2)     (AIN3)
 
   // ¿Está conectado Vtemp? El montaje de 4 cables (V+, GND, Vgas, Vref) no
   // lo tiene: el pin queda al aire y daría cualquier temperatura.
-  const bool HAY_VTEMP = false;
+  // T018: debe haber un cable ULPSM-O3 Vtemp -> pin analógico 29.
+  const bool HAY_VTEMP = true;
   // Sin Vtemp, o si da una temperatura imposible (mal conectado o saturado
   // a 3 V), para pasar a µg/m³ se usa esta en su lugar
-  const float TEMPERATURA_POR_DEFECTO = 25.0;    // °C
+  const float TEMPERATURA_POR_DEFECTO = 25.0;
+
+  // T018: SparkFun Pro nRF52840 Mini: NO se debe medir VBAT directamente.
+  // Montar divisor externo: LiPo+ -> R1 100 kohm -> pin 30 -> R2 100 kohm -> GND.
+  // Sin divisor o sin bateria real, poner HAY_BATERIA = false.
+  const bool HAY_BATERIA = true;
+  const int PIN_BATERIA = 30; // P0.30 / AIN6; independiente de Vtemp (29)
+  const float FACTOR_DIVISOR_BATERIA = 2.0f; // R1=R2
+  const float BATERIA_V_MIN = 3.30f; // aproximacion LiPo, no fuel gauge
+  const float BATERIA_V_MAX = 4.20f;
+  const unsigned long INTERVALO_BATERIA_MS = 120000UL;
+  const long TIEMPO_ANUNCIO_BATERIA = 6000;    // °C
 
   // --- Luz de aviso (H033) ---
   // Niveles del ozono (µg/m³), los mismos que la tabla Contaminantes

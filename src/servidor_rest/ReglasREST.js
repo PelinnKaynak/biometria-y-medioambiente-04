@@ -477,6 +477,13 @@ function cargarReglasREST(servidor, logica) {
 
     // ---- Mediciones (T017) · la app las recibe del nodo por Bluetooth ----
 
+    // T018: bateria BLE independiente, aun sin una nueva lectura de ozono.
+    servidor.post('/actualizarBateria', requiereSesion(logica), envolver(async (peticion, respuesta) => {
+        await logica.mediciones.actualizarBateria(peticion.usuario.idUsuario,
+            peticion.body?.numeroSerie, peticion.body?.bateria);
+        respuesta.status(204).end();
+    }));
+
     // POST /guardarMedicion  { numeroSerie, contaminante?, valor, latitud, longitud, fecha }  🔒
     //   numeroSerie: el del UUID de la trama ("AERI" + 12 cifras); contaminante: "O3" si no se dice;
     //   valor en µg/m³ (0..2000); fecha ISO o milisegundos (como mucho 7 días atrás).

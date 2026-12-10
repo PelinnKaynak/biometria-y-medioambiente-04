@@ -151,6 +151,7 @@ CREATE TABLE IF NOT EXISTS Mediciones (
     idUsuario INT NOT NULL,
     idContaminante INT NOT NULL,
     valorMedicion DOUBLE NOT NULL,
+    temperatura DOUBLE NULL, -- T018: grados C reales asociados al ozono
     ubicacion POINT NOT NULL,
     fechaHora TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 

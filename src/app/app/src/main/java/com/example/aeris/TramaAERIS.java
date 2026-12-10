@@ -25,7 +25,8 @@ public final class TramaAERIS {
 
     // Tipos de medición (byte alto de major), los mismos que en Publicador.h
     public static final int OZONO = 11;           // valor en µg/m³
-    public static final int TEMPERATURA = 12;     // valor en décimas de °C
+    public static final int TEMPERATURA = 12;     // valor en decimas de C
+    public static final int BATERIA = 13;         // porcentaje 0..100
 
     public final String numeroSerie;
     public final int tipo;
