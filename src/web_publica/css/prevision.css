@@ -1,0 +1,119 @@
+/* ------------------------------------------------------------
+   prevision.css · página Previsión (T026).
+   Misma pantalla que la de la app (PrevisionActivity, T020),
+   con el estilo de las páginas de información de la web.
+   La cabecera y el pie son los de inicio.css y pie.css.
+   ------------------------------------------------------------ */
+
+.pagina-prevision [hidden] { display: none !important; }
+
+.contenido-prevision { max-width: 1100px; }
+
+.titulo-prevision { margin-bottom: 24px; }
+.titulo-prevision h1 { margin-bottom: 6px; }
+.sobretitulo {
+    margin: 0 0 7px;
+    color: var(--morado);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+}
+
+.estado-prevision {
+    margin: 24px 0;
+    padding: 28px 16px;
+    border-radius: 14px;
+    background: var(--blanco);
+    border: 1px solid var(--borde);
+    color: var(--texto-suave);
+    text-align: center;
+}
+.estado-error p { margin: 0 0 16px; color: var(--malo-texto); font-weight: 500; }
+
+/* Aviso de datos simulados y de previsión no actualizada: el ámbar de la app */
+.aviso-prevision {
+    margin-bottom: 14px;
+    padding: 14px 16px;
+    border: 1px solid #F1DCA6;
+    border-radius: 12px;
+    background: #FFF6E0;
+    color: #8A5A00;
+}
+.aviso-prevision strong { font-size: 14px; }
+.aviso-prevision p { margin: 2px 0 0; font-size: 13px; line-height: 1.4; }
+
+.resumen-prevision {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 18px;
+}
+.tarjeta-resumen h2 { color: var(--texto-suave); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; }
+.cifra-prevision { display: block; margin: 10px 0 4px; font-size: 28px; line-height: 1.15; }
+.detalle-prevision { margin: 4px 0 0; color: var(--texto-suave); font-size: 14px; line-height: 1.4; }
+.nivel-prevision { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font-size: 14px; font-weight: 600; }
+
+/* Recomendación de limitar el tiempo al aire libre (todas las horas Malo o Muy malo) */
+.aviso-limitar {
+    margin-bottom: 18px;
+    padding: 16px 20px;
+    border: 1px solid var(--malo);
+    border-radius: 14px;
+    background: #FBECEE;
+}
+.aviso-limitar strong { color: var(--malo-texto); font-size: 15px; }
+.aviso-limitar p { margin: 4px 0 0; font-size: 14px; line-height: 1.45; }
+
+.bloque-prevision { margin-bottom: 18px; }
+.bloque-prevision > p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; }
+.bloque-prevision > .detalle-prevision { margin-bottom: 4px; }
+
+/* Gráfica de barras: una por hora */
+.grafica-prevision { display: block; width: 100%; height: auto; margin-top: 12px; overflow: visible; }
+.grafica-prevision .barra-bueno { fill: var(--bueno); }
+.grafica-prevision .barra-moderado { fill: var(--moderado); }
+.grafica-prevision .barra-malo { fill: var(--malo); }
+.grafica-prevision .barra-muy-malo { fill: var(--muy-malo); }
+.grafica-prevision .franja-mejor { fill: var(--morado-claro); }
+.grafica-prevision .limite-grafica { stroke: #C9CCDC; stroke-dasharray: 4 4; stroke-width: 1; }
+.grafica-prevision .texto-eje { fill: var(--texto-gris); font-size: 11px; }
+.grafica-prevision .texto-dia { fill: var(--texto); font-size: 12px; font-weight: 600; }
+
+.leyenda-prevision {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+    color: var(--texto-suave);
+}
+.leyenda-prevision li { display: flex; align-items: center; gap: 6px; }
+
+/* Hora a hora */
+.dia-prevision { margin-top: 18px; }
+.dia-prevision h3 { margin: 0 0 6px; font-size: 15px; }
+.dia-prevision table { width: 100%; border-collapse: collapse; text-align: left; }
+.dia-prevision th, .dia-prevision td { padding: 10px 10px; border-bottom: 1px solid var(--borde); font-size: 14px; }
+.dia-prevision th { color: var(--texto-suave); font-size: 12px; font-weight: 600; }
+.dia-prevision tbody tr:last-child td { border-bottom: 0; }
+.dia-prevision td .punto { margin-right: 8px; }
+.celda-hora { width: 80px; font-weight: 600; }
+.fila-pico td { background: var(--morado-claro); }
+
+.pie-prevision { margin: 6px 0 0; color: var(--texto-suave); font-size: 12px; line-height: 1.5; }
+
+@media (max-width: 800px) {
+    .resumen-prevision { grid-template-columns: 1fr; gap: 12px; }
+    .cifra-prevision { font-size: 24px; }
+    .contenido-prevision { padding-left: 16px; padding-right: 16px; }
+
+    /* Cada hora pasa a ser una tarjeta: hora y ozono arriba, clima debajo */
+    .dia-prevision thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .dia-prevision tr { display: grid; grid-template-columns: 56px 1fr; padding: 8px 0; border-bottom: 1px solid var(--borde); }
+    .dia-prevision tbody tr:last-child { border-bottom: 0; }
+    .dia-prevision td { padding: 2px 4px; border-bottom: 0; }
+    .dia-prevision td:last-child { grid-column: 2; color: var(--texto-suave); font-size: 13px; }
+    .celda-hora { width: auto; }
+}

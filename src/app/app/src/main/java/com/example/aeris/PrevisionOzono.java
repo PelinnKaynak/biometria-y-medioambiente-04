@@ -35,15 +35,39 @@ public class PrevisionOzono {
     static final int HORAS_FRANJA = 2;
 
     // --------------------------------------------------------------------
-    // Hora = ( fecha: LocalDateTime, ozono: R )        // µg/m³
+    // Clima = ( temperatura: R, humedad: R | NaN, viento: R | NaN, cielo: EstadoCielo | null )
+    // temperatura en °C, humedad en %, viento en km/h. T020
+    // --------------------------------------------------------------------
+    public static final class Clima {
+        public final double temperatura;
+        public final double humedad;
+        public final double viento;
+        public final EstadoCielo cielo;
+
+        Clima(double temperatura, double humedad, double viento, EstadoCielo cielo) {
+            this.temperatura = temperatura;
+            this.humedad = humedad;
+            this.viento = viento;
+            this.cielo = cielo;
+        }
+    }
+
+    // --------------------------------------------------------------------
+    // Hora = ( fecha: LocalDateTime, ozono: R, clima: Clima | null )   // µg/m³
     // --------------------------------------------------------------------
     public static final class Hora {
         public final LocalDateTime fecha;
         public final double ozono;
+        public final Clima clima;       // null si el servidor no lo manda
 
         Hora(LocalDateTime fecha, double ozono) {
+            this(fecha, ozono, null);
+        }
+
+        Hora(LocalDateTime fecha, double ozono, Clima clima) {
             this.fecha = fecha;
             this.ozono = ozono;
+            this.clima = clima;
         }
 
         // -------------------------------------------------------------------
@@ -82,11 +106,18 @@ public class PrevisionOzono {
     public final String ultimaObservacion;
     public final List<Hora> horas;
     public final Hora pico;
+    public final String explicacion;    // por qué sube el ozono en el pico ("" si el servidor no la manda). T011
+    public final boolean desactualizada;// true si es la última calculada y no la de ahora. T011
+    public final String calculadaEn;    // cuándo se calculó, ISO 8601 en UTC ("" si no se sabe). T011
     public final String json;           // respuesta original del servidor
     public final long recibidaMs;       // cuándo la recibió el teléfono (System.currentTimeMillis)
 
     PrevisionOzono(String zona, boolean simulados, String advertencia, String modelo,
-                   String ultimaObservacion, List<Hora> horas, String json, long recibidaMs) {
+                   String ultimaObservacion, List<Hora> horas, String json, long recibidaMs,
+                   String explicacion, boolean desactualizada, String calculadaEn) {
+        this.explicacion = explicacion;
+        this.desactualizada = desactualizada;
+        this.calculadaEn = calculadaEn;
         this.json = json;
         this.recibidaMs = recibidaMs;
         this.zona = zona;
@@ -138,7 +169,7 @@ public class PrevisionOzono {
                 if (fecha == null || Double.isNaN(valor) || Double.isInfinite(valor)) {
                     continue;
                 }
-                horas.add(new Hora(fecha, valor));
+                horas.add(new Hora(fecha, valor, leerClima(item.optJSONObject("clima"))));
             }
             if (horas.isEmpty()) {
                 return null;
@@ -149,10 +180,86 @@ public class PrevisionOzono {
                     texto(json, "advertencia"),
                     texto(json, "modelo"),
                     texto(json, "ultima_observacion_utilizada"),
-                    horas, cuerpo, recibidaMs);
+                    horas, cuerpo, recibidaMs,
+                    texto(json, "explicacion"),
+                    !json.isNull("desactualizada") && json.optBoolean("desactualizada", false),
+                    texto(json, "calculada_en"));
         } catch (JSONException noEsJSON) {
             return null;
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // json: JSONObject | null --> leerClima() --x                       (privado)
+    // Clima | null <--
+    // What it does: the weather of one hour, {"temperatura", "humedad",
+    //               "viento", "codigo"}. null without a valid temperature;
+    //               the other data are optional. T020
+    // -----------------------------------------------------------------------
+    private static Clima leerClima(JSONObject json) {
+        if (json == null) {
+            return null;
+        }
+        double temperatura = numero(json, "temperatura");
+        if (Double.isNaN(temperatura)) {
+            return null;
+        }
+        double codigo = numero(json, "codigo");
+        return new Clima(temperatura, numero(json, "humedad"), numero(json, "viento"),
+                Double.isNaN(codigo) ? null : EstadoCielo.desdeCodigo((int) codigo));
+    }
+
+    private static double numero(JSONObject json, String clave) {
+        Object valor = json.opt(clave);
+        if (!(valor instanceof Number)) {
+            return Double.NaN;
+        }
+        double numero = ((Number) valor).doubleValue();
+        return Double.isInfinite(numero) ? Double.NaN : numero;
+    }
+
+    // -----------------------------------------------------------------------
+    // --> calculadaEnLocal() --x
+    // LocalDateTime | null <--
+    // What it does: cuándo se calculó la previsión, en la hora del teléfono;
+    //               null si el servidor no lo dice o no es una fecha válida. T011
+    // -----------------------------------------------------------------------
+    public LocalDateTime calculadaEnLocal() {
+        try {
+            return LocalDateTime.ofInstant(java.time.Instant.parse(calculadaEn), java.time.ZoneId.systemDefault());
+        } catch (java.time.format.DateTimeParseException sinFecha) {
+            return null;
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // --> hayClima() --x
+    // B <--
+    // What it does: true if at least one hour has its weather. T020
+    // -----------------------------------------------------------------------
+    public boolean hayClima() {
+        for (Hora hora : horas) {
+            if (hora.clima != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // -----------------------------------------------------------------------
+    // --> convieneLimitarAireLibre() --x
+    // B <--
+    // What it does: true if every forecast hour is Malo or Muy malo, so there
+    //               is no good moment to go out. T020 (H025)
+    // -----------------------------------------------------------------------
+    public boolean convieneLimitarAireLibre() {
+        for (Hora hora : horas) {
+            NivelOzono nivel = hora.nivel();
+            if (nivel != NivelOzono.MALO && nivel != NivelOzono.MUY_MALO) {
+                return false;
+            }
+        }
+        return !horas.isEmpty();
     }
 
     // -----------------------------------------------------------------------

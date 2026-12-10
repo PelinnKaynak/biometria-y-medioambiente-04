@@ -29,6 +29,8 @@ public final class PermisosMedicion {
     static final String UBICACION_APROXIMADA = "android.permission.ACCESS_COARSE_LOCATION";
     static final String BUSCAR_BLUETOOTH = "android.permission.BLUETOOTH_SCAN";       // Android 12 (31)
     static final String NOTIFICACIONES = "android.permission.POST_NOTIFICATIONS";     // Android 13 (33)
+    // «Permitir todo el tiempo»: para volver a medir tras reiniciar sin abrir la app (T021)
+    static final String UBICACION_SIEMPRE = "android.permission.ACCESS_BACKGROUND_LOCATION";
 
     private PermisosMedicion() {
     }
@@ -55,6 +57,15 @@ public final class PermisosMedicion {
             lista.add(NOTIFICACIONES);
         }
         return lista.toArray(new String[0]);
+    }
+
+    // -----------------------------------------------------------------------
+    // contexto: Context --> ubicacionSiempre() --x
+    // B <--
+    // What it does: true if the user allows the location all the time. T021
+    // -----------------------------------------------------------------------
+    static boolean ubicacionSiempre(Context contexto) {
+        return ContextCompat.checkSelfPermission(contexto, UBICACION_SIEMPRE) == PackageManager.PERMISSION_GRANTED;
     }
 
     // -----------------------------------------------------------------------

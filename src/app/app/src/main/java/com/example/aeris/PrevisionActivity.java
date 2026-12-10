@@ -2,11 +2,13 @@
 // Fichero:     PrevisionActivity.java
 // Descripción: Pantalla «Previsión de ozono»: la previsión de las próximas 48
 //              horas con pico, mejor momento para salir, gráfica hora a hora,
-//              leyenda de niveles y el aviso de datos simulados. Se abre desde
+//              lista hora a hora con el ozono y el clima, leyenda de niveles,
+//              la recomendación de limitar el aire libre si todo es Malo o peor
+//              y el aviso de datos simulados. Se abre desde
 //              la tarjeta de Inicio. Usa la última previsión recibida si tiene
 //              menos de 30 minutos y, si no, la pide al servidor (compartiendo
 //              la petición que ya esté en marcha). Diseño en doc/app_design.md.
-//              Tarea T032.
+//              Tareas T032 y T020.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       19/11/2026
 // Copyright:   (c) 2026 Equipo 04 - Proyecto Biometría y Medio Ambiente, EPSG-UPV
@@ -27,6 +29,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -206,9 +209,14 @@ public class PrevisionActivity extends AppCompatActivity {
         subtitulo.setText(getString(R.string.prevision_subtitulo, zona));
 
         mostrarAviso(nueva);
+        mostrarDesactualizada(nueva);
         mostrarPico(nueva);
         PrevisionOzono.Franja mejor = nueva.mejorMomento();
         mostrarMejorMomento(nueva, mejor);
+        findViewById(R.id.tarjetaLimitar).setVisibility(
+                nueva.convieneLimitarAireLibre() ? View.VISIBLE : View.GONE);
+        mostrarExplicacion(nueva);
+        rellenarHoras(nueva);
 
         grafica.poner(nueva, mejor);
         seleccionGrafica.setText(R.string.prevision_grafica_ayuda);
@@ -224,6 +232,9 @@ public class PrevisionActivity extends AppCompatActivity {
             pie += "\n" + getString(R.string.prevision_pie_observacion,
                     observacion.format(DateTimeFormatter.ofPattern("d/M HH:mm", Locale.getDefault())));
         }
+        if (nueva.hayClima()) {
+            pie += "\n" + getString(R.string.prevision_pie_clima);
+        }
         ((TextView) findViewById(R.id.pieModelo)).setText(pie);
     }
 
@@ -237,6 +248,23 @@ public class PrevisionActivity extends AppCompatActivity {
             texto += " " + getString(R.string.prevision_aviso_no_real);
         }
         ((TextView) findViewById(R.id.textoAviso)).setText(texto);
+    }
+
+    // T011: si el servidor no ha podido recalcular y manda la última previsión, se avisa (y cuándo se calculó)
+    private void mostrarDesactualizada(PrevisionOzono p) {
+        View aviso = findViewById(R.id.avisoDesactualizada);
+        aviso.setVisibility(p.desactualizada ? View.VISIBLE : View.GONE);
+        LocalDateTime cuando = p.calculadaEnLocal();
+        ((TextView) findViewById(R.id.textoDesactualizada)).setText(cuando == null
+                ? getString(R.string.prevision_desactualizada_texto)
+                : getString(R.string.prevision_desactualizada_texto_fecha,
+                        cuando.format(DateTimeFormatter.ofPattern("d/M HH:mm", Locale.getDefault()))));
+    }
+
+    // T011: la explicación del pico, solo si el servidor la manda (necesita el clima)
+    private void mostrarExplicacion(PrevisionOzono p) {
+        findViewById(R.id.tarjetaExplicacion).setVisibility(p.explicacion.isEmpty() ? View.GONE : View.VISIBLE);
+        ((TextView) findViewById(R.id.textoExplicacion)).setText(p.explicacion);
     }
 
     private void mostrarPico(PrevisionOzono p) {
@@ -275,6 +303,84 @@ public class PrevisionActivity extends AppCompatActivity {
         seleccionGrafica.setText(getString(R.string.prevision_grafica_seleccion,
                 capitalizar(nombreDia(this, prevision.diasDesdeHoy(h.fecha))), hora(h.fecha),
                 (int) Math.round(h.ozono), nivel));
+    }
+
+    // -----------------------------------------------------------------------
+    // p: PrevisionOzono --> rellenarHoras() -->
+    // What it does: one row per forecast hour (hour, ozone with the color and
+    //               name of its level, and its weather), with a title before
+    //               the first hour of each day. T020 (H025, H036)
+    // -----------------------------------------------------------------------
+    private void rellenarHoras(PrevisionOzono p) {
+        LinearLayout lista = findViewById(R.id.listaHoras);
+        lista.removeAllViews();
+        findViewById(R.id.avisoSinClima).setVisibility(p.hayClima() ? View.GONE : View.VISIBLE);
+        LayoutInflater inflador = LayoutInflater.from(this);
+        LocalDate diaAnterior = null;
+        for (PrevisionOzono.Hora h : p.horas) {
+            if (!h.fecha.toLocalDate().equals(diaAnterior)) {
+                diaAnterior = h.fecha.toLocalDate();
+                TextView titulo = (TextView) inflador.inflate(R.layout.item_dia_prevision, lista, false);
+                titulo.setText(capitalizar(nombreDia(this, p.diasDesdeHoy(h.fecha))));
+                lista.addView(titulo);
+            }
+            lista.addView(crearFilaHora(inflador, lista, h));
+        }
+    }
+
+    private View crearFilaHora(LayoutInflater inflador, ViewGroup lista, PrevisionOzono.Hora h) {
+        View fila = inflador.inflate(R.layout.item_hora_prevision, lista, false);
+        int[] nivel = InformacionActivity.NIVELES_OZONO[h.nivel().ordinal()];
+        String ozono = getString(R.string.prevision_hora_ozono, (int) Math.round(h.ozono), getString(nivel[0]));
+        String clima = textoClima(h.clima);
+        ((TextView) fila.findViewById(R.id.horaFila)).setText(hora(h.fecha));
+        ((TextView) fila.findViewById(R.id.ozonoFila)).setText(ozono);
+        ((TextView) fila.findViewById(R.id.climaFila)).setText(clima);
+        fila.findViewById(R.id.puntoFila).setBackgroundTintList(
+                ColorStateList.valueOf(ContextCompat.getColor(this, nivel[3])));
+        // el lector de pantalla lee la fila de una vez
+        fila.setContentDescription(hora(h.fecha) + ", " + ozono + ", " + clima);
+        return fila;
+    }
+
+    // «18 °C · Nublado · viento 12 km/h», con lo que venga
+    private String textoClima(PrevisionOzono.Clima clima) {
+        if (clima == null) {
+            return getString(R.string.prevision_clima_sin_datos);
+        }
+        StringBuilder texto = new StringBuilder(
+                getString(R.string.prevision_clima_temperatura, (int) Math.round(clima.temperatura)));
+        if (clima.cielo != null) {
+            texto.append(" · ").append(getString(nombreCielo(clima.cielo)));
+        }
+        if (!Double.isNaN(clima.viento)) {
+            texto.append(" · ").append(getString(R.string.prevision_clima_viento, (int) Math.round(clima.viento)));
+        }
+        if (!Double.isNaN(clima.humedad)) {
+            texto.append(" · ").append(getString(R.string.prevision_clima_humedad, (int) Math.round(clima.humedad)));
+        }
+        return texto.toString();
+    }
+
+    private static int nombreCielo(EstadoCielo cielo) {
+        switch (cielo) {
+            case DESPEJADO:
+                return R.string.cielo_despejado;
+            case POCO_NUBOSO:
+                return R.string.cielo_poco_nuboso;
+            case NUBLADO:
+                return R.string.cielo_nublado;
+            case NIEBLA:
+                return R.string.cielo_niebla;
+            case LLOVIZNA:
+                return R.string.cielo_llovizna;
+            case LLUVIA:
+                return R.string.cielo_lluvia;
+            case NIEVE:
+                return R.string.cielo_nieve;
+            default:
+                return R.string.cielo_tormenta;
+        }
     }
 
     // Una fila por nivel, las mismas de «Los niveles de AERIS» en Información

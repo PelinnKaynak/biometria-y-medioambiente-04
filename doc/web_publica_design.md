@@ -427,6 +427,16 @@ Páginas públicas `contaminantes.html`, `normativa.html` y `consejos.html`, seg
 
 `js/informacion.js` reutiliza `LIMITES_NIVEL`, `NIVELES` y `pintarCabecera()` de `inicio.js`, que por eso solo arranca el mapa si la página tiene `#mapa`. Funciones: `filasNiveles()`, `pintarNiveles()` e `iniciarCabeceraInfo()`.
 
+### 9a. Página Previsión (T026 · H025 · H036)
+
+Página pública `prevision.html` (sin sesión) con la misma pantalla que la de la app (`PrevisionActivity`, T020): mismos textos, niveles, mejor momento y recomendación. Usa el estilo de las páginas de información (cabecera y pie de `inicio.css` y `pie.css`, tarjetas de `informacion.css`) y `css/prevision.css`. No hay diseño en Figma: se ha basado en la app y en el resto de la web. Enlace «Previsión» en el menú de todas las páginas (después de Mapa).
+
+- **Lógica:** `LogicaPrevisionFake` y `LogicaPrevisionReal` (`crearLogicaPrevision()` en `configuracion.js`), con `obtenerPrevision() --> { correcto, prevision, tipo, error }`; `tipo` = `""`, `sin_datos`, `zona`, `no_disponible` o `conexion`. La real llama a **`GET /api/prevision/ozono?zona=Gandia`** (el mismo endpoint que la app; no se ha creado ninguno).
+- **Controlador (`prevision.js`):** funciones sin DOM (`leerPrevision`, `mejorMomento` —2 horas seguidas entre las 07:00 y las 22:00—, `convieneLimitarAireLibre` —todas las horas Malo o Muy malo—, `nombreDia`, `textoClima`, `nombreCielo`…) y de pantalla (`pintarPrevision`, `cargarPrevision`). El nivel de cada hora se calcula siempre con `nivelContaminante("O3", valor)` de `inicio.js`; el `nivel` del servidor se ignora.
+- **Contenido:** aviso de datos simulados (siempre mientras el servidor los marque), aviso de «Previsión no actualizada» (`desactualizada`, T011), pico, mejor momento, recomendación de limitar el aire libre, «¿Por qué sube el ozono?» (`explicacion`), gráfica de 48 barras por nivel con los límites 100/180/240 y el mejor momento marcado, leyenda y «Hora a hora» por días con ozono, nivel y clima. Sin previsión: mensaje y botón Reintentar.
+- **Móvil:** las tarjetas se apilan y cada hora pasa a ser una fila con la hora y el ozono arriba y el clima debajo.
+- **Pruebas:** `test/prevision.test.js` y `test/logica_prevision_real.test.js`.
+
 ### 10. Pie común y contraste del texto
 
 - Todas las páginas públicas con cabecera (portada, mapa, Contaminantes, Normativa, Consejos y Mi cuenta) tienen el mismo pie oscuro: logo, frase, tres columnas de enlaces y «© 2026 SenseTech · AERIS». Sus estilos están en `css/pie.css` y cada página lo carga después de su hoja propia.

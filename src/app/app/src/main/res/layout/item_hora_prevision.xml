@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Una hora de «Previsión de ozono»: hora, punto del color del nivel, ozono y,
+     debajo, el clima. T020 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/linea_superior_fila"
+    android:focusable="true"
+    android:orientation="horizontal"
+    android:paddingTop="9dp"
+    android:paddingBottom="9dp">
+
+    <TextView
+        android:id="@+id/horaFila"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minWidth="48dp"
+        android:textColor="@color/texto_principal"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        tools:text="15:00" />
+
+    <View
+        android:id="@+id/puntoFila"
+        android:layout_width="9dp"
+        android:layout_height="9dp"
+        android:layout_marginStart="6dp"
+        android:layout_marginTop="5dp"
+        android:background="@drawable/fondo_punto_nivel" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/ozonoFila"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/texto_principal"
+            android:textSize="14sp"
+            tools:text="87 µg/m³ · Bueno" />
+
+        <TextView
+            android:id="@+id/climaFila"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="@color/texto_secundario"
+            android:textSize="12sp"
+            tools:text="18 °C · Nublado · viento 12 km/h · humedad 70 %" />
+    </LinearLayout>
+</LinearLayout>

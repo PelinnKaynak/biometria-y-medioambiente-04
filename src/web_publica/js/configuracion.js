@@ -59,6 +59,15 @@ function crearLogicaLugares() {
   return USAR_LOGICA_FAKE ? new LogicaLugaresFake() : new LogicaLugaresReal(URL_SERVIDOR);
 }
 
+// --------------------------------------------------------
+// crearLogicaPrevision() --> LogicaPrevisionFake | LogicaPrevisionReal
+//
+// Lógica de la página Previsión (T026).
+// --------------------------------------------------------
+function crearLogicaPrevision() {
+  return USAR_LOGICA_FAKE ? new LogicaPrevisionFake() : new LogicaPrevisionReal(URL_SERVIDOR);
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     USAR_LOGICA_FAKE,
@@ -67,6 +76,7 @@ if (typeof module !== "undefined") {
     crearLogicaCuenta,
     crearLogicaMapa,
     crearLogicaAyuda,
-    crearLogicaLugares
+    crearLogicaLugares,
+    crearLogicaPrevision
   };
 }

@@ -193,7 +193,7 @@ describe("vista inicial del mapa", () => {
 describe("menú de la página del mapa", () => {
     test("tiene los enlaces a Ayuda y a Planes de la portada", () => {
         const enlaces = [...document.querySelectorAll("#menu-inicio a")].map((a) => a.textContent.trim());
-        expect(enlaces).toEqual(["Inicio", "Mapa", "Contaminantes", "Ayuda", "Planes"]);
+        expect(enlaces).toEqual(["Inicio", "Mapa", "Previsión", "Contaminantes", "Ayuda", "Planes"]);
         expect(document.querySelector('#menu-inicio a[href="index.html#planes"]')).not.toBeNull();
     });
 });

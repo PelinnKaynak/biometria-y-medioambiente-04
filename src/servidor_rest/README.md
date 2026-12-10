@@ -25,7 +25,16 @@ Sin MySQL ni Python se pueden ejecutar los tests de la previsión de ozono (T032
 
 ## Previsión de ozono (T032)
 
-`GET /api/prevision/ozono?zona=Gandia` usa un proceso Python (`src/prevision/worker_prediccion.py`) que **se lanza en la primera petición**, no al arrancar el servidor (la primera tarda unos 5 s). Si Python o el modelo fallan, el resto de la API sigue funcionando y solo la previsión responde 503. El resultado se guarda 5 minutos. Para desactivarla, `PREVISION_ACTIVA=0` en `.env`; para usar otro Python, `PYTHON`. Detalles en `doc/servidor_rest_design.md`.
+`GET /api/prevision/ozono?zona=Gandia` usa un proceso Python (`src/prevision/worker_prediccion.py`) que **se lanza en la primera petición**, no al arrancar el servidor (la primera tarda unos 5 s). Si Python o el modelo fallan, el resto de la API sigue funcionando y solo la previsión responde 503. El resultado se guarda 5 minutos. Cada hora lleva además el clima previsto de Open-Meteo (T020; `PREVISION_CLIMA=0` lo quita). Para desactivarla, `PREVISION_ACTIVA=0` en `.env`; para usar otro Python, `PYTHON`. Detalles en `doc/servidor_rest_design.md`.
+
+**Sin Python (servidor de la UPV, T011).** Con `PREVISION_PYTHON=0` y `PREVISION_TOKEN=<clave>` en `.env`, el servidor no lanza Python: sirve la última previsión guardada. Esa previsión la calcula en otro equipo `src/prevision/generar_prevision.py`, que la envía por `POST /api/prevision/ozono`:
+
+```
+set PREVISION_TOKEN=<clave>
+python generar_prevision.py --enviar https://<servidor>/api/prevision/ozono --cada-hora
+```
+
+Con Python, si el cálculo falla, también se devuelve la última guardada (`desactualizada: true`). Tests sin MySQL ni Python: `npx mocha --exit test/test_prevision_almacen.js test/test_clima_prevision.js`.
 
 ## Enviar de verdad el correo de recuperar contraseña
 

@@ -86,9 +86,17 @@ public class LogicaFakeAvisos {
     //               the newest ones, sesionCaducada() or error().
     // -----------------------------------------------------------------------
     public void obtenerAvisos(String token, RespuestaAvisos respuesta) {
-        obtenerAvisos((desdeId, callback) -> new PeticionarioREST().hacerPeticionREST("GET",
-                LogicaFakeRegistro.URL_SERVIDOR + "/avisos?desdeId=" + desdeId, null, token, callback),
-                respuesta);
+        obtenerAvisos(token, 0, respuesta);
+    }
+
+    // -----------------------------------------------------------------------
+    // token: Text, desdeId: Z, respuesta: RespuestaAvisos --> obtenerAvisos() -->
+    // What it does: the same, but only the avisos after «desdeId» (T021).
+    // -----------------------------------------------------------------------
+    public void obtenerAvisos(String token, long desdeId, RespuestaAvisos respuesta) {
+        obtenerAvisos((desde, callback) -> new PeticionarioREST().hacerPeticionREST("GET",
+                LogicaFakeRegistro.URL_SERVIDOR + "/avisos?desdeId=" + desde, null, token, callback),
+                desdeId, respuesta);
     }
 
     public void marcarAvisosLeidos(String token, List<Long> ids, RespuestaMarcarAvisos respuesta) {
@@ -139,7 +147,11 @@ public class LogicaFakeAvisos {
     // servidor: Servidor, respuesta: RespuestaAvisos --> obtenerAvisos() -->
     // -----------------------------------------------------------------------
     static void obtenerAvisos(Servidor servidor, RespuestaAvisos respuesta) {
-        pedirPagina(servidor, 0, 0, new ArrayList<>(), respuesta);
+        obtenerAvisos(servidor, 0, respuesta);
+    }
+
+    static void obtenerAvisos(Servidor servidor, long desdeId, RespuestaAvisos respuesta) {
+        pedirPagina(servidor, desdeId, 0, new ArrayList<>(), respuesta);
     }
 
     private static void pedirPagina(Servidor servidor, long desdeId, int pedidas,
