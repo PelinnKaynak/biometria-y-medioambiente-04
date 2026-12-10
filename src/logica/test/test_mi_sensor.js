@@ -12,6 +12,7 @@ const { CONFIG_BD_PRUEBAS, crearBDPruebas, vaciarTablas } = require('./bdPruebas
 describe('Logica (Mi sensor)', function () {
 
     let logica, usuario, idSensor;
+    const correos = [];
 
     async function anadirSensor(numeroSerie, idUsuario) {
         const [resultado] = await logica.conexion.execute(
@@ -22,13 +23,15 @@ describe('Logica (Mi sensor)', function () {
 
     before(async function () {
         await crearBDPruebas();
-        logica = await Logica.crear(CONFIG_BD_PRUEBAS, async () => { },
+        logica = await Logica.crear(CONFIG_BD_PRUEBAS,
+            async (destinatario, asunto, texto, extra) => { correos.push({ destinatario, asunto, texto, extra }); },
             'http://localhost:8080/restablecer.html', 'clave-de-pruebas');
     });
 
     beforeEach(async function () {
+        correos.length = 0;
         await vaciarTablas(logica.conexion);
-        usuario = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!');
+        usuario = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!', true, true);
         idSensor = await anadirSensor('092021010920', usuario.idUsuario);
     });
 
@@ -88,6 +91,78 @@ describe('Logica (Mi sensor)', function () {
             'SELECT esPortador FROM Usuarios WHERE idUsuario = ?', [usuario.idUsuario]);
         assert.strictEqual(Boolean(actualizado.esPortador), true);
         assert.strictEqual((await logica.comprobarSesion(usuario.token)).rol, 'portador');
+    });
+
+    // ---- T017: aviso al comprador y sensor de nuevo sin asignar ----
+
+    it('desvincularMiSensor() deja el sensor sin asignar, con su comprador, y le avisa por correo (T017)', async function () {
+        correos.length = 0;
+        await logica.desvincularMiSensor(usuario.idUsuario);
+
+        const [[sensor]] = await logica.conexion.execute(
+            'SELECT idUsuario, correoCompra FROM Sensores WHERE idSensor = ?', [idSensor]);
+        assert.strictEqual(sensor.idUsuario, null);
+        assert.strictEqual(sensor.correoCompra, 'laura@aeris.es');
+
+        const aviso = correos.filter((c) => c.asunto.includes('desvinculado'));
+        assert.strictEqual(aviso.length, 1);
+        assert.strictEqual(aviso[0].destinatario, 'laura@aeris.es');
+        assert.ok(aviso[0].asunto.includes('Laura Martínez'));
+        assert.ok(aviso[0].asunto.includes('092021010920'));
+        assert.ok(aviso[0].texto.includes('sin asignar'));
+        assert.ok(aviso[0].extra.html.includes('092021010920'));
+        assert.strictEqual(aviso[0].extra.adjuntos.length, 2);
+    });
+
+    it('desvincularMiSensor() avisa al comprador aunque no sea quien lo tenía vinculado (T017)', async function () {
+        await logica.conexion.execute("UPDATE Sensores SET correoCompra = 'regalo@aeris.es' WHERE idSensor = ?", [idSensor]);
+        correos.length = 0;
+        await logica.desvincularMiSensor(usuario.idUsuario);
+        assert.deepStrictEqual(correos.map((c) => c.destinatario), ['regalo@aeris.es']);
+        assert.ok(correos[0].texto.includes('laura@aeris.es'));
+    });
+
+    it('si falla el correo, la desvinculación se hace igualmente (T017)', async function () {
+        const original = logica.enviarCorreo;
+        logica.enviarCorreo = async () => { throw new Error('sin red'); };
+        const consola = console.error;
+        console.error = () => {};
+        try {
+            const r = await logica.desvincularMiSensor(usuario.idUsuario);
+            assert.strictEqual(r.numeroSerie, '092021010920');
+        } finally {
+            logica.enviarCorreo = original;
+            console.error = consola;
+        }
+        await assert.rejects(logica.obtenerMiSensor(usuario.idUsuario), { codigo: 'SIN_SENSOR' });
+    });
+
+    it('si no hay sensor, no se manda ningún correo (T017)', async function () {
+        await logica.desvincularMiSensor(usuario.idUsuario);
+        correos.length = 0;
+        await assert.rejects(logica.desvincularMiSensor(usuario.idUsuario), { codigo: 'SIN_SENSOR' });
+        assert.strictEqual(correos.length, 0);
+    });
+
+    it('desvincularSensor() del administrador también avisa al comprador, con otro texto (T017)', async function () {
+        correos.length = 0;
+        await logica.desvincularSensor('092021010920');
+        const aviso = correos.filter((c) => c.asunto.includes('desvinculado'));
+        assert.strictEqual(aviso.length, 1);
+        assert.strictEqual(aviso[0].destinatario, 'laura@aeris.es');
+        assert.ok(aviso[0].asunto.includes('Un administrador'));
+        assert.ok(aviso[0].texto.includes('Un administrador de AERIS'));
+        correos.length = 0;
+        await assert.rejects(logica.desvincularSensor('092021010920'), { codigo: 'SIN_SENSOR' });
+        assert.strictEqual(correos.length, 0);
+    });
+
+    it('el correo escapa el nombre del usuario (T017)', async function () {
+        const { crearCorreoDesvinculacion } = require('../CorreoDesvinculacion');
+        const c = crearCorreoDesvinculacion({ nombreUsuario: '<b>X</b>', correoUsuario: 'a@b.es',
+            numeroSerie: '092021010920', fecha: new Date('2026-12-06T10:00:00Z') });
+        assert.ok(!c.html.includes('<b>X</b>'));
+        assert.ok(c.html.includes('&lt;b&gt;X&lt;/b&gt;'));
     });
 
     // ---- El administrador desvincula un sensor desde el panel de Nodos ----

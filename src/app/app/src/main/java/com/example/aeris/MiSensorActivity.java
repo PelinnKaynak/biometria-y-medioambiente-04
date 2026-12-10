@@ -147,11 +147,7 @@ public class MiSensorActivity extends AppCompatActivity {
         contenidoSinSensor.setVisibility(View.GONE);
 
         valorNumeroSerie.setText(sensor.numeroSerie);
-        if (sensor.bateria == null) {
-            valorBateria.setText(R.string.mi_sensor_bateria_no_disponible);
-        } else {
-            valorBateria.setText(getString(R.string.mi_sensor_bateria_formato, sensor.bateria));
-        }
+        valorBateria.setText(sensor.textoBateria());
         if (sensor.ultimaConexionMs == null) {
             valorUltimaConexion.setText(R.string.mi_sensor_sin_sincronizacion);
         } else {

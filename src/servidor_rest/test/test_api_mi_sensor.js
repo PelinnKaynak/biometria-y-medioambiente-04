@@ -30,7 +30,7 @@ describe('API REST de Mi sensor', function () {
 
     beforeEach(async function () {
         await vaciarTablas(logica.conexion);
-        sesion = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!');
+        sesion = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!', true, true);
         const [sensor] = await logica.conexion.execute(
             'INSERT INTO Sensores (numeroSerie, sensibilidad, correoCompra, idUsuario, bateria) VALUES (?, ?, ?, ?, ?)',
             ['092021010920', -44.75, 'laura@aeris.es', sesion.idUsuario, null]);

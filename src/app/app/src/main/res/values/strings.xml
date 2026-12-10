@@ -18,6 +18,7 @@
     <string name="registro_inicia_sesion"><u>Inicia sesión</u></string>
     <string name="registro_enviando">Creando la cuenta…</string>
     <string name="registro_acepto_privacidad">He leído y acepto la política de privacidad</string>
+    <string name="registro_tengo_14">Tengo 14 años o más</string>
     <string name="registro_politica_privacidad">política de privacidad</string>
     <string name="registro_privacidad_titulo">Política de privacidad</string>
     <string name="registro_privacidad_sin_navegador">No se encontró un navegador para abrir la página. Puedes consultarla en %1$s</string>
@@ -241,8 +242,6 @@
     <string name="mi_sensor_datos_titulo">Datos del sensor</string>
     <string name="mi_sensor_identificador">Identificador</string>
     <string name="mi_sensor_bateria">Batería</string>
-    <string name="mi_sensor_bateria_formato">%1$d %%</string>
-    <string name="mi_sensor_bateria_no_disponible">No disponible</string>
     <string name="mi_sensor_ultima_sincronizacion">Última sincronización</string>
     <string name="mi_sensor_sin_sincronizacion">Sin sincronización</string>
     <string name="mi_sensor_luz_titulo">Luz del sensor</string>

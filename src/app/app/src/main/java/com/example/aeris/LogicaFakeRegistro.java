@@ -61,17 +61,18 @@ public class LogicaFakeRegistro {
 
     // -----------------------------------------------------------------------
     // nombre: Text, apellidos: Text, correo: Text, contrasena: Text,
-    // privacidadAceptada: B --> registrarUsuario() -->
+    // privacidadAceptada: B, mayorDe14: B --> registrarUsuario() -->
     // (misma firma que registrarUsuario() de la lógica de negocio del servidor)
     //
     // What it does: makes the JSON and sends it with POST /registrarUsuario.
     //               Calls registrado(), correoYaRegistrado() or error() at the end.
     // -----------------------------------------------------------------------
     public void registrarUsuario(String nombre, String apellidos, String correo, String contrasena,
-                                 boolean privacidadAceptada, final RespuestaRegistro respuesta) {
+                                 boolean privacidadAceptada, boolean mayorDe14,
+                                 final RespuestaRegistro respuesta) {
         String cuerpo;
         try {
-            cuerpo = crearJSON(nombre, apellidos, correo, contrasena, privacidadAceptada);
+            cuerpo = crearJSON(nombre, apellidos, correo, contrasena, privacidadAceptada, mayorDe14);
         } catch (JSONException error) {
             respuesta.error("No se pudo preparar la petición.");
             return;
@@ -86,19 +87,20 @@ public class LogicaFakeRegistro {
 
     public void registrarUsuario(String nombre, String apellidos, String correo, String contrasena,
                                  final RespuestaRegistro respuesta) {
-        registrarUsuario(nombre, apellidos, correo, contrasena, true, respuesta);
+        registrarUsuario(nombre, apellidos, correo, contrasena, true, true, respuesta);
     }
 
     // -----------------------------------------------------------------------
     // nombre: Text, apellidos: Text, correo: Text, contrasena: Text,
-    // privacidadAceptada: B --> crearJSON() --x
+    // privacidadAceptada: B, mayorDe14: B --> crearJSON() --x
     // Text <--
-    // What it does: builds {"nombre", "apellidos", "correo", "contrasena", "privacidadAceptada"}.
+    // What it does: builds {"nombre", "apellidos", "correo", "contrasena", "privacidadAceptada",
+    //               "mayorDe14"}.
     //               The email is saved in lower case and without spaces.
     //               The password is sent as it is: the server encrypts it (T016).
     // -----------------------------------------------------------------------
     static String crearJSON(String nombre, String apellidos, String correo, String contrasena,
-                            boolean privacidadAceptada)
+                            boolean privacidadAceptada, boolean mayorDe14)
             throws JSONException {
         JSONObject json = new JSONObject();
         json.put("nombre", nombre.trim());
@@ -106,7 +108,14 @@ public class LogicaFakeRegistro {
         json.put("correo", normalizarCorreo(correo));
         json.put("contrasena", contrasena);
         json.put("privacidadAceptada", privacidadAceptada);
+        json.put("mayorDe14", mayorDe14);
         return json.toString();
+    }
+
+    static String crearJSON(String nombre, String apellidos, String correo, String contrasena,
+                            boolean privacidadAceptada)
+            throws JSONException {
+        return crearJSON(nombre, apellidos, correo, contrasena, privacidadAceptada, true);
     }
 
     static String crearJSON(String nombre, String apellidos, String correo, String contrasena)

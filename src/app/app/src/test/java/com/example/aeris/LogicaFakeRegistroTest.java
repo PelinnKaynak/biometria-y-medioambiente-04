@@ -39,7 +39,8 @@ public class LogicaFakeRegistroTest {
         assertEquals("pelin@aeris.es", json.getString("correo"));
         assertEquals("aire2026", json.getString("contrasena"));
         assertTrue(json.getBoolean("privacidadAceptada"));
-        assertEquals(5, json.length());
+        assertTrue(json.getBoolean("mayorDe14"));
+        assertEquals(6, json.length());
         assertFalse(json.has("confirmacion"));
     }
 
@@ -48,6 +49,14 @@ public class LogicaFakeRegistroTest {
         JSONObject json = new JSONObject(
                 LogicaFakeRegistro.crearJSON("Pelin", "Kaynak", "pelin@aeris.es", "aire2026", false));
         assertFalse(json.getBoolean("privacidadAceptada"));
+    }
+
+    @Test
+    public void crearJSON_sinConfirmarLaEdad_enviaFalse() throws Exception {
+        JSONObject json = new JSONObject(
+                LogicaFakeRegistro.crearJSON("Pelin", "Kaynak", "pelin@aeris.es", "aire2026", true, false));
+        assertTrue(json.getBoolean("privacidadAceptada"));
+        assertFalse(json.getBoolean("mayorDe14"));
     }
 
     @Test

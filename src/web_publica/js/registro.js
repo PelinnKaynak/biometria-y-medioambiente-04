@@ -12,11 +12,14 @@ const PAGINA_TRAS_REGISTRO = "mi_cuenta.html";
 // datos: DatosRegistro, repetida: Text --> validarRegistro()
 //                                     --> errores: [ ErrorCampo ]
 //
-// DatosRegistro = ( nombre: Text, apellidos: Text, correo: Text, contrasena: Text )
+// DatosRegistro = ( nombre: Text, apellidos: Text, correo: Text, contrasena: Text,
+// privacidadAceptada: B, mayorDe14: B )
 //
 // Comprueba cada campo con las reglas de validacion.js (las
-// mismas que el servidor y la app) y que las dos contraseñas
-// coincidan.
+// mismas que el servidor y la app), que las dos contraseñas
+// coincidan y que se haya marcado la casilla de la política
+// de privacidad (T003) y la de «Tengo 14 años o más» (edad mínima
+// de la política de privacidad).
 // --------------------------------------------------------
 function validarRegistro(datos, repetida) {
     const comprobaciones = [
@@ -32,6 +35,12 @@ function validarRegistro(datos, repetida) {
 
     if (!errores.some(e => e.campo === "contrasena") && datos.contrasena !== repetida) {
         errores.push({ campo: "repetida", mensaje: "Las dos contraseñas no coinciden" });
+    }
+    if (datos.privacidadAceptada !== true) {
+        errores.push({ campo: "privacidad", mensaje: "Para crear la cuenta tienes que aceptar la política de privacidad" });
+    }
+    if (datos.mayorDe14 !== true) {
+        errores.push({ campo: "mayor14", mensaje: "Para crear la cuenta tienes que confirmar que tienes 14 años o más" });
     }
     return errores;
 }
@@ -53,7 +62,7 @@ function mostrarErrorRegistro(mensaje, campos) {
 function ocultarErrorRegistro() {
     document.getElementById("mensaje-error").classList.add("oculto");
     document.getElementById("ayuda-correo-repetido").classList.add("oculto");
-    for (const campo of document.querySelectorAll(".formulario-acceso .campo")) {
+    for (const campo of document.querySelectorAll(".formulario-acceso .campo, #privacidad")) {
         campo.classList.remove("error");
     }
 }
@@ -90,7 +99,9 @@ async function enviarRegistro(evento, logica, irA) {
         nombre: valor("nombre").trim(),
         apellidos: valor("apellidos").trim(),
         correo: valor("correo").trim(),
-        contrasena: valor("contrasena")
+        contrasena: valor("contrasena"),
+        privacidadAceptada: document.getElementById("privacidad").checked,
+        mayorDe14: document.getElementById("mayor14").checked
     };
 
     const errores = validarRegistro(datos, valor("repetida"));

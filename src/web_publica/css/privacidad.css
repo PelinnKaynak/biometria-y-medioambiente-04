@@ -1,0 +1,12 @@
+/* ------------------------------------------------------------
+   privacidad.css · página de la política de privacidad (T003).
+   Reutiliza la cabecera, las tarjetas y el pie de informacion.css.
+   ------------------------------------------------------------ */
+
+.texto-legal { max-width: 920px; }
+.texto-legal .tarjeta-info { margin-top: 18px; }
+.texto-legal h2 { margin: 0 0 10px; font-size: 20px; }
+.texto-legal p, .texto-legal li { line-height: 1.55; }
+.texto-legal ul { margin: 0 0 10px; padding-left: 22px; }
+.texto-legal .tabla-info { width: 100%; }
+

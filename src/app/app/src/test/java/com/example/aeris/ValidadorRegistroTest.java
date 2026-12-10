@@ -180,6 +180,29 @@ public class ValidadorRegistroTest {
                 errores.get(ValidadorRegistro.CAMPO_PRIVACIDAD));
     }
 
+    // --- Edad mínima de 14 años ---------------------------------------------
+
+    @Test
+    public void sinConfirmarLosCatorceAnios_impideCrearLaCuenta() {
+        Map<String, String> errores = ValidadorRegistro.validar(
+                "Pelin", "Kaynak", "pelin@aeris.es", "Aire2026!", "Aire2026!", true, false);
+        assertEquals(1, errores.size());
+        assertEquals("Confirma que tienes 14 años o más.", errores.get(ValidadorRegistro.CAMPO_EDAD));
+    }
+
+    @Test
+    public void sinPrivacidadNiEdad_danLosDosErrores() {
+        Map<String, String> errores = ValidadorRegistro.validar(
+                "Pelin", "Kaynak", "pelin@aeris.es", "Aire2026!", "Aire2026!", false, false);
+        assertEquals(2, errores.size());
+    }
+
+    @Test
+    public void conPrivacidadYEdad_noHayErrores() {
+        assertTrue(ValidadorRegistro.validar(
+                "Pelin", "Kaynak", "pelin@aeris.es", "Aire2026!", "Aire2026!", true, true).isEmpty());
+    }
+
     @Test
     public void privacidadAceptada_noHayErrores() {
         Map<String, String> errores = ValidadorRegistro.validar(

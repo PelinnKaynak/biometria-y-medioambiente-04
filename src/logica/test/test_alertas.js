@@ -91,8 +91,7 @@ describe('Reserva de alertas en Mariadb', function () {
 
     it('reserva un solo aviso ante dos peticiones simultáneas del mismo usuario', async function () {
         const { idUsuario } = await logica.registrarUsuario(
-            'Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!'
-        );
+            'Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!', true, true);
         const medicion = { contaminante: 'O3', valor: 200 };
         const ahora = new Date('2026-11-19T12:00:00Z');
 
@@ -106,8 +105,7 @@ describe('Reserva de alertas en Mariadb', function () {
 
     it('guarda el nivel del lugar y limita los avisos a uno cada tres horas', async function () {
         const { idUsuario } = await logica.registrarUsuario(
-            'Ana', 'García', 'ana@aeris.es', 'Aire2026!'
-        );
+            'Ana', 'García', 'ana@aeris.es', 'Aire2026!', true, true);
         await logica.conexion.execute(
             'UPDATE Usuarios SET premiumHasta = ? WHERE idUsuario = ?',
             [new Date('2099-01-01T00:00:00Z'), idUsuario]

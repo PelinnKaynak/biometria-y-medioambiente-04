@@ -37,7 +37,7 @@ describe('API REST de Mi cuenta', function () {
 
     beforeEach(async function () {
         await vaciarTablas(logica.conexion);
-        sesion = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!');
+        sesion = await logica.registrarUsuario('Laura', 'Martínez', 'laura@aeris.es', 'Aire2026!', true, true);
         const [o] = await logica.conexion.execute("INSERT INTO Contaminantes (nombre, unidad) VALUES ('Ozono', 'µg/m³')");
         idOzono = o.insertId;
     });

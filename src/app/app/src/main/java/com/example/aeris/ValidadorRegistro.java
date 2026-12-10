@@ -28,6 +28,7 @@ public class ValidadorRegistro {
     public static final String CAMPO_CONTRASENA = "contrasena";
     public static final String CAMPO_CONFIRMACION = "confirmacion";
     public static final String CAMPO_PRIVACIDAD = "privacidad";
+    public static final String CAMPO_EDAD = "edad";
 
     public static final int LONGITUD_MINIMA_CONTRASENA = NormasContrasena.LONGITUD_MINIMA;
 
@@ -43,7 +44,7 @@ public class ValidadorRegistro {
 
     // -----------------------------------------------------------------------
     // nombre: Text, apellidos: Text, correo: Text,
-    // contrasena: Text, confirmacion: Text, privacidadAceptada: B --> validar() --x
+    // contrasena: Text, confirmacion: Text, privacidadAceptada: B, mayorDe14: B --> validar() --x
     // Lista<( campo: Text, mensaje: Text )> <--
     //
     // What it does: checks every field and returns the errors, in the order of
@@ -51,7 +52,7 @@ public class ValidadorRegistro {
     // -----------------------------------------------------------------------
     public static Map<String, String> validar(String nombre, String apellidos, String correo,
                                               String contrasena, String confirmacion,
-                                              boolean privacidadAceptada) {
+                                              boolean privacidadAceptada, boolean mayorDe14) {
         Map<String, String> errores = new LinkedHashMap<>();
 
         if (estaVacio(nombre)) {
@@ -86,13 +87,22 @@ public class ValidadorRegistro {
         if (!privacidadAceptada) {
             errores.put(CAMPO_PRIVACIDAD, "Debes aceptar la política de privacidad.");
         }
+        if (!mayorDe14) {
+            errores.put(CAMPO_EDAD, "Confirma que tienes 14 años o más.");
+        }
 
         return errores;
     }
 
     public static Map<String, String> validar(String nombre, String apellidos, String correo,
                                               String contrasena, String confirmacion) {
-        return validar(nombre, apellidos, correo, contrasena, confirmacion, true);
+        return validar(nombre, apellidos, correo, contrasena, confirmacion, true, true);
+    }
+
+    public static Map<String, String> validar(String nombre, String apellidos, String correo,
+                                              String contrasena, String confirmacion,
+                                              boolean privacidadAceptada) {
+        return validar(nombre, apellidos, correo, contrasena, confirmacion, privacidadAceptada, true);
     }
 
     // -----------------------------------------------------------------------

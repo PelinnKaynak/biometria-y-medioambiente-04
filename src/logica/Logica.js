@@ -26,6 +26,7 @@ const Validador = require('./ValidadorUsuario');
 const { crearCorreoBienvenida } = require('./CorreoBienvenida');
 const { crearCorreoRecuperacion } = require('./CorreoRecuperacion');
 const { crearCorreoVinculacion } = require('./CorreoVinculacion');
+const { crearCorreoDesvinculacion } = require('./CorreoDesvinculacion');
 const { Incidencias } = require('./Incidencias');
 const { Mediciones } = require('./Mediciones');
 const { Nodos } = require('./Nodos');
@@ -34,6 +35,7 @@ const { Mapa } = require('./Mapa');
 const { EstacionesOficiales } = require('./EstacionesOficiales');
 const { Usuarios } = require('./Usuarios');
 const { Huellas } = require('./Huellas');
+const { Contaminantes } = require('./Contaminantes');
 const MiCuenta = require('./MiCuenta');
 
 function obtenerRoles(usuario) {
@@ -141,6 +143,7 @@ class Logica {
         this.estacionesOficiales = new EstacionesOficiales(this);   // T033: datos de la GVA.
         this.usuarios = new Usuarios(this);           // T027: gestión de cuentas del panel.
         this.huellas = new Huellas(this);             // T023: entrar con la huella del móvil.
+        this.contaminantes = new Contaminantes(this); // T010: información de contaminantes y umbral de alerta.
     }
 
     // -----------------------------------------------------------------------
@@ -170,15 +173,24 @@ class Logica {
     }
 
     // -----------------------------------------------------------------------
-    // nombre: Texto, apellidos: Texto, correo: Texto, contrasena: Texto
-    //     --> registrarUsuario() --> SesionIniciada
-    // What it does: checks the data, saves the user with the password hash
+    // nombre: Texto, apellidos: Texto, correo: Texto, contrasena: Texto,
+    // privacidadAceptada: V/F, mayorDe14: V/F --> registrarUsuario() --> SesionIniciada
+    // What it does: checks the data (privacidadAceptada and mayorDe14 must be
+    //               exactly true: T003 and the minimum age of 14 of the privacy
+    //               policy), saves the user with the password hash and the date
+    //               when he accepted the privacy policy
     //               (ciudadano, sin permisos adicionales), opens a session and sends him the
     //               welcome email in the background (if it fails, the sign-up
     //               still works). Throws DATOS_NO_VALIDOS or CORREO_YA_REGISTRADO.
     // -----------------------------------------------------------------------
-    async registrarUsuario(nombre, apellidos, correo, contrasena) {
+    async registrarUsuario(nombre, apellidos, correo, contrasena, privacidadAceptada, mayorDe14) {
         const erroneos = Validador.validarRegistro(nombre, apellidos, correo, contrasena);
+        if (privacidadAceptada !== true) {
+            erroneos.push('privacidadAceptada');
+        }
+        if (mayorDe14 !== true) {
+            erroneos.push('mayorDe14');
+        }
         if (erroneos.length > 0) {
             throw errorDatos('Datos de registro no válidos', erroneos);
         }
@@ -187,7 +199,9 @@ class Logica {
         let idUsuario;
         try {
             const [resultado] = await this.conexion.execute(
-                'INSERT INTO Usuarios (nombre, apellidos, email, passwordHash, esAdministrador, esTecnico, esPortador) VALUES (?, ?, ?, ?, FALSE, FALSE, FALSE)',
+                `INSERT INTO Usuarios (nombre, apellidos, email, passwordHash, esAdministrador, esTecnico, esPortador,
+                                       fechaAceptacionPrivacidad)
+                 VALUES (?, ?, ?, ?, FALSE, FALSE, FALSE, UTC_TIMESTAMP())`,
                 [nombre.trim(), apellidos.trim(), Validador.normalizarCorreo(correo), hash]);
             idUsuario = resultado.insertId;
         } catch (error) {
@@ -791,19 +805,50 @@ class Logica {
     // idUsuario: N --> desvincularMiSensor() --> { numeroSerie }
     // What it does: the user unlinks their first linked sensor. If no other
     //               sensor remains, they stop being a carrier
-    //               (esPortador = FALSE). Throws SIN_SENSOR if they have none.
+    //               (esPortador = FALSE). The sensor stays unassigned (in the
+    //               buyer's «Mis sensores») and the buyer (correoCompra) gets
+    //               an e-mail (T017); if it fails, the unlink still works.
+    //               Throws SIN_SENSOR if they have none.
     // -----------------------------------------------------------------------
     async desvincularMiSensor(idUsuario) {
-        return this.desvincularEnTransaccion(
-            `SELECT idSensor, numeroSerie, idUsuario FROM Sensores
+        const { numeroSerie, correoCompra } = await this.desvincularEnTransaccion(
+            `SELECT idSensor, numeroSerie, idUsuario, correoCompra FROM Sensores
               WHERE idUsuario = ? ORDER BY idSensor LIMIT 1 FOR UPDATE`,
             [idUsuario], 'No tienes ningún sensor vinculado');
+        await this.enviarCorreoDesvinculacion(correoCompra, idUsuario, numeroSerie, new Date());
+        return { numeroSerie };
+    }
+
+    // -----------------------------------------------------------------------
+    // correoCompra: Texto | null, idUsuario: N, numeroSerie: Texto, fecha: Date
+    //     --> enviarCorreoDesvinculacion() -->
+    // What it does: tells whoever bought the sensor that this user has unlinked it
+    //               (or, with porAdministrador, that an administrator
+    //               did). A failure is only written in the console.
+    // -----------------------------------------------------------------------
+    async enviarCorreoDesvinculacion(correoCompra, idUsuario, numeroSerie, fecha, porAdministrador = false) {
+        if (!correoCompra) {
+            return;
+        }
+        try {
+            const [filas] = await this.conexion.execute(
+                'SELECT nombre, apellidos, email FROM Usuarios WHERE idUsuario = ?', [idUsuario]);
+            const usuario = filas[0];
+            const mensaje = crearCorreoDesvinculacion({
+                nombreUsuario: `${usuario.nombre} ${usuario.apellidos}`, correoUsuario: usuario.email,
+                numeroSerie, fecha, porAdministrador
+            });
+            await this.enviarCorreo(correoCompra, mensaje.asunto, mensaje.texto,
+                { html: mensaje.html, adjuntos: mensaje.adjuntos });
+        } catch (error) {
+            console.error(`No se ha podido avisar de la desvinculación a ${correoCompra}:`, error.message);
+        }
     }
 
     // -----------------------------------------------------------------------
     // numeroSerie: Texto --> desvincularSensor() --> { numeroSerie, idUsuario }
     // What it does: an administrator unlinks a sensor from whoever has it,
-    //               from the Nodos panel. The sensor and its measurements
+    //               from the Nodos panel; the buyer gets an e-mail (T017). The sensor and its measurements
     //               stay in the database, so it can be linked again (to that
     //               person or another) and the history is kept. If it was the
     //               user's only sensor, they stop being a carrier. Throws
@@ -811,10 +856,13 @@ class Logica {
     //               to anybody.
     // -----------------------------------------------------------------------
     async desvincularSensor(numeroSerie) {
-        return this.desvincularEnTransaccion(
-            `SELECT idSensor, numeroSerie, idUsuario FROM Sensores
+        const resultado = await this.desvincularEnTransaccion(
+            `SELECT idSensor, numeroSerie, idUsuario, correoCompra FROM Sensores
               WHERE numeroSerie = ? AND idUsuario IS NOT NULL FOR UPDATE`,
             [String(numeroSerie || '')], 'Ese sensor no existe o no está vinculado a nadie');
+        await this.enviarCorreoDesvinculacion(
+            resultado.correoCompra, resultado.idUsuario, resultado.numeroSerie, new Date(), true);
+        return { numeroSerie: resultado.numeroSerie, idUsuario: resultado.idUsuario };
     }
 
     // -----------------------------------------------------------------------
@@ -859,7 +907,7 @@ class Logica {
 
             await conexion.commit();
             transaccionIniciada = false;
-            return { numeroSerie: sensor.numeroSerie, idUsuario };
+            return { numeroSerie: sensor.numeroSerie, idUsuario, correoCompra: sensor.correoCompra };
         } catch (error) {
             if (transaccionIniciada) await conexion.rollback();
             throw error;

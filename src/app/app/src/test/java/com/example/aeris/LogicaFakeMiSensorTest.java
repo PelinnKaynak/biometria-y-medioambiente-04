@@ -54,6 +54,25 @@ public class LogicaFakeMiSensorTest {
     }
 
     @Test
+    public void textoBateria_muestraElNivelOUnaRayaSiNoHayDato() {
+        assertEquals("73 %", new SensorUsuario("AERIS", "serie", 73, null).textoBateria());
+        assertEquals("0 %", new SensorUsuario("AERIS", "serie", 0, null).textoBateria());
+        assertEquals("100 %", new SensorUsuario("AERIS", "serie", 100, null).textoBateria());
+        assertEquals("—", new SensorUsuario("AERIS", "serie", null, null).textoBateria());
+        assertEquals("—", SensorUsuario.desdeJSON(
+                "{\"nombre\":\"AERIS\",\"numeroSerie\":\"serie\",\"bateria\":null,\"ultimaConexion\":null}")
+                .textoBateria());
+        assertEquals("78 %", LogicaFakeMiSensor.sensorDeEjemplo(1_800_000_000_000L).textoBateria());
+    }
+
+    @Test
+    public void desdeJSON_sinClaveBateriaCuentaComoSinDato() {
+        SensorUsuario sensor = SensorUsuario.desdeJSON("{\"nombre\":\"AERIS\",\"numeroSerie\":\"serie\"}");
+        assertNull(sensor.bateria);
+        assertEquals("—", sensor.textoBateria());
+    }
+
+    @Test
     public void conectado_dependeDeUnaSincronizacionDeLasUltimas24Horas() {
         long ahora = 1_800_000_000_000L;
         SensorUsuario reciente = new SensorUsuario("AERIS", "serie", null, ahora - 1000L);

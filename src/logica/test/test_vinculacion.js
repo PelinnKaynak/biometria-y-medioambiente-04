@@ -37,8 +37,8 @@ describe('Logica (vinculación del sensor por correo)', function () {
         correos = [];
         await vaciarTablas(logica.conexion);
         await logica.conexion.execute('INSERT INTO Sensores (numeroSerie, sensibilidad, correoCompra) VALUES (?, ?, ?)', [SERIE, -44.75, COMPRADOR]);
-        pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
-        ana = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Aire2026!');
+        pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!', true, true);
+        ana = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Aire2026!', true, true);
         correos = [];
     });
 

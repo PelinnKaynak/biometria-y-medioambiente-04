@@ -34,8 +34,8 @@ describe('Huellas (T023)', function () {
 
     beforeEach(async function () {
         await vaciarTablas(logica.conexion);
-        pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!');
-        ana = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Aire2026!');
+        pelin = await logica.registrarUsuario('Pelin', 'Kaynak', 'pelin@aeris.es', 'Aire2026!', true, true);
+        ana = await logica.registrarUsuario('Ana', 'García', 'ana@aeris.es', 'Aire2026!', true, true);
     });
 
     after(async function () {

@@ -34,7 +34,7 @@ describe('API REST de usuarios y autenticación', function () {
         return { codigo: r.status, cuerpo: texto ? JSON.parse(texto) : null };
     }
 
-    const PELIN = { nombre: 'Pelin', apellidos: 'Kaynak', correo: 'pelin@aeris.es', contrasena: 'Aire2026!' };
+    const PELIN = { nombre: 'Pelin', apellidos: 'Kaynak', correo: 'pelin@aeris.es', contrasena: 'Aire2026!', privacidadAceptada: true, mayorDe14: true };
 
     async function crearAdmin() {
         const { cuerpo } = await peticion('POST', '/registrarUsuario',
@@ -89,8 +89,41 @@ describe('API REST de usuarios y autenticación', function () {
 
     it('POST /registrarUsuario con el JSON que envía la app (LogicaFakeRegistro.crearJSON)', async function () {
         const r = await peticion('POST', '/registrarUsuario',
-            '{"nombre":"Pelin","apellidos":"Kaynak","correo":"pelin@aeris.es","contrasena":"Aire2026!"}');
+            '{"nombre":"Pelin","apellidos":"Kaynak","correo":"pelin@aeris.es","contrasena":"Aire2026!","privacidadAceptada":true,"mayorDe14":true}');
         assert.strictEqual(r.codigo, 201);
+    });
+
+    it('POST /registrarUsuario sin privacidadAceptada o distinta de true: 400 y no se guarda (T003)', async function () {
+        const { privacidadAceptada, ...sinCampo } = PELIN;
+        for (const cuerpo of [sinCampo, { ...PELIN, privacidadAceptada: false },
+            { ...PELIN, privacidadAceptada: 'true' }, { ...PELIN, privacidadAceptada: 1 }]) {
+            const r = await peticion('POST', '/registrarUsuario', cuerpo);
+            assert.strictEqual(r.codigo, 400);
+            assert.deepStrictEqual(r.cuerpo.campos, ['privacidadAceptada']);
+        }
+        const [filas] = await logica.conexion.query('SELECT COUNT(*) AS n FROM Usuarios');
+        assert.strictEqual(filas[0].n, 0);
+    });
+
+    it('POST /registrarUsuario sin mayorDe14 o distinto de true: 400 y no se guarda', async function () {
+        const { mayorDe14, ...sinCampo } = PELIN;
+        for (const cuerpo of [sinCampo, { ...PELIN, mayorDe14: false },
+            { ...PELIN, mayorDe14: 'true' }, { ...PELIN, mayorDe14: 1 }]) {
+            const r = await peticion('POST', '/registrarUsuario', cuerpo);
+            assert.strictEqual(r.codigo, 400);
+            assert.deepStrictEqual(r.cuerpo.campos, ['mayorDe14']);
+        }
+        const [filas] = await logica.conexion.query('SELECT COUNT(*) AS n FROM Usuarios');
+        assert.strictEqual(filas[0].n, 0);
+    });
+
+    it('POST /registrarUsuario con privacidadAceptada true guarda la fecha de aceptación (T003)', async function () {
+        const r = await peticion('POST', '/registrarUsuario', PELIN);
+        assert.strictEqual(r.codigo, 201);
+        const [[fila]] = await logica.conexion.query(
+            'SELECT fechaAceptacionPrivacidad AS f FROM Usuarios WHERE idUsuario = ?', [r.cuerpo.idUsuario]);
+        assert.ok(fila.f instanceof Date);
+        assert.ok(Math.abs(Date.now() - fila.f.getTime()) < 3600 * 1000 * 2);
     });
 
     it('POST /registrarUsuario con un correo ya registrado: 409', async function () {
@@ -102,7 +135,7 @@ describe('API REST de usuarios y autenticación', function () {
     it('POST /registrarUsuario con datos incorrectos: 400 con los campos erróneos', async function () {
         const r = await peticion('POST', '/registrarUsuario', { nombre: 'Pelin', correo: 'pelin@', contrasena: '123' });
         assert.strictEqual(r.codigo, 400);
-        assert.deepStrictEqual(r.cuerpo.campos, ['apellidos', 'correo', 'contrasena']);
+        assert.deepStrictEqual(r.cuerpo.campos, ['apellidos', 'correo', 'contrasena', 'privacidadAceptada', 'mayorDe14']);
     });
 
     it('POST /registrarUsuario con números o símbolos en el nombre: 400 y no se guarda', async function () {
@@ -438,6 +471,13 @@ describe('API REST de usuarios y autenticación', function () {
         assert.strictEqual((await peticion('POST', '/restablecerContrasenya', { token, contrasena: 'Nueva2026!' })).codigo, 204);
         assert.strictEqual((await peticion('POST', '/iniciarSesion', { correo: 'pelin@aeris.es', contrasena: 'Nueva2026!' })).codigo, 200);
         assert.strictEqual((await peticion('POST', '/restablecerContrasenya', { token, contrasena: 'Distinta2026!' })).codigo, 400);
+    });
+
+    it('GET /privacidad.html: el servidor publica la política de privacidad (T003)', async function () {
+        const r = await fetch(url + '/privacidad.html');
+        assert.strictEqual(r.status, 200);
+        assert.match(r.headers.get('content-type'), /text\/html/);
+        assert.ok((await r.text()).includes('Política de privacidad de AERIS'));
     });
 
     it('GET /restablecer.html: el servidor sirve la página del enlace de recuperación', async function () {
