@@ -100,6 +100,31 @@ describe('API REST de mediciones', function () {
         assert.strictEqual(otraVez.cuerpo.medicion.idMedicion, r.cuerpo.medicion.idMedicion);
     });
 
+    it('T018: POST /actualizarBateria actualiza solo el sensor propio', async function () {
+        const ok = await peticion('POST', '/actualizarBateria', pelin,
+            { numeroSerie: '092021011003', bateria: 61 });
+        assert.strictEqual(ok.codigo, 204);
+        const [[s]] = await logica.conexion.execute('SELECT bateria FROM Sensores WHERE numeroSerie = ?',
+            ['092021011003']);
+        assert.strictEqual(s.bateria, 61);
+        assert.strictEqual((await peticion('POST', '/actualizarBateria', pelin,
+            { numeroSerie: '092021011003', bateria: 101 })).codigo, 400);
+        assert.strictEqual((await peticion('POST', '/actualizarBateria', ana,
+            { numeroSerie: '092021011003', bateria: 20 })).codigo, 403);
+    });
+
+    it('T018: POST /guardarMedicion conserva temperatura y bateria', async function () {
+        const respuesta = await peticion('POST', '/guardarMedicion', pelin,
+            medicion({ temperatura: 20.7, bateria: 83 }));
+        assert.strictEqual(respuesta.codigo, 201);
+        assert.strictEqual(respuesta.cuerpo.medicion.temperatura, 20.7);
+        const [[sensor]] = await logica.conexion.execute(
+            'SELECT bateria FROM Sensores WHERE numeroSerie = ?', ['092021011003']);
+        assert.strictEqual(sensor.bateria, 83);
+        const mal = await peticion('POST', '/guardarMedicion', pelin, medicion({ bateria: 150 }));
+        assert.strictEqual(mal.codigo, 400);
+    });
+
     it('avisa por ozono alto e ignora el reenvío y otra lectura dentro de la hora', async function () {
         const datos = medicion({ valor: 200, fecha: haceMinutos(2) });
         const respuesta = await peticion('POST', '/guardarMedicion', pelin, datos);

@@ -15,6 +15,20 @@ import org.junit.Test;
 
 public class ReceptorMedicionesTest {
 
+    @Test
+    public void t018CuerpoConTemperaturaYBateria() {
+        String json = ReceptorMediciones.cuerpo("092021011003", 85, 38.96, -0.18,
+                1765200000000L, 21.5, 76);
+        assertTrue(json.contains("\"temperatura\":21.5"));
+        assertTrue(json.contains("\"bateria\":76"));
+        assertTrue(json.contains("\"contaminante\":\"O3\""));
+        String sinExtras = ReceptorMediciones.cuerpo("092021011003", 85, 38.96, -0.18,
+                1765200000000L, null, null);
+        assertFalse(sinExtras.contains("temperatura"));
+        assertFalse(sinExtras.contains("bateria"));
+    }
+
+
     private static final String SERIE = "092021011003";
 
     private static TramaAERIS ozono(int contador, int valor) {

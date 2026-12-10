@@ -80,6 +80,22 @@ public class ReceptorMediciones {
                 numeroSerie, valorParaServidor(valor), latitud, longitud, fecha);
     }
 
+    // T018: nueva variante, compatible con llamadas antiguas.
+    // Temperatura de la MISMA ronda BLE: null si no llego o si Vtemp es invalida.
+    static String cuerpo(String numeroSerie, int valor, double latitud, double longitud,
+                         long momento, Double temperatura, Integer bateria) {
+        String base = cuerpo(numeroSerie, valor, latitud, longitud, momento);
+        StringBuilder json = new StringBuilder(base.substring(0, base.length() - 1));
+        if (temperatura != null && Double.isFinite(temperatura)
+                && temperatura >= -20 && temperatura <= 55) {
+            json.append(String.format(Locale.ROOT, ",\"temperatura\":%.1f", temperatura));
+        }
+        if (bateria != null && bateria >= 0 && bateria <= 100) {
+            json.append(",\"bateria\":").append(bateria);
+        }
+        return json.append('}').toString();
+    }
+
     // -----------------------------------------------------------------------
     // codigo: Z --> queHacer() --x
     // Resultado <--

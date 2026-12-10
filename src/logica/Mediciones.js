@@ -60,6 +60,7 @@ function aMedicion(fila) {
         contaminante: fila.contaminante,
         valor: fila.valorMedicion,
         unidad: fila.unidad,
+        temperatura: fila.temperatura === null || fila.temperatura === undefined ? null : Number(fila.temperatura),
         fecha: fila.fechaHora,
         latitud: fila.latitud,
         longitud: fila.longitud
@@ -68,7 +69,7 @@ function aMedicion(fila) {
 
 // Columnas de una medición, con el contaminante y la ubicación separada
 const SELECT_MEDICION = `
-    SELECT m.idMedicion, m.valorMedicion, m.fechaHora, c.nombre AS contaminante, c.unidad,
+    SELECT m.idMedicion, m.valorMedicion, m.temperatura, m.fechaHora, c.nombre AS contaminante, c.unidad,
            ST_Y(m.ubicacion) AS latitud, ST_X(m.ubicacion) AS longitud
       FROM Mediciones m JOIN Contaminantes c ON c.idContaminante = m.idContaminante`;
 
@@ -76,6 +77,22 @@ const SELECT_MEDICION = `
 // Mediciones class: saves and reads the measurements of the sensor nodes.
 // ---------------------------------------------------------------------------
 class Mediciones {
+
+    // T018: el porcentaje BLE se puede mandar aun sin una nueva medicion O3.
+    async actualizarBateria(idUsuario, numeroSerie, bateria) {
+        const campos = [];
+        if (typeof numeroSerie !== 'string' || !/^\d{12}$/.test(numeroSerie)) campos.push('numeroSerie');
+        if (!Number.isInteger(bateria) || bateria < 0 || bateria > 100) campos.push('bateria');
+        if (campos.length > 0) {
+            throw this.error('DATOS_NO_VALIDOS', 'Bateria no valida', campos);
+        }
+        const [filas] = await this.conexion.execute(
+            'SELECT idSensor, idUsuario FROM Sensores WHERE numeroSerie = ?', [numeroSerie]);
+        if (filas.length !== 1) throw this.error('SENSOR_NO_REGISTRADO', 'Sensor no registrado');
+        if (filas[0].idUsuario !== idUsuario) throw this.error('SENSOR_NO_ES_TUYO', 'Sensor ajeno');
+        await this.conexion.execute('UPDATE Sensores SET bateria = ? WHERE idSensor = ?',
+            [bateria, filas[0].idSensor]);
+    }
 
     // -----------------------------------------------------------------------
     // logica: Logica --> constructor()
@@ -108,6 +125,8 @@ class Mediciones {
         const { numeroSerie, valor, latitud, longitud } = datos;
         const contaminante = datos.contaminante === undefined ? CONTAMINANTE_POR_DEFECTO : datos.contaminante;
         const fecha = leerFecha(datos.fecha);
+        const temperatura = datos.temperatura === undefined || datos.temperatura === null ? null : datos.temperatura;
+        const bateria = datos.bateria === undefined || datos.bateria === null ? null : datos.bateria;
         const ahora = Date.now();
 
         const erroneos = [];
@@ -116,6 +135,8 @@ class Mediciones {
         if (!esNumero(valor) || valor < 0 || valor > VALOR_MAXIMO) erroneos.push('valor');
         if (!esNumero(latitud) || latitud < -90 || latitud > 90) erroneos.push('latitud');
         if (!esNumero(longitud) || longitud < -180 || longitud > 180) erroneos.push('longitud');
+        if (temperatura !== null && (!esNumero(temperatura) || temperatura < -20 || temperatura > 55)) erroneos.push('temperatura');
+        if (bateria !== null && (!Number.isInteger(bateria) || bateria < 0 || bateria > 100)) erroneos.push('bateria');
         if (!fecha || fecha.getTime() > ahora + MARGEN_FUTURO_MS || fecha.getTime() < ahora - ANTIGUEDAD_MAXIMA_MS) {
             erroneos.push('fecha');
         }
@@ -145,14 +166,23 @@ class Mediciones {
         }
 
         const [resultado] = await this.conexion.execute(
-            `INSERT IGNORE INTO Mediciones (idSensor, idUsuario, idContaminante, valorMedicion, ubicacion, fechaHora)
-             VALUES (?, ?, ?, ?, POINT(?, ?), ?)`,
-            [sensor.idSensor, idUsuario, idContaminante, valor, longitud, latitud, fecha]);
+            `INSERT IGNORE INTO Mediciones (idSensor, idUsuario, idContaminante, valorMedicion, temperatura, ubicacion, fechaHora)
+             VALUES (?, ?, ?, ?, ?, POINT(?, ?), ?)`,
+            [sensor.idSensor, idUsuario, idContaminante, valor, temperatura, longitud, latitud, fecha]);
+        // En reintentos, completa temperatura si faltaba, sin perder lecturas previas.
+        if (temperatura !== null) {
+            await this.conexion.execute(
+                `UPDATE Mediciones SET temperatura = COALESCE(temperatura, ?)
+                 WHERE idSensor = ? AND idContaminante = ? AND fechaHora = ?`,
+                [temperatura, sensor.idSensor, idContaminante, fecha]);
+        }
         await this.conexion.execute(
             `UPDATE Sensores SET estado = ?,
+                    bateria = CASE WHEN ? IS NOT NULL AND
+                      (ultimaConexion IS NULL OR ultimaConexion <= ?) THEN ? ELSE bateria END,
                     ultimaConexion = IF(ultimaConexion IS NULL OR ultimaConexion < ?, ?, ultimaConexion)
               WHERE idSensor = ?`,
-            [ESTADO_ACTIVO, fecha, fecha, sensor.idSensor]);
+            [ESTADO_ACTIVO, bateria, fecha, bateria, fecha, fecha, sensor.idSensor]);
         // Si llegan mediciones, el usuario está usando el sensor (T005)
         await this.conexion.execute(
             'UPDATE Usuarios SET ultimaConexion = UTC_TIMESTAMP() WHERE idUsuario = ?', [idUsuario]);

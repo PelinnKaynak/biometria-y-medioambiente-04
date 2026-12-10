@@ -165,6 +165,34 @@ public:
   bool emulando() const { return emular; }
   EmuladorOzono & emulador() { return elEmulador; }
 
+  // T018: porcentaje aproximado de una LiPo, obtenido por divisor de tension.
+  // -1 si no hay cable/bateria o tension imposible. No inventa porcentajes.
+  static int porcentajeBateriaDesdeVoltios(float vBateria) {
+    if (!(vBateria >= 3.0f && vBateria <= 4.30f)) return -1;
+    float p = (vBateria - Configuracion::BATERIA_V_MIN) * 100.0f /
+              (Configuracion::BATERIA_V_MAX - Configuracion::BATERIA_V_MIN);
+    if (p < 0.0f) p = 0.0f;
+    if (p > 100.0f) p = 100.0f;
+    return (int)(p + 0.5f);
+  }
+
+  int medirBateria() {
+    if (!Configuracion::HAY_BATERIA) return -1;
+    float vBateria = leerVoltios(Configuracion::PIN_BATERIA)
+                      * Configuracion::FACTOR_DIVISOR_BATERIA;
+    return porcentajeBateriaDesdeVoltios(vBateria);
+  }
+
+  // Lee Vtemp incluso si el ozono se esta emulando.
+  void tomarTemperatura(Lectura & l) {
+    l.vTemp = Configuracion::HAY_VTEMP ? leerVoltios(Configuracion::PIN_VTEMP) : 0.0f;
+    const float t = ConversorOzono::temperatura(l.vTemp, Configuracion::V_ALIMENTACION);
+    l.temperaturaFija = !Configuracion::HAY_VTEMP ||
+      !ConversorOzono::temperaturaValida(t, Configuracion::TEMPERATURA_MINIMA,
+                                        Configuracion::TEMPERATURA_MAXIMA);
+    l.temperatura = l.temperaturaFija ? Configuracion::TEMPERATURA_POR_DEFECTO : t;
+  }
+
   // ------------------------------------------------------------
   // medirEmulado() --> Lectura
   // What it does: a measurement without the sensor: no voltages, the
@@ -175,10 +203,8 @@ public:
     Lectura l;
     l.vGas = 0;
     l.vRef = 0;
-    l.vTemp = 0;
     l.diferenciaMedia = 0;
-    l.temperatura = Configuracion::TEMPERATURA_POR_DEFECTO;
-    l.temperaturaFija = true;
+    tomarTemperatura(l);
     l.ozono = elEmulador.siguiente(millis());
     l.ozonoSinAjustar = l.ozono;
     l.ppm = l.ozono / ConversorOzono::microgramosPorM3(1.0, l.temperatura);
@@ -198,15 +224,7 @@ public:
     Lectura l;
     l.vGas = leerVoltios(Configuracion::PIN_VGAS);
     l.vRef = leerVoltios(Configuracion::PIN_VREF);
-    l.vTemp = Configuracion::HAY_VTEMP
-      ? leerVoltios(Configuracion::PIN_VTEMP)
-      : 0.0f;
-    l.temperatura = ConversorOzono::temperatura(l.vTemp, Configuracion::V_ALIMENTACION);
-    l.temperaturaFija = !Configuracion::HAY_VTEMP || !ConversorOzono::temperaturaValida(l.temperatura,
-        Configuracion::TEMPERATURA_MINIMA, Configuracion::TEMPERATURA_MAXIMA);
-    if (l.temperaturaFija) {
-      l.temperatura = Configuracion::TEMPERATURA_POR_DEFECTO;
-    }
+    tomarTemperatura(l);
     l.diferenciaMedia = mediaMovil(l.vGas - l.vRef);
     l.ppm = ConversorOzono::ppmOzono(l.vRef + l.diferenciaMedia, l.vRef, laCalibracion.getVOffset(), m);
     l.ozonoSinAjustar = ConversorOzono::microgramosPorM3(l.ppm, l.temperatura);

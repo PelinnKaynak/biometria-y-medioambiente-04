@@ -75,6 +75,13 @@ public class ServicioMediciones extends Service {
     private LocationManager gestorUbicacion;
     private Location ultimaUbicacion;
 
+    // T018: ozono y temperatura viajan en anuncios sucesivos con igual contador.
+    private TramaAERIS ozonoPendiente;
+    private long momentoOzono;
+    private Integer bateriaActual;
+    private int contadorBateria = -1;
+    private final Runnable terminarOzonoPendiente = () -> guardarOzonoPendiente(null);
+
     // -----------------------------------------------------------------------
     // contexto: Context --> iniciar() --x
     // contexto: Context --> parar() --x
@@ -264,17 +271,57 @@ public class ServicioMediciones extends Service {
         }
         LuzSensor.guardarDireccion(this, direccion);
         long ahora = System.currentTimeMillis();
-        if (!receptor.esNueva(trama, ahora)) {
+        if (trama.tipo == TramaAERIS.BATERIA) {
+            if (trama.valor >= 0 && trama.valor <= 100 && trama.contador != contadorBateria) {
+                contadorBateria = trama.contador;
+                bateriaActual = trama.valor;
+                Log.d(ETIQUETA_LOG, "bateria recibida: " + bateriaActual + "%");
+                // Envio inmediato. Si falla, la bateria tambien se adjunta al siguiente
+                // POST /guardarMedicion y queda en la cola persistente.
+                String token = Sesion.token(this);
+                if (token != null) {
+                    String cuerpo = "{\"numeroSerie\":\"" + numeroSerie + "\",\"bateria\":" + bateriaActual + "}";
+                    new PeticionarioREST().hacerPeticionREST("POST",
+                            LogicaFakeRegistro.URL_SERVIDOR + "/actualizarBateria",
+                            cuerpo, token, (codigo, respuesta) -> {
+                                if (codigo != 204) {
+                                    Log.w(ETIQUETA_LOG, "no se pudo guardar bateria (" + codigo + ")");
+                                }
+                            });
+                }
+            }
             return;
         }
-        Log.d(ETIQUETA_LOG, "medición nueva: " + trama.valor + " µg/m³ (contador " + trama.contador + ")");
+        if (trama.tipo == TramaAERIS.TEMPERATURA) {
+            if (ozonoPendiente != null && ozonoPendiente.contador == trama.contador) {
+                Double grados = trama.valor == -32768 ? null : trama.valor / 10.0;
+                guardarOzonoPendiente(grados);
+            }
+            return;
+        }
+        if (!receptor.esNueva(trama, ahora)) return;
+        // Si se perdio la trama de temperatura anterior, guardar sin temperatura.
+        guardarOzonoPendiente(null);
+        ozonoPendiente = trama;
+        momentoOzono = ahora;
+        principal.removeCallbacks(terminarOzonoPendiente);
+        principal.postDelayed(terminarOzonoPendiente, 12000L);
+    }
+
+    private void guardarOzonoPendiente(Double temperatura) {
+        if (ozonoPendiente == null) return;
+        principal.removeCallbacks(terminarOzonoPendiente);
+        TramaAERIS trama = ozonoPendiente;
+        ozonoPendiente = null;
+        long ahora = momentoOzono;
         String hora = TiempoTranscurrido.hora(ahora, ZoneId.systemDefault());
         if (ultimaUbicacion == null) {
             cambiarNotificacion(getString(R.string.medicion_sin_ubicacion, trama.valor));
             return;
         }
         cola.anadir(ReceptorMediciones.cuerpo(numeroSerie, trama.valor,
-                ultimaUbicacion.getLatitude(), ultimaUbicacion.getLongitude(), ahora));
+                ultimaUbicacion.getLatitude(), ultimaUbicacion.getLongitude(), ahora,
+                temperatura, bateriaActual));
         guardarCola();
         cambiarNotificacion(getString(R.string.medicion_ultima,
                 ReceptorMediciones.valorParaServidor(trama.valor), hora));

@@ -36,7 +36,8 @@ public:
   // Tipos de medición (byte alto de major). El 12 es el mismo que en el Sprint 0.
   enum TipoMedicion {
     OZONO = 11,          // minor = µg/m³
-    TEMPERATURA = 12     // minor = décimas de °C (215 = 21,5 °C)
+    TEMPERATURA = 12,    // minor = decimas de grados Celsius
+    BATERIA = 13         // minor = porcentaje (0..100)
   };
 
   static_assert(sizeof(Configuracion::NUMERO_SERIE) == LARGO_NUMERO_SERIE + 1,

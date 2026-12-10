@@ -159,6 +159,26 @@ describe('Logica (mediciones)', function () {
         await assert.rejects(mediciones.guardar(pelin.idUsuario, medicion()), (e) => e.codigo === 'SENSOR_NO_ES_TUYO');
     });
 
+    it('T018: guarda temperatura y bateria sin mezclar sensores', async function () {
+        const { medicion: m } = await mediciones.guardar(pelin.idUsuario,
+            medicion({ temperatura: 21.5, bateria: 76 }));
+        assert.strictEqual(m.temperatura, 21.5);
+        const [[s]] = await logica.conexion.execute('SELECT bateria FROM Sensores WHERE idSensor = ?', [idSensorPelin]);
+        assert.strictEqual(s.bateria, 76);
+        const [[t]] = await logica.conexion.execute('SELECT temperatura FROM Mediciones WHERE idMedicion = ?', [m.idMedicion]);
+        assert.strictEqual(t.temperatura, 21.5);
+    });
+
+    it('T018: valida temperaturas y porcentajes y no permite modificar otros sensores', async function () {
+        for (const [valor, campo] of [[{temperatura: 90}, 'temperatura'], [{bateria: 101}, 'bateria'],
+              [{bateria: -1}, 'bateria'], [{bateria: '76'}, 'bateria']]) {
+            await assert.rejects(mediciones.guardar(pelin.idUsuario, medicion(valor)),
+                e => e.codigo === 'DATOS_NO_VALIDOS' && e.campos.includes(campo));
+        }
+        await assert.rejects(mediciones.guardar(ana.idUsuario, medicion({temperatura: 22, bateria: 50})),
+            e => e.codigo === 'SENSOR_NO_ES_TUYO');
+    });
+
     // --- consultar ------------------------------------------------------------------
 
     it('ultimasDeUsuario() da las del usuario, la más nueva primero y como mucho «cantidad»', async function () {

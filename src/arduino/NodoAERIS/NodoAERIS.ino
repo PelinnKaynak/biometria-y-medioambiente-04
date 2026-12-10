@@ -79,6 +79,7 @@ namespace Globales {
 // --------------------------------------------------------------
 namespace Loop {
   uint8_t cont = 0;
+  unsigned long ultimoEnvioBateria = 0;
 };
 
 // ------------------------------------------------------------
@@ -262,7 +263,24 @@ void loop() {
 
   atenderOrdenes();
 
+  // Sentinel -32768 = Vtemp ausente/invalida. La app no guarda 25 C inventados.
   elPublicador.publicar( Publicador::TEMPERATURA,
-						 ConversorOzono::valorParaTrama( l.temperatura * 10 ),
-						 cont, Configuracion::TIEMPO_ANUNCIO_TEMPERATURA );
+                        l.temperaturaFija ? (int16_t)-32768 :
+                            ConversorOzono::valorParaTrama( l.temperatura * 10 ),
+                        cont, Configuracion::TIEMPO_ANUNCIO_TEMPERATURA );
+
+  // Bateria cada ~2 min; se envia solo si hay una tension de LiPo valida.
+  if ((unsigned long)(millis() - ultimoEnvioBateria) >= Configuracion::INTERVALO_BATERIA_MS) {
+    ultimoEnvioBateria = millis();
+    const int porcentaje = elMedidor.medirBateria();
+    if (porcentaje >= 0) {
+      elPublicador.publicar( Publicador::BATERIA, (int16_t)porcentaje,
+                            cont, Configuracion::TIEMPO_ANUNCIO_BATERIA );
+      elPuerto.escribir( "Bateria=" );
+      elPuerto.escribir( porcentaje );
+      elPuerto.escribir( "%\n" );
+    } else {
+      elPuerto.escribir( "Bateria sin lectura valida (revisar divisor)\n" );
+    }
+  }
 } // loop ()
