@@ -22,6 +22,10 @@
 //              También es el mapa sin cuenta (T015): desde la bienvenida se
 //              abre sin la barra, con «volver» y con la tarjeta para
 //              registrarse o iniciar sesión (ModoMapa).
+//              Arriba, un buscador de municipio como el de la web
+//              (BuscadorMunicipio): lleva el mapa al municipio y «Tu zona»
+//              pasa a ser ese municipio hasta que se borra o se pulsa «Mi
+//              ubicación».
 //              Diseño en doc/app_design.md. Tarea T013, T014, T015, T033 · H007, H008, H010, H014, H022.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       05/12/2026
@@ -41,8 +45,15 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.ArrayAdapter;
+import android.widget.AutoCompleteTextView;
 import android.widget.ImageView;
 import android.widget.PopupMenu;
 import android.widget.ProgressBar;
@@ -119,6 +130,10 @@ public class MapaActivity extends AppCompatActivity {
     private ImageView flechaChip, botonCapa;
     private TextView notaCapa, chipCiudadanos, chipOficiales;
     private final CapasMapa capas = new CapasMapa();
+    private AutoCompleteTextView campoBuscar;
+    private TextView avisoBuscar;
+    private ArrayAdapter<String> sugerencias;
+    private MedicionMapa zonaBuscada;                   // municipio buscado: «Tu zona» (null: la ubicación)
     private ProgressBar progreso;
 
     // Pide la ubicación al abrir el mapa; sin ella el mapa se queda en Gandia
@@ -183,6 +198,7 @@ public class MapaActivity extends AppCompatActivity {
             alCambiarCapasDePuntos();
         });
         fichaMapa.setOnClickListener(vista -> fichaMapa.setVisibility(View.GONE));
+        prepararBuscador();
 
         prepararMapa();
         pintarSelector();
@@ -665,14 +681,96 @@ public class MapaActivity extends AppCompatActivity {
     }
 
     // -----------------------------------------------------------------------
+    // prepararBuscador() -->
+    // What it does: the search field over the map. It suggests the towns
+    //               that have measurements; choosing one (or pressing search
+    //               on the keyboard) looks for it. Emptying it goes back to
+    //               the user's location.
+    // -----------------------------------------------------------------------
+    private void prepararBuscador() {
+        campoBuscar = findViewById(R.id.campoBuscarMapa);
+        avisoBuscar = findViewById(R.id.avisoBuscarMapa);
+        sugerencias = new ArrayAdapter<>(this, android.R.layout.simple_dropdown_item_1line, new ArrayList<>());
+        campoBuscar.setAdapter(sugerencias);
+        campoBuscar.setOnItemClickListener((lista, vista, posicion, id) -> buscar(campoBuscar.getText().toString()));
+        campoBuscar.setOnEditorActionListener((vista, accion, tecla) -> {
+            boolean enter = tecla != null && tecla.getKeyCode() == KeyEvent.KEYCODE_ENTER
+                    && tecla.getAction() == KeyEvent.ACTION_DOWN;
+            if (accion == EditorInfo.IME_ACTION_SEARCH || enter) {
+                buscar(campoBuscar.getText().toString());
+                return true;
+            }
+            return false;
+        });
+        campoBuscar.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable texto) {
+                avisoBuscar.setVisibility(View.GONE);
+                if (texto.toString().trim().isEmpty() && zonaBuscada != null) {
+                    zonaBuscada = null;                 // vuelve a «Tu zona» de la ubicación
+                    actualizarZona();
+                }
+            }
+        });
+    }
+
+    // -----------------------------------------------------------------------
+    // actualizarSugerencias() -->
+    // What it does: the towns of the measurements of the shown layers.
+    // -----------------------------------------------------------------------
+    private void actualizarSugerencias() {
+        if (sugerencias == null) return;
+        sugerencias.clear();
+        sugerencias.addAll(BuscadorMunicipio.municipios(capas.filtrar(mediciones)));
+        sugerencias.notifyDataSetChanged();
+    }
+
+    // -----------------------------------------------------------------------
+    // texto: Texto --> buscar() -->
+    // What it does: like the web: if a measurement of that town is found,
+    //               the map goes there and «Tu zona» shows it; if not, it
+    //               says «No hay mediciones en …» under the field.
+    // -----------------------------------------------------------------------
+    private void buscar(String texto) {
+        MedicionMapa encontrada = BuscadorMunicipio.buscar(texto, capas.filtrar(mediciones));
+        if (encontrada == null) {
+            if (!texto.trim().isEmpty()) {
+                avisoBuscar.setText(getString(R.string.mapa_buscar_sin_resultado, texto.trim()));
+                avisoBuscar.setVisibility(View.VISIBLE);
+            }
+            return;
+        }
+        avisoBuscar.setVisibility(View.GONE);
+        campoBuscar.dismissDropDown();
+        InputMethodManager teclado = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (teclado != null) teclado.hideSoftInputFromWindow(campoBuscar.getWindowToken(), 0);
+        campoBuscar.clearFocus();
+        zonaBuscada = encontrada;
+        centradaEnElUsuario = true;                     // que la ubicación no vuelva a mover el mapa
+        mapa.getController().animateTo(new GeoPoint(encontrada.latitud, encontrada.longitud), ZOOM_UBICACION, 600L);
+        actualizarZona();
+    }
+
+    // -----------------------------------------------------------------------
     // actualizarZona() -->
     // What it does: «Tu zona ahora»: the measurement closest to the user (at
     //               most 2 km), its value and level and when it was taken.
     // -----------------------------------------------------------------------
     private void actualizarZona() {
+        actualizarSugerencias();
         actualizadoZona.setVisibility(View.GONE);
         tituloZona.setText(periodo.media ? getString(R.string.mapa_zona_titulo_media, periodo.enFicha)
                 : getString(R.string.mapa_zona_titulo_sin_nombre));
+        if (zonaBuscada != null) {
+            // El municipio buscado, con los datos de ahora (escala, periodo y capas actuales)
+            MedicionMapa ahora = MedicionMapa.masCercana(capas.filtrar(mediciones),
+                    zonaBuscada.latitud, zonaBuscada.longitud, RADIO_ZONA_M);
+            if (ahora != null) {
+                pintarZona(ahora);
+                return;
+            }
+        }
         if (!tieneUbicacion()) {
             valorZona.setText(R.string.mapa_zona_sin_ubicacion);
             return;
@@ -688,6 +786,14 @@ public class MapaActivity extends AppCompatActivity {
                     ? getString(R.string.mapa_zona_lejos) : getString(R.string.mapa_sin_temperatura));
             return;
         }
+        pintarZona(cercana);
+    }
+
+    // -----------------------------------------------------------------------
+    // cercana: MedicionMapa --> pintarZona() -->
+    // What it does: the title, value, level and time of «Tu zona».
+    // -----------------------------------------------------------------------
+    private void pintarZona(MedicionMapa cercana) {
         if (!cercana.municipio.isEmpty()) {
             tituloZona.setText(periodo.media
                     ? getString(R.string.mapa_zona_titulo_media_lugar, periodo.enFicha, cercana.municipio)
@@ -743,6 +849,11 @@ public class MapaActivity extends AppCompatActivity {
     //               asks for the permission if it was not given.
     // -----------------------------------------------------------------------
     private void irAMiUbicacion() {
+        if (zonaBuscada != null) {
+            zonaBuscada = null;                         // deja el municipio buscado
+            campoBuscar.setText("");
+            actualizarZona();
+        }
         if (!tieneUbicacion()) {
             pedirUbicacion.launch(new String[] {
                     PermisosMedicion.UBICACION_PRECISA, PermisosMedicion.UBICACION_APROXIMADA });

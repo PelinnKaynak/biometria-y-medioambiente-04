@@ -553,4 +553,36 @@ public class MapaTest {
         assertEquals(128, lista.get(0).mediciones);
         assertEquals(0, lista.get(1).mediciones);                       // la última medición no la trae
     }
+
+    // ---------------------------------------------------------------- Buscador (como la web)
+    private static List<MedicionMapa> conMunicipios() {
+        String json = "[{\"id\":1,\"lat\":38.99,\"lon\":-0.16,\"valor\":80,\"unidad\":\"µg/m³\",\"tipo\":\"ciudadano\",\"fecha\":\"2026-12-10T10:00:00.000Z\",\"municipio\":\"Gandia\"},"
+                + "{\"id\":-2,\"lat\":40.01,\"lon\":-0.05,\"valor\":62,\"unidad\":\"µg/m³\",\"tipo\":\"oficial\",\"fecha\":\"2026-12-10T10:00:00.000Z\",\"municipio\":\"Castelló - Penyeta\"},"
+                + "{\"id\":-3,\"lat\":38.94,\"lon\":-0.35,\"valor\":10,\"unidad\":\"µg/m³\",\"tipo\":\"oficial\",\"fecha\":\"2026-12-10T10:00:00.000Z\",\"municipio\":\"UM LLutxent\"},"
+                + "{\"id\":4,\"lat\":38.98,\"lon\":-0.17,\"valor\":90,\"unidad\":\"µg/m³\",\"tipo\":\"ciudadano\",\"fecha\":\"2026-12-10T10:00:00.000Z\",\"municipio\":\"Gandia\"},"
+                + "{\"id\":-5,\"lat\":39.47,\"lon\":-0.37,\"valor\":4,\"unidad\":\"µg/m³\",\"tipo\":\"oficial\",\"fecha\":\"2026-12-10T10:00:00.000Z\",\"municipio\":\"Alzira\"}]";
+        return MedicionMapa.listaDesdeJSON(json);
+    }
+
+    @Test
+    public void buscador_sinMayusculasNiTildes() {
+        assertEquals("castello - penyeta", BuscadorMunicipio.normalizar("  Castelló - Penyeta "));
+        assertEquals("", BuscadorMunicipio.normalizar(null));
+    }
+
+    @Test
+    public void buscador_exactoLuegoEmpiezaLuegoContiene() {
+        List<MedicionMapa> lista = conMunicipios();
+        assertEquals(1, BuscadorMunicipio.buscar("gandia", lista).id);
+        assertEquals(-2, BuscadorMunicipio.buscar("castello", lista).id);     // empieza por
+        assertEquals(-3, BuscadorMunicipio.buscar("llutx", lista).id);        // contiene
+        assertNull(BuscadorMunicipio.buscar("Madrid", lista));
+        assertNull(BuscadorMunicipio.buscar("   ", lista));
+    }
+
+    @Test
+    public void buscador_municipiosSinRepetirYOrdenados() {
+        assertEquals(java.util.Arrays.asList("Alzira", "Castelló - Penyeta", "Gandia", "UM LLutxent"),
+                BuscadorMunicipio.municipios(conMunicipios()));
+    }
 }

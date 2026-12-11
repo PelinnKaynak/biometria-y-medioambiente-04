@@ -7,9 +7,9 @@
 //              µg/m³, ya calibrado, y la temperatura. En el Sprint 0 daba un
 //              valor fijo (123); ahora mide de verdad.
 //              Si Configuracion::EMULAR_OZONO es true (sensor estropeado), no
-//              lee el sensor y da el ozono de EmuladorOzono. La temperatura
-//              sigue saliendo de Vtemp si es válida; si no (sensor sin Vtemp
-//              o estropeado), de EmuladorTemperatura.
+//              lee el sensor y da el ozono de EmuladorOzono y la temperatura
+//              de EmuladorTemperatura (con el sensor estropeado, Vtemp
+//              también da valores sin sentido, p. ej. -10 °C dentro de casa).
 //              Diseño en doc/arduino_design.md. Tarea T004.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       18/11/2026
@@ -204,9 +204,9 @@ public:
   // medirEmulado() --> Lectura
   // What it does: a measurement without the sensor: no voltages, the ozone
   //               of EmuladorOzono (ppm calculated back from it, for the
-  //               serial monitor) and the temperature of Vtemp if it is
-  //               valid; if not, the one of EmuladorTemperatura (so the
-  //               map has temperatures while the sensor is broken).
+  //               serial monitor) and the temperature of EmuladorTemperatura.
+  //               Vtemp is still read (vTemp, for the serial monitor) but
+  //               not used: the broken sensor gives impossible values.
   // ------------------------------------------------------------
   Lectura medirEmulado() {
     Lectura l;
@@ -215,11 +215,9 @@ public:
     l.diferenciaMedia = 0;
     const unsigned long ahora = millis();
     tomarTemperatura(l);
-    if (l.temperaturaFija) {
-      l.temperatura = elEmuladorTemperatura.siguiente(ahora);
-      l.temperaturaFija = false;
-      l.temperaturaEmulada = true;
-    }
+    l.temperatura = elEmuladorTemperatura.siguiente(ahora);
+    l.temperaturaFija = false;
+    l.temperaturaEmulada = true;
     l.ozono = elEmulador.siguiente(ahora);
     l.ozonoSinAjustar = l.ozono;
     l.ppm = l.ozono / ConversorOzono::microgramosPorM3(1.0, l.temperatura);

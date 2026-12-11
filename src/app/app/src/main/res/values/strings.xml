@@ -214,6 +214,8 @@
     <string name="mapa_capa_ciudadanos">Sensores ciudadanos</string>
     <string name="mapa_capa_oficiales">Estaciones oficiales</string>
     <string name="mapa_capas_ocultas">Has ocultado los sensores y las estaciones. Actívalos arriba a la derecha del mapa.</string>
+    <string name="mapa_buscar_hint">Buscar por municipio</string>
+    <string name="mapa_buscar_sin_resultado">No hay mediciones en «%1$s»</string>
     <string name="mapa_sin_oficiales">No hay estaciones oficiales con datos de %1$s en %2$s. Activa «Sensores ciudadanos» para ver los sensores.</string>
     <string name="mapa_sin_ciudadanos">No hay sensores ciudadanos con datos de %1$s en %2$s. Activa «Estaciones oficiales» para ver las estaciones.</string>
     <!-- Capa interpolada del mapa (T014) -->

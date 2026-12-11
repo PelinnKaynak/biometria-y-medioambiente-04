@@ -232,7 +232,7 @@ void setup() {
 
   escribirCalibracion();
   if ( elMedidor.emulando() ) {
-	elPuerto.escribir( "AVISO: ozono EMULADO (EMULAR_OZONO = true en Configuracion.h). No se lee el sensor; sin Vtemp valido, la temperatura tambien es emulada\n" );
+	elPuerto.escribir( "AVISO: ozono EMULADO (EMULAR_OZONO = true en Configuracion.h). No se lee el sensor; la temperatura tambien es emulada\n" );
   }
   elPuerto.escribir( "---- setup(): fin ----\n" );
 } // setup ()

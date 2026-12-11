@@ -369,8 +369,9 @@ static void pruebaEmulador() {
             "…pero la trama de ozono lleva el valor emulado");
   comprobar(Doble::salidaSerie.find("[EMULADO] O3=") != std::string::npos, "y el Monitor Serie lo marca");
   const BLEBeacon & temperatura = Bluefruit.Advertising.beacons.back();
-  comprobar(temperatura.major == (12 << 8) + 1 && cerca((int16_t) temperatura.minor, 250, 3),
-            "con Vtemp válido, la temperatura sigue siendo la de verdad (25 °C)");
+  comprobar(temperatura.major == (12 << 8) + 1 && (int16_t) temperatura.minor >= 50
+            && (int16_t) temperatura.minor <= 300,
+            "emulando, la temperatura es la emulada aunque Vtemp dé un valor (sensor estropeado)");
   Globales::elMedidor.emularOzono(false);
 }
 

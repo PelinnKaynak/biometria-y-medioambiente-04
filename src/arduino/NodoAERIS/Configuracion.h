@@ -20,15 +20,18 @@ namespace Configuracion {
   // El primer y el último número de la etiqueta («092021011003 110406 O3 2109 -38.11»):
   // número de serie (12 cifras) y sensibilidad (nA/ppm). Son los mismos que
   // lee la app al vincular el sensor.
-  const char NUMERO_SERIE[] = "092021011003";
+  // Tiene que ser el número del sensor vinculado a la cuenta en la app: la
+  // app no hace caso a las tramas de otro número. (Antes: 092021011003, el
+  // sensor estropeado.)
+  const char NUMERO_SERIE[] = "032724010309";
   const float SENSIBILIDAD = -38.11;     // nA/ppm (negativa en el ozono)
 
   // --- Ozono EMULADO (Sprint 3) ---
   // El sensor de ozono está estropeado y el profesor nos dijo que siguiéramos
   // con datos emulados. Con true, el nodo no lee el sensor: emite valores
   // inventados pero realistas (EmuladorOzono.h) y el Monitor Serie lo marca
-  // con [EMULADO]. La temperatura sale de Vtemp si es válida; si no, también
-  // es inventada (EmuladorTemperatura.h). Todo lo demás (Bluetooth, app, servidor) funciona igual.
+  // con [EMULADO]. La temperatura también es inventada (EmuladorTemperatura.h):
+  // con el sensor estropeado, Vtemp da valores sin sentido. Todo lo demás (Bluetooth, app, servidor) funciona igual.
   // CUANDO LLEGUE EL SENSOR NUEVO: poner false y volver a cargar el programa.
   const bool EMULAR_OZONO = true;
 

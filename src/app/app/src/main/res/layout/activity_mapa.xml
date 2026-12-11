@@ -63,6 +63,28 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
+            <!-- Buscador de municipio, como en la web: sugiere los municipios
+                 que tienen mediciones; al elegir uno, el mapa va allí y «Tu
+                 zona» enseña su valor -->
+            <AutoCompleteTextView
+                android:id="@+id/campoBuscarMapa"
+                style="@style/AERIS.Campo"
+                android:layout_width="match_parent"
+                android:layout_marginTop="16dp"
+                android:completionThreshold="1"
+                android:drawableStart="@drawable/ic_buscar"
+                android:drawablePadding="10dp"
+                android:hint="@string/mapa_buscar_hint"
+                android:imeOptions="actionSearch"
+                android:importantForAutofill="no"
+                android:inputType="textCapWords" />
+
+            <TextView
+                android:id="@+id/avisoBuscarMapa"
+                style="@style/AERIS.Error"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
             <!-- Selector: contaminante (abre la lista), temperatura y periodo
                  (24 h / 3 días / 7 días). Se desliza si no cabe en la pantalla. -->
             <HorizontalScrollView
