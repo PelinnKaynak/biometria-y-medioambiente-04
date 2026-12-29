@@ -184,6 +184,22 @@ ErrorLogica    = ( codigo: Texto, mensaje: Texto, campos: Lista<Texto> )
 
 Última conexión (T005 del Sprint 3, H018): la columna `Usuarios.ultimaConexion` guarda la hora (UTC) en que el usuario se conectó por última vez. Se actualiza en `crearSesion()`, así que cuenta al iniciar sesión, al registrarse y al elegir la contraseña con el enlace, y en `mediciones.guardar()` cada vez que llega una medición válida de su sensor, con la hora de llegada y no la de la medición. Así un portador que tiene la sesión abierta en la app durante semanas sigue apareciendo como conectado mientras mida. `buscar()` la devuelve en `ultimaConexion` (`null` si nunca) y acepta `orden` (`alta`, `nombre` o `conexion`) y `sentido` (`asc` o `desc`). El `ORDER BY` se escribe a partir de esas dos listas cerradas, nunca con el texto que llega, y quien no se ha conectado nunca va siempre al final.
 
+## 3b. AERIS Premium (T002 del Sprint 4)
+
+`Premium.js` (clase `Premium`, accesible como `logica.premium`). Pago simulado: no se cobra nada.
+
+- `planes()` → `[ { plan: 'mensual', meses: 1, precio: 2.99 }, { plan: 'anual', meses: 12, precio: 24.99 } ]`.
+- `estado(idUsuario)` → `{ premium, plan, desde, hasta }`. Sin Premium: `{ premium: false, plan: 'gratuito', desde: null, hasta: null }`. Lanza `USUARIO_NO_EXISTE`.
+- `esPremium(idUsuario)` → V/F, mirando `Usuarios.premiumHasta`.
+- `activar(idUsuario, plan)`: guarda el plan en `Suscripciones` y mueve `Usuarios.premiumHasta`, en una transacción que bloquea la fila del usuario (`FOR UPDATE`) para que dos pagos a la vez no se pisen. Si ya era Premium, el plan nuevo empieza cuando acaba el que tiene. Lanza `DATOS_NO_VALIDOS` (campo `plan`) y `USUARIO_NO_EXISTE`.
+- `regalarMeses(idUsuario, meses)`: lo mismo con el plan `recompensa` y precio 0, de 1 a 12 meses. Lo usará el canje de puntos (T005).
+- `historial(idUsuario)`: todos sus planes, el más nuevo primero.
+- `sumarMeses(fecha, meses)`: mismo día unos meses después; si ese mes es más corto, su último día (31 de enero + 1 mes = 28 de febrero).
+
+`obtenerUsuario()` (y por tanto `GET /usuarioActual`) devuelve además `premium: V/F`.
+
+**Qué es Premium** (decidido en el Sprint 4 con la Entrega del Sprint 1, la web y Figma): rutas limpias, previsión de 48 horas, avisos en los lugares, historial de días anteriores, descargar los propios datos y análisis avanzado. Gratis: mapa, mediciones y dosis de hoy, alertas donde estás y previsión de hoy. Los avisos en los lugares ya comprobaban `premiumHasta` (`Alertas.js`).
+
 ## 4. Reglas generales
 
 - **Lenguaje:** JavaScript (Node.js 18 o superior), CommonJS, `async/await`.

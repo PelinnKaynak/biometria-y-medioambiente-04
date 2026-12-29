@@ -65,4 +65,43 @@ function requiereSesion(logica, rolesPermitidos = []) {
     };
 }
 
-module.exports = { extraerToken, requiereSesion };
+// ---------------------------------------------------------------------------
+// logica: Logica --> requierePremium() --> Middleware
+// What it does: for the routes of AERIS Premium (T002 of Sprint 4). It goes
+//               after requiereSesion(): it answers 403 { error, premium:
+//               false } if the user of the session is not Premium now.
+// ---------------------------------------------------------------------------
+function requierePremium(logica) {
+    return async (peticion, respuesta, siguiente) => {
+        try {
+            const premium = await logica.premium.esPremium(peticion.usuario.idUsuario);
+            if (!premium) {
+                return respuesta.status(403).json({
+                    error: 'Esta función es de AERIS Premium',
+                    premium: false
+                });
+            }
+            siguiente();
+        } catch (error) {
+            siguiente(error);
+        }
+    };
+}
+
+// ---------------------------------------------------------------------------
+// logica: Logica, peticion: Request --> esPeticionPremium() --> Promesa<V/F>
+// What it does: for public routes that give more to Premium users (the
+//               48-hour forecast): true only if the request carries a valid
+//               session of a Premium user. Never throws.
+// ---------------------------------------------------------------------------
+async function esPeticionPremium(logica, peticion) {
+    try {
+        const token = extraerToken(peticion.get('Authorization'));
+        const usuario = token ? await logica.comprobarSesion(token) : null;
+        return Boolean(usuario) && await logica.premium.esPremium(usuario.idUsuario);
+    } catch (error) {
+        return false;
+    }
+}
+
+module.exports = { extraerToken, requiereSesion, requierePremium, esPeticionPremium };

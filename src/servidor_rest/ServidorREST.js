@@ -77,6 +77,8 @@ function crearServidor(logica, reglasExtra, opciones = {}) {
                 ? opciones.pythonPrevision !== false
                 : estaPrevisionActiva(process.env.PREVISION_PYTHON),
             token: opciones.tokenPrevision !== undefined ? opciones.tokenPrevision : process.env.PREVISION_TOKEN,
+            // T002 (Sprint 4): la previsión de 48 h entera solo para Premium
+            logica: logica && logica.premium ? logica : null,
             clima: opciones.servicioClima !== undefined
                 ? opciones.servicioClima
                 : (estaPrevisionActiva(process.env.PREVISION_CLIMA) ? new ServicioClima() : null)

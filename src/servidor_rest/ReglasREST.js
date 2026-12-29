@@ -8,7 +8,8 @@
 //              T017 (mediciones), T007 (Mis datos),
 //              T024 (datos de la
 //              página Mi cuenta), T021 (nodos del panel), T027 (usuarios)
-//              T046 (lugares) y T023 (entrar con huella).
+//              T046 (lugares), T023 (entrar con huella) y T002 del
+//              Sprint 4 (AERIS Premium con pago simulado).
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       03/11/2026
 // Copyright:   (c) 2026 Equipo 04 - Proyecto Biometría y Medio Ambiente, EPSG-UPV
@@ -72,6 +73,24 @@ function cargarReglasREST(servidor, logica) {
     servidor.post('/iniciarSesion', envolver(async (peticion, respuesta) => {
         const { correo, contrasena } = peticion.body;
         respuesta.status(200).json(await logica.iniciarSesion(correo, contrasena));
+    }));
+
+    // ---- AERIS Premium (T002 del Sprint 4). Pago simulado: no se cobra nada. ----
+
+    // GET /premium  🔒
+    //   200 { premium, plan, desde, hasta, planes: [ { plan, meses, precio } ] } · 401
+    //   plan: 'gratuito', 'mensual', 'anual' o 'recompensa'; desde y hasta null sin Premium
+    servidor.get('/premium', requiereSesion(logica), envolver(async (peticion, respuesta) => {
+        const estado = await logica.premium.estado(peticion.usuario.idUsuario);
+        respuesta.status(200).json({ ...estado, planes: logica.premium.planes() });
+    }));
+
+    // POST /activarPremium  { plan: 'mensual' | 'anual' }  🔒
+    //   201 { premium: true, plan, desde, hasta } · 400 { error, campos: ['plan'] } · 401
+    //   Si ya era Premium, el plan nuevo empieza cuando acaba el que tiene.
+    servidor.post('/activarPremium', requiereSesion(logica), envolver(async (peticion, respuesta) => {
+        const plan = peticion.body ? peticion.body.plan : undefined;
+        respuesta.status(201).json(await logica.premium.activar(peticion.usuario.idUsuario, plan));
     }));
 
     // ---- Entrar con huella (T023). La huella nunca llega aquí: solo la clave

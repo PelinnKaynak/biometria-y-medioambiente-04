@@ -6,7 +6,8 @@
 //              perfil, la edición de los datos y la foto (T010), y la
 //              vinculación de sensores confirmada por correo (T005), y los
 //              datos de la página Mi cuenta (T024). El inicio de sesión con
-//              huella (T023) está en Huellas.js. Las incidencias (T041)
+//              huella (T023) está en Huellas.js y AERIS Premium (T002 del
+//              Sprint 4) en Premium.js. Las incidencias (T041)
 //              están en Incidencias.js, las mediciones (T017) en
 //              Mediciones.js, los nodos del panel (T021) en Nodos.js y los
 //              lugares (T046) en Lugares.js. Es la única parte que habla con
@@ -36,6 +37,7 @@ const { EstacionesOficiales } = require('./EstacionesOficiales');
 const { Usuarios } = require('./Usuarios');
 const { Huellas } = require('./Huellas');
 const { Contaminantes } = require('./Contaminantes');
+const { Premium, estaActivo } = require('./Premium');
 const MiCuenta = require('./MiCuenta');
 
 function obtenerRoles(usuario) {
@@ -144,6 +146,7 @@ class Logica {
         this.usuarios = new Usuarios(this);           // T027: gestión de cuentas del panel.
         this.huellas = new Huellas(this);             // T023: entrar con la huella del móvil.
         this.contaminantes = new Contaminantes(this); // T010: información de contaminantes y umbral de alerta.
+        this.premium = new Premium(this);             // T002 (Sprint 4): AERIS Premium con pago simulado.
     }
 
     // -----------------------------------------------------------------------
@@ -294,7 +297,7 @@ class Logica {
 
             correo: f.email, rol: obtenerRolCompatible(obtenerRoles(f)), ...obtenerRoles(f), fechaAlta: f.fechaAlta,
 
-            alertas: Boolean(f.alertas), premiumHasta: f.premiumHasta, foto: f.foto,
+            alertas: Boolean(f.alertas), premiumHasta: f.premiumHasta, premium: estaActivo(f.premiumHasta), foto: f.foto,
             sensor: sensor ? sensor.nombre : null, numeroSerie: sensor ? sensor.numeroSerie : null
         };
     }

@@ -2,7 +2,8 @@
 -- usuarios.sql
 -- Proyecto AERIS - SenseTech (Equipo 04)
 -- Crea la base de datos del proyecto y sus tablas: Usuarios,
--- Contaminantes, Sensores, Mediciones, Incidencias, Lugares y Huellas.
+-- Contaminantes, Sensores, Mediciones, Incidencias, Lugares, Huellas
+-- y Suscripciones.
 -- Sigue el diagrama de la BD en Figma. Diseño en doc/bd_design.md.
 -- Motor: MySQL / MariaDB (XAMPP)
 -- ---------------------------------------------------------------
@@ -326,6 +327,31 @@ CREATE TABLE IF NOT EXISTS Huellas (
     UNIQUE KEY uq_huellas_clave (claveHash),
     KEY ix_huellas_usuario (idUsuario),
     CONSTRAINT fk_huellas_usuario
+        FOREIGN KEY (idUsuario) REFERENCES Usuarios(idUsuario)
+        ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+-- ---------------------------------------------------------------
+-- Tabla: Suscripciones (T002 del Sprint 4)
+-- Cada plan de AERIS Premium que contrata un usuario, con pago
+-- simulado (no se cobra nada). plan: 'mensual' (2,99 €), 'anual'
+-- (24,99 €) o 'recompensa' (meses gratis canjeados con puntos, T005).
+-- Si ya era Premium, el plan nuevo empieza cuando acaba el anterior.
+-- Usuarios.premiumHasta guarda el final del último plan: es lo que
+-- miran las funciones Premium.
+-- ---------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS Suscripciones (
+    idSuscripcion INT NOT NULL AUTO_INCREMENT,
+    idUsuario INT NOT NULL,
+    plan VARCHAR(20) NOT NULL,
+    inicio DATETIME NOT NULL,
+    fin DATETIME NOT NULL,
+    precio DECIMAL(6,2) NOT NULL DEFAULT 0,
+    estado VARCHAR(20) NOT NULL DEFAULT 'activa',
+    fechaAlta DATETIME NOT NULL DEFAULT (UTC_TIMESTAMP()),
+    PRIMARY KEY (idSuscripcion),
+    KEY ix_suscripciones_usuario (idUsuario, fin),
+    CONSTRAINT fk_suscripciones_usuario
         FOREIGN KEY (idUsuario) REFERENCES Usuarios(idUsuario)
         ON DELETE CASCADE
 ) ENGINE = InnoDB;

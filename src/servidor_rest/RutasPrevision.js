@@ -5,6 +5,8 @@
 //              arranque perezoso, caché de 5 minutos y recuperación de caídas);
 //              esta ruta solo valida la zona y traduce el resultado a HTTP.
 //              Un fallo de la previsión nunca afecta a las demás rutas.
+//              Desde T002 del Sprint 4, la previsión de 48 horas es de AERIS
+//              Premium: sin sesión Premium solo se devuelven las horas de hoy.
 //              Diseño en doc/servidor_rest_design.md. Tarea T032.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       19/11/2026
@@ -23,6 +25,59 @@ const {
 const crypto = require('crypto');
 const express = require('express');
 const { validarPrevision, estaAntigua } = require('./AlmacenPrevision');
+const { esPeticionPremium } = require('./Autorizacion');
+
+const ZONA_HORARIA = 'Europe/Madrid';
+
+// ---------------------------------------------------------------------------
+// ms: N --> diaEnEspana() --> Texto
+// What it does: the date «AAAA-MM-DD» of that moment in Spain.
+// ---------------------------------------------------------------------------
+function diaEnEspana(ms) {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: ZONA_HORARIA, year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(new Date(ms));
+}
+
+// ---------------------------------------------------------------------------
+// fechaHora: Texto --> diaDeLaHora() --> Texto
+// What it does: the day of an hour of the forecast. The worker writes the
+//               local hour of Gandia («2026-12-29T14:00:00»), so the date is
+//               its first 10 characters; with an offset or «Z» it is
+//               converted to Spain first.
+// ---------------------------------------------------------------------------
+function diaDeLaHora(fechaHora) {
+    const texto = String(fechaHora || '');
+    if (/(Z|[+-]\d{2}:?\d{2})$/.test(texto)) {
+        const ms = Date.parse(texto);
+        return Number.isNaN(ms) ? texto.slice(0, 10) : diaEnEspana(ms);
+    }
+    return texto.slice(0, 10);
+}
+
+// ---------------------------------------------------------------------------
+// cuerpo: Previsión, ahoraMs: N --> recortarAHoy() --> Previsión
+// What it does: the forecast without Premium (T002 of Sprint 4): only the
+//               hours of today, with the peak of today. Adds premium: false
+//               and solo_hoy: true so the app and the web can offer Premium.
+// ---------------------------------------------------------------------------
+function recortarAHoy(cuerpo, ahoraMs = Date.now()) {
+    const hoy = diaEnEspana(ahoraMs);
+    const predicciones = (cuerpo.predicciones || []).filter((p) => diaDeLaHora(p.fecha_hora) === hoy);
+    const recortado = { ...cuerpo, predicciones, numero_predicciones: predicciones.length,
+        premium: false, solo_hoy: true };
+    if (predicciones.length > 0) {
+        const pico = predicciones.reduce((max, p) => (p.ozono_predicho > max.ozono_predicho ? p : max));
+        recortado.hora_pico = pico.fecha_hora;
+        recortado.valor_pico = pico.ozono_predicho;
+        recortado.nivel_pico = pico.nivel;
+    } else {
+        recortado.hora_pico = null;
+        recortado.valor_pico = null;
+        recortado.nivel_pico = null;
+    }
+    return recortado;
+}
 
 const ZONA_DISPONIBLE = 'Gandia';
 const MOTIVO_NO_CALCULADA = 'no_se_pudo_calcular';
@@ -62,6 +117,8 @@ function cargarRutasPrevision(servidor, opciones = {}) {
     const usarPython = opciones.python !== false;
     const token = opciones.token || '';
     const ahora = opciones.ahora || Date.now;
+    // T002 (Sprint 4): con la lógica, la previsión de 48 h solo es entera para Premium
+    const logica = opciones.logica || null;
     let ultimoCalculo = null;       // { origen, registro }: lo último que devolvió Python
 
     // Calcula con Python y guarda el resultado (solo cuando es un cálculo nuevo, no de la caché)
@@ -132,6 +189,11 @@ function cargarRutasPrevision(servidor, opciones = {}) {
             if (clima) {
                 resultado = await clima.anadirClima(resultado);
             }
+            if (logica) {
+                resultado = await esPeticionPremium(logica, peticion)
+                    ? { ...resultado, premium: true, solo_hoy: false }
+                    : recortarAHoy(resultado, ahora());
+            }
             return respuesta.json({
                 ...resultado,
                 tiempo_respuesta_ms: Date.now() - inicio
@@ -185,4 +247,4 @@ function responderError(respuesta, error) {
         : { error: 'Servicio de predicción no disponible.', motivo: MOTIVO_NO_DISPONIBLE });
 }
 
-module.exports = { cargarRutasPrevision };
+module.exports = { cargarRutasPrevision, recortarAHoy, diaDeLaHora };
