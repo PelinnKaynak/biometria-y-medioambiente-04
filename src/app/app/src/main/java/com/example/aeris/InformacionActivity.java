@@ -165,10 +165,12 @@ public class InformacionActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         hiloPrincipal.postDelayed(cambiarConsejoSolo, CAMBIO_CONSEJO_MS);
+        GuiaTutorial.mostrarSiToca(this, PasosTutorial.Pantalla.INFO);   // paso 7 (T001 · Sprint 4)
     }
 
     @Override
     protected void onPause() {
+        GuiaTutorial.quitar(this);
         hiloPrincipal.removeCallbacks(cambiarConsejoSolo);
         super.onPause();
     }

@@ -10,6 +10,8 @@
 //              «Añadir una huella al móvil» abre la pantalla de Android para
 //              registrar otro dedo (si el móvil no tenía ninguno, encender
 //              el interruptor también la abre).
+//              Desde T001 del Sprint 4, «Ver el tutorial» vuelve a abrir el
+//              tutorial de bienvenida, que tiene aquí sus pasos 8 a 10.
 //              Diseño en doc/app_design.md. Tareas T010, T005, T023.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       04/11/2026
@@ -155,6 +157,8 @@ public class PerfilActivity extends AppCompatActivity {
                 startActivity(new Intent(this, EditarDatosActivity.class)));
         findViewById(R.id.opcionAyuda).setOnClickListener(vista ->
                 startActivity(AyudaActivity.intentPara(this, null, null, null)));       // Ayuda (T043)
+        findViewById(R.id.opcionVerTutorial).setOnClickListener(vista ->
+                GuiaTutorial.verDeNuevo(this));                                         // Tutorial (T001 · Sprint 4)
         findViewById(R.id.botonEditarFoto).setOnClickListener(vista -> pulsarFoto());
         imagenAvatar.setOnClickListener(vista -> pulsarFoto());
         findViewById(R.id.botonCerrarSesion).setOnClickListener(vista -> cerrarSesion());
@@ -169,6 +173,13 @@ public class PerfilActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         cargarUsuario();
+        GuiaTutorial.mostrarSiToca(this, PasosTutorial.Pantalla.PERFIL);    // pasos 8 a 10 del tutorial
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        GuiaTutorial.quitar(this);
     }
 
     // -----------------------------------------------------------------------

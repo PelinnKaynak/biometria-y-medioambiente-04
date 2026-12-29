@@ -102,12 +102,12 @@ public class BarraNavegacion {
     }
 
     // -----------------------------------------------------------------------
-    // actividad: Activity, actual: Pestanya, destino: Pestanya --> abrir() --x   (privado)
+    // actividad: Activity, actual: Pestanya, destino: Pestanya --> abrir() --x
     // What it does: opens the screen of destino without animation (like
     //               switching tabs). Inicio is reused (CLEAR_TOP) instead of
-    //               opening it twice.
+    //               opening it twice. The tutorial (GuiaTutorial) also uses it.
     // -----------------------------------------------------------------------
-    private static void abrir(Activity actividad, Pestanya actual, Pestanya destino) {
+    static void abrir(Activity actividad, Pestanya actual, Pestanya destino) {
         if (destino == actual) {
             return;
         }

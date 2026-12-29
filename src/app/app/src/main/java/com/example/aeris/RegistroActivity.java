@@ -242,6 +242,7 @@ public class RegistroActivity extends AppCompatActivity {
                     public void registrado(DatosSesion datos) {
                         mostrarEnviando(false);
                         Sesion.iniciar(RegistroActivity.this, LogicaFakeRegistro.normalizarCorreo(correo), datos);
+                        EstadoTutorial.marcarPendiente(RegistroActivity.this);   // tutorial al llegar a Inicio (T001 · Sprint 4)
                         abrirVincularSensor();
                     }
 

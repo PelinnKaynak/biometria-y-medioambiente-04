@@ -268,6 +268,7 @@ public class InicioActivity extends AppCompatActivity {
         TrabajadorAlertas.programar(this);       // alertas con la app cerrada (T021)
         cargarResumenPrevision();
         temporizador.postDelayed(refrescarTextos, REFRESCO_TEXTOS);
+        GuiaTutorial.mostrarSiToca(this, PasosTutorial.Pantalla.INICIO);    // pasos 1 a 3 (T001 · Sprint 4)
     }
 
     @Override
@@ -276,6 +277,7 @@ public class InicioActivity extends AppCompatActivity {
         unregisterReceiver(medicionGuardada);
         temporizador.removeCallbacks(refrescarTextos);
         pararLatido();
+        GuiaTutorial.quitar(this);
     }
 
     // -----------------------------------------------------------------------

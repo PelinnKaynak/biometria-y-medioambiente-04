@@ -62,6 +62,13 @@ public class MisDatosActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         cargarDatos();
+        GuiaTutorial.mostrarSiToca(this, PasosTutorial.Pantalla.MIS_DATOS);   // paso 6 (T001 · Sprint 4)
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        GuiaTutorial.quitar(this);
     }
 
     private void cargarDatos() {

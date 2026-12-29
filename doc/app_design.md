@@ -1174,6 +1174,42 @@ UmbralAlertaActivity  onCreate(), seleccionarModo(), pulsarGuardar()
   3. **Personalizado:** campo numérico en µg/m³ (acepta valores entre `1` y `500`), con validación inmediata al guardar y mensaje de error debajo si está vacío o fuera de rango.
 - Al volver a entrar en la pantalla aparece marcada la opción y el valor guardados en `SharedPreferences` (por cuenta de usuario, por defecto «Máximo permitido» = `180 µg/m³`).
 
+## 3j. Tutorial de bienvenida (T001 · Sprint 4)
+
+Guía de 10 pasos que sale la primera vez que el usuario llega a Inicio después de registrarse. Va por encima de las pantallas de verdad, como en Figma («tutorial · 1» a «tutorial · 10»): oscurece la pantalla, deja a la vista la parte que se explica con un borde blanco y pone al lado la tarjeta con el paso.
+
+### Clases (NUEVAS)
+
+- **`PasosTutorial`** (sin Android, con tests): los 10 pasos y su pantalla, `siguiente()`, `anterior()`, `esPrimero()`, `esUltimo()`, `textoPaso()` («Paso 4 de 10 · Mapa»), `debeEmpezar(pendiente, paso, pantalla)` y `tocaEn(paso, pantalla)`.
+- **`EstadoTutorial`**: en `SharedPreferences`, por cuenta (correo), si el tutorial está pendiente y en qué paso va: `marcarPendiente()`, `empezar()`, `irA()`, `pasoActual()`, `terminar()`.
+- **`GuiaTutorial`**: `mostrarSiToca(actividad, pantalla)` en `onResume()` de Inicio, Mapa (solo con sesión), Mis datos, Información y Perfil; `quitar()` en `onPause()`; `verDeNuevo()` desde Perfil. Elige qué vistas resalta cada paso y cambia de pantalla con `BarraNavegacion.abrir()`.
+- **`CapaTutorial`** (vista propia, `FrameLayout`): el fondo oscuro con el hueco, la flecha y la tarjeta `tarjeta_tutorial.xml`. Se añade a `android.R.id.content`, así no hace falta cambiar los layouts de las pantallas.
+
+### Pasos
+
+| Paso | Pantalla | Qué se resalta |
+|---|---|---|
+| 1 Calidad del aire ahora | Inicio | `tarjetaCalidad` |
+| 2 Notificaciones | Inicio | `botonCampana` (círculo) |
+| 3 Tu sensor | Inicio | `tarjetaMiSensor`, o `tarjetaVincular` si no hay sensor |
+| 4 Buscar y filtrar | Mapa | buscador y fila de chips |
+| 5 Colores del mapa | Mapa | leyenda |
+| 6 Tu día | Mis datos | tarjeta de la gráfica |
+| 7 Consejo de hoy | Información | `tarjetaConsejo` |
+| 8 Tu sensor y tus sensores | Perfil | `opcionMiSensor` (y `opcionMisSensores` cuando exista) |
+| 9 Ver el tutorial | Perfil | `opcionVerTutorial` |
+| 10 ¿Necesitas ayuda? | Perfil | `opcionAyuda` |
+
+### Qué se ve
+
+- La tarjeta va debajo de la parte resaltada si cabe, y si no encima, con una flecha que la señala. Si esa parte no está en pantalla (por ejemplo, Mis datos sin sensor), la tarjeta sale en el centro.
+- «Siguiente» avanza; si el paso siguiente es de otra pantalla, la abre como la barra de navegación. «Atrás» (y el botón atrás del teléfono) vuelve al paso anterior. En el paso 1 no hay «Atrás»; en el 10 el botón dice «Empezar» y lleva a Inicio.
+- «Empezar» o «Saltar tutorial» lo dan por terminado: no vuelve a salir solo, aunque se cierre y se abra la app. Perfil tiene la fila «Ver el tutorial», que lo empieza otra vez desde el paso 1.
+- Mientras se ve el tutorial, la capa recoge todos los toques, así no se puede usar la pantalla de debajo.
+- Solo empieza solo tras el registro (`RegistroActivity` llama a `EstadoTutorial.marcarPendiente()`); quien inicia sesión con una cuenta que ya existía no lo ve, salvo desde Perfil.
+
+---
+
 ## 4. Aclaraciones del diseño
 
 - **Petición REST:** `POST /registrarUsuario` con el cuerpo `{"nombre": ..., "apellidos": ..., "correo": ..., "contrasena": ...}`. Respuestas: `201` cuenta creada, `409` el correo ya tiene cuenta, `400` datos incorrectos, `500` error del servidor. Si no hay conexión el código es `0`.
@@ -1219,4 +1255,4 @@ UmbralAlertaActivity  onCreate(), seleccionarModo(), pulsarGuardar()
 - **Lenguaje:** Java 11, Android 10 (API 29) o superior.
 - **Tipografía (Entrega del Sprint 1, apartados 4.2 y 4.4):** Inter en toda la app (`res/font/inter.xml`, pesos 400, 500, 600 y 700; licencia SIL OFL en `doc/inter_licencia_OFL.txt`), puesta en el tema `Theme.AERIS`. Tamaños en móvil: H1 28 sp (700), H2 22 sp, H3 18 sp, H4 16 sp (600), texto principal 16 sp, texto secundario 14 sp (400) y botones 16 sp (600). Los botones principales y secundarios miden 44 dp de alto. Los textos que cambian de peso desde Java usan la clase `Tipografia` (`inter(contexto, peso)`).
 - **Cabecera de fichero** con nombre, descripción, autores, fecha y copyright; **cabecera de cada método** con su diseño lógico en la notación de la asignatura y una línea `What it does:`.
-- **Tests automáticos (JUnit 4):** `ValidadorRegistroTest` (campos vacíos, nombre y apellidos, correo, contraseña segura, confirmación), `LogicaFakeRegistroTest` (JSON enviado y respuesta para 201 con token, 409, 500 y sin conexión), `ValidadorLoginTest` (campos vacíos y correo) `LogicaFakeSesionTest` (JSON enviado, 200 con token, 401, 500, sin conexión y recuperación) `LogicaFakePerfilTest` (lectura de `DatosUsuario` con la foto, JSON de la foto, respuestas de `GET /usuarioActual`, `POST /cambiarAlertas` y `POST /cambiarFoto`, y qué pantalla cierra la barra) `SensorEncontradoTest` (textos de señal y distancia), `CodigoSensorTest` (código de la etiqueta, escaneado o escrito a mano), `VincularSensorTest` (solicitud de vinculación, correo oculto, «hoy, 18:40», JSON enviado y respuestas 200, 201, 401, 404, 409 y sin conexión), `InformacionTest` (niveles de ozono, consejo del día y pestaña «Info») y `LogicaFakeEditarDatosTest` (validación de los datos y de la contraseña, JSON enviado y respuestas 200, 400, 401, 403, 409 y sin conexión). Se ejecutan con `./gradlew test` desde `src/app`.
+- **Tests automáticos (JUnit 4):** `ValidadorRegistroTest` (campos vacíos, nombre y apellidos, correo, contraseña segura, confirmación), `LogicaFakeRegistroTest` (JSON enviado y respuesta para 201 con token, 409, 500 y sin conexión), `ValidadorLoginTest` (campos vacíos y correo) `LogicaFakeSesionTest` (JSON enviado, 200 con token, 401, 500, sin conexión y recuperación) `LogicaFakePerfilTest` (lectura de `DatosUsuario` con la foto, JSON de la foto, respuestas de `GET /usuarioActual`, `POST /cambiarAlertas` y `POST /cambiarFoto`, y qué pantalla cierra la barra) `SensorEncontradoTest` (textos de señal y distancia), `CodigoSensorTest` (código de la etiqueta, escaneado o escrito a mano), `VincularSensorTest` (solicitud de vinculación, correo oculto, «hoy, 18:40», JSON enviado y respuestas 200, 201, 401, 404, 409 y sin conexión), `InformacionTest` (niveles de ozono, consejo del día y pestaña «Info») `PasosTutorialTest` (orden de los pasos del tutorial, avanzar y retroceder, texto «Paso X de 10» y cuándo empieza solo) y `LogicaFakeEditarDatosTest` (validación de los datos y de la contraseña, JSON enviado y respuestas 200, 400, 401, 403, 409 y sin conexión). Se ejecutan con `./gradlew test` desde `src/app`.

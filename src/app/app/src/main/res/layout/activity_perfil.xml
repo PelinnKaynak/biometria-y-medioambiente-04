@@ -236,6 +236,18 @@
                     android:textSize="14sp" />
             </LinearLayout>
 
+            <!-- Ver el tutorial (T001 · Sprint 4): vuelve a abrir el tutorial de bienvenida -->
+            <LinearLayout
+                android:id="@+id/opcionVerTutorial"
+                style="@style/AERIS.Fila">
+
+                <TextView
+                    style="@style/AERIS.FilaTexto"
+                    android:text="@string/perfil_ver_tutorial" />
+
+                <TextView style="@style/AERIS.FilaFlecha" />
+            </LinearLayout>
+
             <LinearLayout
                 android:id="@+id/opcionAyuda"
                 style="@style/AERIS.Fila">

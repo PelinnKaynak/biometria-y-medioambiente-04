@@ -326,10 +326,14 @@ public class MapaActivity extends AppCompatActivity {
             miUbicacion.enableMyLocation();
         }
         cargarMediciones();
+        if (Sesion.haySesion(this)) {
+            GuiaTutorial.mostrarSiToca(this, PasosTutorial.Pantalla.MAPA);   // pasos 4 y 5 (T001 · Sprint 4)
+        }
     }
 
     @Override
     protected void onPause() {
+        GuiaTutorial.quitar(this);
         temporizador.removeCallbacks(recargar);
         if (miUbicacion != null) {
             miUbicacion.disableMyLocation();

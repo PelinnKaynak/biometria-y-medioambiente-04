@@ -620,4 +620,31 @@
     <string name="umbral_unidad">µg/m³</string>
     <string name="umbral_guardar">Guardar umbral</string>
     <string name="umbral_guardado">Umbral guardado correctamente.</string>
+
+    <!-- Tutorial de bienvenida (T001 · Sprint 4), textos de Figma «tutorial · 1» a «tutorial · 10» -->
+    <string name="tutorial_atras">Atrás</string>
+    <string name="tutorial_siguiente">Siguiente</string>
+    <string name="tutorial_empezar">Empezar</string>
+    <string name="tutorial_saltar">Saltar tutorial</string>
+    <string name="tutorial_1_titulo">Calidad del aire ahora</string>
+    <string name="tutorial_1_texto">Aquí ves cómo está el aire que respiras en este momento y si es seguro salir.</string>
+    <string name="tutorial_2_titulo">Notificaciones</string>
+    <string name="tutorial_2_texto">Toca la campana para ver tus alertas de ozono, los avisos de tu sensor y las respuestas a tus incidencias.</string>
+    <string name="tutorial_3_titulo">Tu sensor</string>
+    <string name="tutorial_3_texto">Comprueba si tu sensor está conectado y cuánta batería le queda. Toca «Ver» para ver más.</string>
+    <string name="tutorial_4_titulo">Buscar y filtrar</string>
+    <string name="tutorial_4_texto">Busca un municipio y elige qué ver: el contaminante, la temperatura y de cuántas horas son las mediciones.</string>
+    <string name="tutorial_5_titulo">Colores del mapa</string>
+    <string name="tutorial_5_texto">Cada color es un nivel de ozono. Arriba a la derecha eliges si ver los sensores ciudadanos, las estaciones oficiales o los dos.</string>
+    <string name="tutorial_6_titulo">Tu día</string>
+    <string name="tutorial_6_texto">La gráfica muestra el ozono que has respirado hoy, hora a hora.</string>
+    <string name="tutorial_7_titulo">Consejo de hoy</string>
+    <string name="tutorial_7_texto">Cada día sale un consejo nuevo. Más abajo puedes aprender qué es cada contaminante.</string>
+    <string name="tutorial_8_titulo">Tu sensor y tus sensores</string>
+    <string name="tutorial_8_texto">Aquí gestionas tu sensor. Si has comprado varios, en Mis sensores ves quién lleva cada uno.</string>
+    <string name="tutorial_9_titulo">Ver el tutorial</string>
+    <string name="tutorial_9_texto">Si quieres volver a ver esta guía, la tienes aquí.</string>
+    <string name="tutorial_10_titulo">¿Necesitas ayuda?</string>
+    <string name="tutorial_10_texto">En Ayuda tienes las preguntas frecuentes y puedes avisarnos de un problema con tu sensor.</string>
+    <string name="perfil_ver_tutorial">Ver el tutorial</string>
 </resources>
