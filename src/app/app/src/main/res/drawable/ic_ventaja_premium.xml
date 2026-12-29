@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Círculo con tic de cada ventaja de Premium, en blanco sobre la tarjeta violeta (T003 · Sprint 4) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <path
+        android:pathData="M10,0A10,10 0,1 1,10 20A10,10 0,1 1,10 0Z"
+        android:fillColor="#40FFFFFF" />
+    <path
+        android:pathData="M5.5,10.2 L8.6,13.2 L14.5,7"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

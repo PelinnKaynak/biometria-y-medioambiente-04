@@ -135,13 +135,10 @@ public class PerfilActivity extends AppCompatActivity {
         // El interruptor sale ya en su posición guardada, sin animación
         ponerInterruptor(Sesion.alertas(this));
 
-        // Opciones de otras tareas (Puntos, Premium): aún no
-        int[] opcionesProximamente = {
-                R.id.opcionPuntos, R.id.opcionPremium
-        };
-        for (int id : opcionesProximamente) {
-            findViewById(id).setClickable(false);   // aún no hacen nada
-        }
+        // Puntos y recompensas es de otra tarea (T006): aún no
+        findViewById(R.id.opcionPuntos).setClickable(false);
+        findViewById(R.id.opcionPremium).setOnClickListener(vista ->
+                startActivity(new Intent(this, PremiumActivity.class)));                // AERIS Premium (T003 · Sprint 4)
         findViewById(R.id.opcionUmbral).setOnClickListener(vista ->
                 startActivity(new Intent(this, UmbralAlertaActivity.class)));
         findViewById(R.id.opcionMisLugares).setOnClickListener(vista ->
@@ -335,8 +332,25 @@ public class PerfilActivity extends AppCompatActivity {
         errorPerfil.setVisibility(View.GONE);
         mostrarFoto(datos.foto);
         mostrarSensor(datos);
+        mostrarPremium(datos);
         Sesion.guardarAlertas(this, datos.alertas);
         ponerInterruptor(datos.alertas);
+    }
+
+    // -----------------------------------------------------------------------
+    // datos: DatosUsuario --> mostrarPremium() -->
+    // What it does: in the «AERIS Premium» row, «Activo  >» in grey if the
+    //               user is Premium, or «Descubrir  >» in violet if not.
+    // -----------------------------------------------------------------------
+    private void mostrarPremium(DatosUsuario datos) {
+        TextView valorPremium = findViewById(R.id.valorPremium);
+        if (datos.premium) {
+            valorPremium.setText(R.string.perfil_premium_activo);
+            valorPremium.setTextColor(getColor(R.color.texto_secundario));
+        } else {
+            valorPremium.setText(R.string.perfil_premium_valor);
+            valorPremium.setTextColor(getColor(R.color.violeta));
+        }
     }
 
     // -----------------------------------------------------------------------

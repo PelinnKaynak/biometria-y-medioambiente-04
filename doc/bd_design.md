@@ -148,7 +148,7 @@ Como mucho 5 móviles por usuario: al activar el sexto se borra el que lleva má
 
 ## Tabla `Suscripciones` (T002 del Sprint 4)
 
-Cada plan de AERIS Premium que contrata un usuario. El pago es simulado: no se cobra nada. `Usuarios.premiumHasta` guarda el final del último plan y es lo que miran las funciones Premium (avisos en los lugares, previsión de 48 horas…).
+Cada plan de AERIS Premium que contrata un usuario. El pago es simulado: no se cobra nada. `Usuarios.premiumHasta` guarda el final del último plan y es lo que miran las funciones Premium (avisos en los lugares, rutas limpias, historial…).
 
 | Columna | Tipo | Restricciones | Descripción |
 |---|---|---|---|

@@ -88,20 +88,4 @@ function requierePremium(logica) {
     };
 }
 
-// ---------------------------------------------------------------------------
-// logica: Logica, peticion: Request --> esPeticionPremium() --> Promesa<V/F>
-// What it does: for public routes that give more to Premium users (the
-//               48-hour forecast): true only if the request carries a valid
-//               session of a Premium user. Never throws.
-// ---------------------------------------------------------------------------
-async function esPeticionPremium(logica, peticion) {
-    try {
-        const token = extraerToken(peticion.get('Authorization'));
-        const usuario = token ? await logica.comprobarSesion(token) : null;
-        return Boolean(usuario) && await logica.premium.esPremium(usuario.idUsuario);
-    } catch (error) {
-        return false;
-    }
-}
-
-module.exports = { extraerToken, requiereSesion, requierePremium, esPeticionPremium };
+module.exports = { extraerToken, requiereSesion, requierePremium };

@@ -2,8 +2,8 @@
 // Fichero:     test_api_premium.js
 // Descripción: Tests de las rutas de AERIS Premium (T002 del Sprint 4):
 //              GET /premium, POST /activarPremium, el middleware
-//              requierePremium() (403 sin Premium) y la previsión de 48 h,
-//              que sin Premium solo trae las horas de hoy. Con el servidor
+//              requierePremium() (403 sin Premium) y que la previsión de
+//              48 h es para todos (no es de Premium, H025). Con el servidor
 //              en marcha en un puerto libre y la BD aeris_test.
 // Autores:     Equipo 04 – SenseTech
 // Fecha:       29/12/2026
@@ -15,7 +15,6 @@ const { Logica } = require('../../logica/Logica');
 const { CONFIG_BD_PRUEBAS, crearBDPruebas, vaciarTablas } = require('../../logica/test/bdPruebas');
 const { crearServidor } = require('../ServidorREST');
 const { requiereSesion, requierePremium } = require('../Autorizacion');
-const { recortarAHoy, diaDeLaHora } = require('../RutasPrevision');
 
 // 48 horas de previsión desde las 00:00 de un día, en hora local de Gandia
 function previsionDe48Horas(dia) {
@@ -32,33 +31,6 @@ function previsionDe48Horas(dia) {
     return { zona: 'Gandia', numero_predicciones: 48, predicciones,
         hora_pico: predicciones[38].fecha_hora, valor_pico: 190, nivel_pico: 'malo' };
 }
-
-describe('Previsión sin Premium: solo hoy (T002 · Sprint 4)', function () {
-
-    it('diaDeLaHora() usa la fecha local o la pasa a España si trae zona', function () {
-        assert.strictEqual(diaDeLaHora('2026-12-29T23:00:00'), '2026-12-29');
-        assert.strictEqual(diaDeLaHora('2026-12-29T23:30:00Z'), '2026-12-30');   // 00:30 en España
-        assert.strictEqual(diaDeLaHora('2026-12-29T23:30:00+01:00'), '2026-12-29');
-    });
-
-    it('recortarAHoy() deja las 24 horas de hoy y su pico, y lo indica', function () {
-        const ahora = Date.parse('2026-12-29T09:00:00Z');
-        const r = recortarAHoy(previsionDe48Horas('2026-12-29'), ahora);
-        assert.strictEqual(r.predicciones.length, 24);
-        assert.strictEqual(r.numero_predicciones, 24);
-        assert.ok(r.predicciones.every((p) => p.fecha_hora.startsWith('2026-12-29')));
-        assert.strictEqual(r.valor_pico, 130);                // el de mañana (190) ya no sale
-        assert.strictEqual(r.hora_pico, '2026-12-29T14:00:00');
-        assert.strictEqual(r.premium, false);
-        assert.strictEqual(r.solo_hoy, true);
-    });
-
-    it('recortarAHoy() sin horas de hoy deja la lista vacía y el pico a null', function () {
-        const r = recortarAHoy(previsionDe48Horas('2026-12-20'), Date.parse('2026-12-29T09:00:00Z'));
-        assert.deepStrictEqual(r.predicciones, []);
-        assert.strictEqual(r.valor_pico, null);
-    });
-});
 
 describe('API REST de AERIS Premium (T002 · Sprint 4)', function () {
 
@@ -137,19 +109,12 @@ describe('API REST de AERIS Premium (T002 · Sprint 4)', function () {
         assert.strictEqual((await peticion('GET', '/soloPremium', pelin.token)).codigo, 200);
     });
 
-    it('la previsión sin Premium trae solo hoy y con Premium las 48 horas', async function () {
+    it('la previsión de 48 horas es para todos, con o sin Premium (H025)', async function () {
         const sinSesion = await peticion('GET', '/api/prevision/ozono?zona=Gandia');
         assert.strictEqual(sinSesion.codigo, 200);
-        assert.strictEqual(sinSesion.cuerpo.solo_hoy, true);
-        assert.ok(sinSesion.cuerpo.predicciones.length <= 24);
+        assert.strictEqual(sinSesion.cuerpo.predicciones.length, 48);
 
         const gratuito = await peticion('GET', '/api/prevision/ozono?zona=Gandia', pelin.token);
-        assert.strictEqual(gratuito.cuerpo.solo_hoy, true);
-
-        await peticion('POST', '/activarPremium', pelin.token, { plan: 'mensual' });
-        const premium = await peticion('GET', '/api/prevision/ozono?zona=Gandia', pelin.token);
-        assert.strictEqual(premium.cuerpo.premium, true);
-        assert.strictEqual(premium.cuerpo.solo_hoy, false);
-        assert.strictEqual(premium.cuerpo.predicciones.length, 48);
+        assert.strictEqual(gratuito.cuerpo.predicciones.length, 48);
     });
 });

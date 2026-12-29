@@ -267,6 +267,35 @@
     <string name="perfil_mis_lugares">Mis lugares</string>
     <string name="perfil_premium">AERIS Premium</string>
     <string name="perfil_premium_valor">Descubrir  &gt;</string>
+    <string name="perfil_premium_activo">Activo  &gt;</string>
+
+    <!-- Pantalla AERIS Premium (T003 · Sprint 4) -->
+    <string name="premium_titulo">AERIS Premium</string>
+    <string name="premium_subtitulo">Para quien hace deporte o se mueve mucho por la ciudad.</string>
+    <string name="premium_con_premium">Con Premium tienes</string>
+    <string name="premium_ventaja_1">Todo lo del plan gratuito</string>
+    <string name="premium_ventaja_2">Rutas más limpias a pie, en bici o corriendo</string>
+    <string name="premium_ventaja_3">Avisos en tus lugares habituales</string>
+    <string name="premium_ventaja_4">Historial completo, análisis avanzado y exportar tus datos</string>
+    <string name="premium_tu_plan">Tu plan</string>
+    <string name="premium_cambiar_plan">Alargar tu plan</string>
+    <string name="premium_mensual">Mensual</string>
+    <string name="premium_mensual_detalle">al mes · IVA incluido</string>
+    <string name="premium_mensual_precio">2,99 €</string>
+    <string name="premium_anual">Anual</string>
+    <string name="premium_anual_detalle">al año · IVA incluido</string>
+    <string name="premium_anual_precio">24,99 €</string>
+    <string name="premium_ahorro">Ahorra 30 %</string>
+    <string name="premium_hazte">Hazte Premium</string>
+    <string name="premium_alargar">Alargar Premium</string>
+    <string name="premium_pagando">Un momento…</string>
+    <string name="premium_nota">Puedes cancelar cuando quieras. También puedes conseguir meses gratis canjeando tus puntos.</string>
+    <string name="premium_ver_puntos">Ver puntos y recompensas</string>
+    <string name="premium_ya_eres">Ya eres Premium con el plan %1$s hasta el %2$s.</string>
+    <string name="premium_activado_titulo">¡Ya eres Premium!</string>
+    <string name="premium_activado_texto">Ya puedes usar la ruta limpia, el historial completo, el análisis avanzado y los avisos en tus lugares.</string>
+    <string name="premium_activado_hasta">Tu plan dura hasta el %1$s.</string>
+    <string name="premium_empezar">Empezar</string>
     <string name="perfil_cerrar_sesion">Cerrar sesión</string>
     <string name="flecha">&gt;</string>
     <string name="perfil_foto_titulo">Foto de perfil</string>

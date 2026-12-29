@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plan de AERIS Premium elegido: borde violeta de 2dp (Figma «plan Mensual», T003 · Sprint 4) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/blanco" />
+    <stroke android:width="2dp" android:color="@color/violeta" />
+    <corners android:radius="14dp" />
+</shape>

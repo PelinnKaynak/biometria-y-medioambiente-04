@@ -112,6 +112,11 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Pantalla AERIS Premium (T003 · Sprint 4) -->
+        <activity
+            android:name=".PremiumActivity"
+            android:exported="false" />
+
         <activity
             android:name=".SeleccionarUbicacionActivity"
             android:exported="false" />

@@ -198,7 +198,7 @@ ErrorLogica    = ( codigo: Texto, mensaje: Texto, campos: Lista<Texto> )
 
 `obtenerUsuario()` (y por tanto `GET /usuarioActual`) devuelve además `premium: V/F`.
 
-**Qué es Premium** (decidido en el Sprint 4 con la Entrega del Sprint 1, la web y Figma): rutas limpias, previsión de 48 horas, avisos en los lugares, historial de días anteriores, descargar los propios datos y análisis avanzado. Gratis: mapa, mediciones y dosis de hoy, alertas donde estás y previsión de hoy. Los avisos en los lugares ya comprobaban `premiumHasta` (`Alertas.js`).
+**Qué es Premium** (decidido en el Sprint 4 con la Entrega del Sprint 1, la web y Figma): rutas limpias, avisos en los lugares, historial de días anteriores, descargar los propios datos y análisis avanzado. Gratis: mapa, mediciones y dosis de hoy, alertas donde estás y la previsión de ozono de 48 horas (H025 es del ciudadano, no de Premium). Los avisos en los lugares ya comprobaban `premiumHasta` (`Alertas.js`).
 
 ## 4. Reglas generales
 

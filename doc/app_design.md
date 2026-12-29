@@ -1208,6 +1208,34 @@ Guía de 10 pasos que sale la primera vez que el usuario llega a Inicio después
 - Mientras se ve el tutorial, la capa recoge todos los toques, así no se puede usar la pantalla de debajo.
 - Solo empieza solo tras el registro (`RegistroActivity` llama a `EstadoTutorial.marcarPendiente()`); quien inicia sesión con una cuenta que ya existía no lo ve, salvo desde Perfil.
 
+## 3k. Pantalla AERIS Premium (T003 · Sprint 4)
+
+Se abre desde la fila «AERIS Premium» de Perfil. Enseña lo que da Premium y deja elegir el plan mensual (2,99 €) o el anual (24,99 €, «Ahorra 30 %»). El pago es simulado: «Hazte Premium» llama a `POST /activarPremium` (T002) y el servidor alarga `premiumHasta`. Figma: «aeris premium», «aeris premium · anual» y «premium activado».
+
+### Tipos
+
+```
+EstadoPremium = { premium: B, plan: Text, hasta: Text }      // plan: gratuito, mensual, anual o recompensa; hasta: fecha ISO o ""
+```
+
+### Clases
+
+- **`EstadoPremium`** (NUEVA, sin Android, con tests): `desdeJSON()` lee la respuesta de `GET /premium` y de `POST /activarPremium`; `textoHasta()` da la fecha en España como «29 de enero de 2027»; `nombrePlan()`.
+- **`LogicaFakePremium`** (NUEVA): `obtenerEstado(token, respuesta)` (`GET /premium`) y `activar(token, plan, respuesta)` (`POST /activarPremium {"plan"}`). Callback `RespuestaPremium`: `estadoObtenido(estado)` (200 o 201), `sesionCaducada()` (401) y `error(mensaje)` (400, sin conexión u otro código). `notificar()` es estático para probarlo con JUnit.
+- **`PremiumActivity`** + `activity_premium.xml` (NUEVAS): la pantalla.
+- **`DatosUsuario`** (MODIFICADA): lee también `premium` y `premiumHasta` de `GET /usuarioActual`.
+- **`PerfilActivity`** (MODIFICADA): la fila «AERIS Premium» abre la pantalla y dice «Activo  >» en gris si ya es Premium, o «Descubrir  >» en violeta si no.
+- La previsión de ozono de 48 horas no es de Premium: es para todos, como dice H025 (ciudadano). Premium es rutas limpias, avisos en los lugares, historial, análisis avanzado y exportar los datos.
+
+### Qué se ve
+
+- Arriba la tarjeta violeta «Con Premium tienes» con las 4 ventajas; debajo «Tu plan» con las dos tarjetas. La elegida lleva el borde violeta; al abrir está elegido el mensual.
+- Mientras se paga, el botón dice «Un momento…» y no se puede pulsar otra vez. Si falla, el mensaje sale en rojo encima del botón.
+- Al terminar se ocultan los planes y sale «¡Ya eres Premium!» con la fecha de fin; «Empezar» vuelve a Perfil, que ya enseña «Activo».
+- Si ya es Premium, arriba sale «Ya eres Premium con el plan anual hasta el …» y el botón dice «Alargar Premium» (el servidor suma los meses al final del plan que tiene).
+- «Ver puntos y recompensas» se ve pero aún no se puede pulsar: Puntos es la T006.
+- Con 401 se cierra la sesión y se vuelve a Bienvenida, como en Perfil.
+
 ---
 
 ## 4. Aclaraciones del diseño

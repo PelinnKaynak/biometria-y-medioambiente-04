@@ -229,6 +229,7 @@
                     android:text="@string/perfil_premium" />
 
                 <TextView
+                    android:id="@+id/valorPremium"
                     style="@style/AERIS.FilaFlecha"
                     android:textFontWeight="500"
                     android:text="@string/perfil_premium_valor"
